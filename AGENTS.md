@@ -3,7 +3,9 @@
 Start with [README.md](README.md), [VISION.md](VISION.md) and [ARCH.md](ARCH.md).
 This repository owns the skill, local HTML/PDF/native-PPTX producer and optional
 audience gateway. Native hosts own plugin installation; a source change is not
-an installed update or a hosted deployment.
+an installed update or a hosted deployment. Planned, not-started work lives in
+[PLAN.md](PLAN.md); keep it to items still owed and remove each one when it
+ships or is dropped.
 
 Follow the shared [release convention](https://github.com/Tiziano-AI/plugins/blob/main/AGENTS.md#release-convention).
 
