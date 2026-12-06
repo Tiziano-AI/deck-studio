@@ -15,10 +15,16 @@ its own, then visual direction together with the runtime step.
 pins Chrome for Testing 156.0.8078.47. Stable was 158.0.8127.107 on
 4 December 2026, and Chrome's releases in between carry security fixes,
 including one for which Google says an exploit exists in the wild
-(CVE-2026-125350, fixed in 157.0.8103.50). The sandbox stays on, but the
-pinned browser does meet outside content: an ordinary local render loads the
-remote images and fonts a deck links, and an existing deck someone supplies
-is opened as it is.
+(CVE-2026-125350, fixed in 157.0.8103.50). Chrome for Testing publishes no
+156 build with that fix (its last is 156.0.8078.80), so the fix means a newer
+major version. The sandbox stays on, but the pinned browser does meet outside
+content: an ordinary local render loads the remote images and fonts a deck
+links, and an existing deck someone supplies is opened as it is.
+
+Playwright 1.64.1 also bundles cross-spawn 7.0.6, which
+[GHSA-ghv9-86vm-4v8m](https://github.com/advisories/GHSA-ghv9-86vm-4v8m)
+covers (command injection on Windows when spawning batch files). A lockfile
+audit cannot see bundled code; Playwright 1.65.2 bundles the fixed 7.1.0.
 
 **Change:** move the pin to current Stable by the procedure in
 [distribution](docs/DISTRIBUTION.md#requirements), and state there that every
@@ -133,3 +139,9 @@ prepare the new tree beside the old one before swapping it in. The step needs
 network access and downloads again after every replacement. It replaces the
 missing-runtime guidance in [Linux ARM64 readiness](docs/LINUX_ARM64.md) and
 the skill's runtime section.
+
+Production must also stop writing into the installed package. The Python
+checks import sibling modules, so an ordinary validation or PowerPoint
+inspection leaves `scripts/__pycache__` there. A host that compares the
+installed package with its source then sees a changed package and may replace
+it, prepared runtime included.
