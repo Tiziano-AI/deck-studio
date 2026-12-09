@@ -62,7 +62,7 @@ gateway policy. Releases are immutable: changed bytes require a new release id.
 
 ## Initialize a new gateway
 
-Requires Node.js 24.x (24.24.0+) and Python 3.9+. Use a persistent library and SQLite file **outside**
+Requires Node.js 26.x (26.15.0+) and Python 3.9+. Use a persistent library and SQLite file **outside**
 that library. Initialization creates an empty policy; it does not expose any
 existing release. Never initialize over an existing or damaged policy as a repair.
 

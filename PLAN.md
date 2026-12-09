@@ -77,6 +77,24 @@ results, which leave 8.3 short names and drive-letter case unresolved; and
 choice. Qualifying Windows means fixing these and running the Development
 gates there; until a user needs it, the docs' statement stands.
 
+## Gateway runtime upkeep
+
+The gateway runs on the Node 26 line only. Three follow-ups are owed:
+
+- *Refuse a Node below the floor at startup.* Only the image build checks
+  `>=26.15.0 <27`. Give `server.mjs` and the access CLI one shared check in
+  their direct-start blocks, tested, and have the Dockerfile call it. The
+  gateway's own tests then need that Node, so say so beside the Development
+  gates.
+- *SQLite class name.* Node 26.11 renamed `DatabaseSync` to `Database` and
+  keeps the old name as a documented, warning-free alias. Node 24 has only the
+  old name, and the producer's delivery and viewer tests import the gateway on
+  that line, so the rename waits until those tests stop running on Node 24.
+- *Base system.* The image stays on Debian 12 (`bookworm-slim`), whose long
+  term support ends on 30 June 2028, before Node 26 does. Move to the Node 26
+  image's default Debian release, with its newer Python, as a qualified image
+  change before then.
+
 ## Small defects
 
 - *Density count.* `render_qa.mjs` adds the full `textContent` of every

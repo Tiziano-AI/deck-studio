@@ -7,16 +7,17 @@ is complete without this deployment. Building or pushing source deploys nothing.
 
 ## Image and build context
 
-The Dockerfile contains Node 24 (at least 24.24.0), Python 3 with its standard
+The Dockerfile contains Node 26 (at least 26.15.0), Python 3 with its standard
 library, gateway/UI source, the canonical admission modules and the shared
 delivery profile. Python verifies proof produced elsewhere; the server does not
 render or perform visual review. There is no npm dependency installation,
 Playwright, Chromium, template collection, Git checkout, policy or artifact
 library in the image. The process runs as `node`, UID/GID 1000.
-The build refuses a base image older than Node 24.24.0, so it fails until the
-official `node:24-bookworm-slim` image carries that release or a later one;
-check what the tag carries now with
-`docker run --rm --pull=always node:24-bookworm-slim node --version`.
+The build refuses a base image outside the 26.x line or older than Node
+26.15.0; check what the moving `node:26-bookworm-slim` tag carries now with
+`docker run --rm --pull=always node:26-bookworm-slim node --version`. Only
+this build check enforces the floor: `server.mjs` and the access CLI started
+directly with another Node are not refused.
 
 Build from a reviewed source commit. The source exporter creates a clean build
 context without Git metadata, installed dependencies or runtime data. It reads
@@ -42,7 +43,7 @@ modules from the skill. Docker ignores a subdirectory `.dockerignore` for a root
 context, hence the explicit copy. The allowlist filter further restricts image
 inputs; review the context before uploading it to Railway. Keep the
 accepted source commit, base-image digest and resulting image ID with release
-evidence. A later rebuild of the moving Node 24 tag is a new artifact to qualify.
+evidence. A later rebuild of the moving Node 26 tag is a new artifact to qualify.
 
 ## Railway service configuration
 

@@ -1,5 +1,5 @@
 # Build from the reviewed tool-source export root; see docs/HOSTED_DEPLOYMENT.md.
-FROM node:24-bookworm-slim
+FROM node:26-bookworm-slim
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends python3 \
@@ -30,7 +30,7 @@ ENV NODE_ENV=production \
     PYTHONDONTWRITEBYTECODE=1
 
 # No dependency install, browser, producer, library, policy or secret enters here.
-RUN node --input-type=module -e 'const release = /^24\.(\d+)\.\d+$/.exec(process.versions.node); if (!release || Number(release[1]) < 24) throw new Error("Node >=24.24.0 <25 required"); await import("./publisher/static-server/src/server.mjs");' \
+RUN node --input-type=module -e 'const release = /^26\.(\d+)\.\d+$/.exec(process.versions.node); if (!release || Number(release[1]) < 15) throw new Error("Node >=26.15.0 <27 required"); await import("./publisher/static-server/src/server.mjs");' \
     && python3 -c 'import sys; sys.path.insert(0, "/app/skills/deck-studio/scripts"); import release_admission, release_store'
 
 USER node

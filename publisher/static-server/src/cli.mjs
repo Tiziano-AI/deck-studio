@@ -6,7 +6,8 @@ import { GatewayError, identifier, initializePolicy } from "./policy.mjs";
 
 const HELP = `Decks access CLI — publish existing admitted releases and manage viewing access.
 
-Run with Node 24. All operations output one schema_version:1 JSON object.
+Run with Node.js 26.x, at least 26.15.0. All operations output one
+schema_version:1 JSON object.
 The gateway alone owns live policy; only policy init writes a local store.
 
   policy init --db /persistent/policy.sqlite --library-root /artifact/library
@@ -38,7 +39,7 @@ an outcome-unknown issue blindly: list keys, identify the exact key, then rotate
 or revoke it. Outcome-unknown rotation may have invalidated the old secret and
 sessions; inspect the same key and deliberately rotate it again if needed.
 Other mutations are state-setting: inspect decks access / keys list before retry.
-No request is automatically retried. Keys are not sent to recipients by this CLI.
+No mutation is automatically retried. Keys are not sent to recipients by this CLI.
 
 Exit: 0 success; 2 invalid command/input; 1 rejected/unavailable/unknown outcome.
 Initialization is exclusive and never overwrites an existing store.

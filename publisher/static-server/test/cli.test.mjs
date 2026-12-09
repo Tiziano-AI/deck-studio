@@ -1,8 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
+import http2 from "node:http2";
+import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { runCli } from "../src/cli.mjs";
 import { fixture, writeRelease } from "./fixtures.mjs";
@@ -105,6 +108,50 @@ test("a lost issue response is outcome-unknown with one surviving key, not an au
   const recovery = await f.api(`keys/${listing.json.data.keys[0].key_id}/rotate`, {});
   assert.equal(recovery.status, 200);
   assert.match(recovery.json.data.secret, /^dv_/);
+});
+
+test("over HTTPS the CLI speaks the HTTP/2 its Node line negotiates and sends a mutation once", async t => {
+  // Node 26's fetch negotiates HTTP/2 with an HTTPS origin, which is how the CLI reaches a hosted gateway.
+  const directory = mkdtempSync(join(tmpdir(), "decks-cli-tls-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const key = join(directory, "key.pem"), certificate = join(directory, "cert.pem");
+  const made = spawnSync("openssl", ["req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-days", "2",
+    "-keyout", key, "-out", certificate, "-subj", "/CN=localhost", "-addext", "subjectAltName=DNS:localhost"], { stdio: "ignore" });
+  if (made.error || made.status !== 0) { t.skip("openssl is unavailable to create a throwaway certificate"); return; }
+  const token = "t".repeat(43);
+  const seen = [];
+  let loseIssueResponse = false;
+  const server = http2.createSecureServer({ key: readFileSync(key), cert: readFileSync(certificate), allowHTTP1: true }, (request, response) => {
+    seen.push({ method: request.method, version: request.httpVersion, bearer: request.headers.authorization === `Bearer ${token}` });
+    request.resume();
+    request.on("end", () => {
+      if (request.method === "POST" && loseIssueResponse) { (request.stream?.session ?? request.socket).destroy(); return; }
+      response.writeHead(200, { "content-type": "application/json" });
+      response.end(JSON.stringify(request.method === "POST" ? { ok: true, data: { key_id: "key_0123456789abcdef01234567", secret: "dv_once" } } : { ok: true, data: { keys: [] } }));
+    });
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => new Promise(done => server.close(done)));
+  const env = { ...process.env, NODE_EXTRA_CA_CERTS: certificate, DECKS_URL: `https://localhost:${server.address().port}`, DECKS_MANAGEMENT_TOKEN: token };
+
+  const listed = await childCli(["keys", "list"], env);
+  assert.equal(listed.code, 0);
+  assert.deepEqual(JSON.parse(listed.stdout).data.keys, []);
+  const issued = await childCli(["keys", "issue", "--label", "North"], env);
+  assert.equal(issued.code, 0);
+  assert.equal(JSON.parse(issued.stdout).data.secret, "dv_once");
+  assert.deepEqual(seen.map(({ method, version, bearer }) => [method, version, bearer]), [["GET", "2.0", true], ["POST", "2.0", true]]);
+
+  loseIssueResponse = true;
+  seen.length = 0;
+  const lost = await childCli(["keys", "issue", "--label", "South"], env);
+  assert.equal(lost.code, 1);
+  const outcome = JSON.parse(lost.stdout);
+  assert.equal(outcome.error.code, "outcome_unknown");
+  assert.equal(outcome.error.effect, "unknown");
+  assert.equal(seen.filter(entry => entry.method === "POST").length, 1);
+  assert.equal(`${listed.stderr}${issued.stderr}${lost.stdout}${lost.stderr}`.includes(token), false);
 });
 
 test("publication rejects changed bytes without changing the selected release", async t => {

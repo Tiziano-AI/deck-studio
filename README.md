@@ -134,7 +134,7 @@ selected decks but cannot administer them. Viewer keys are bearer secrets, not
 verified identities: recipients can forward them, and revocation cannot recall
 downloaded copies.
 
-Self-hosting requires **Node.js 24.x, at least 24.24.0, and Python 3.9+**, an
+Self-hosting requires **Node.js 26.x, at least 26.15.0, and Python 3.9+**, an
 external artifact library, a separate SQLite policy file and an independent
 management bearer. Production also needs HTTPS, durable storage and a single
 gateway writer. Only trusted operators may publish: deck HTML is active

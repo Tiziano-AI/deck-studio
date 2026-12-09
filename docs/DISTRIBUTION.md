@@ -54,8 +54,8 @@ them) in cases that setup's own requests do not exercise.
 A higher major number alone does not establish that those fixes are present.
 Node 25 is [end of life](https://nodejs.org/en/about/previous-releases).
 New release lines need an explicit security-floor review rather than inheriting
-the floor of an older major. The self-hosted gateway keeps its separate Node
-24-only contract with the same 24.24.0 floor: its HTTP server takes the llhttp
+the floor of an older major. The self-hosted gateway runs on the 26.x line
+only, with the same 26.15.0 floor: its HTTP server takes the llhttp
 9.5.0 update and the fix for CVE-2026-144283, which stops a server from
 handling requests on a socket the application has destroyed, and its access
 CLI uses the same undici.
@@ -116,8 +116,8 @@ regressions, 23 proof-identity tests, 11 native PowerPoint tests with the
 producer integration and LibreOffice rendering enabled, 11 runtime tests
 including the actual QA/PDF CLIs and their refusal paths, and 6 delivery and
 viewer-gateway tests. The 113 gateway server tests passed on 24.24.0, the
-gateway's only line. On the runtime prepared by 26.15.0, six ten-slide decks
-on three unlike subjects were composed from the changed skill text, each
+gateway's only line in 0.2.7. On the runtime prepared by 26.15.0, six ten-slide
+decks on three unlike subjects were composed from the changed skill text, each
 rendered, exported and rebuilt in HTML, PDF and native PowerPoint, and every
 HTML slide and each deck's hardest PowerPoint slide was inspected.
 These are source and synthetic checks, not a plugin refresh, installation
@@ -271,7 +271,7 @@ then check discovery in a new chat. Already-open chats may retain older guidance
 
 ## Optional gateway
 
-Self-hosting additionally requires Node.js 24.x at least 24.24.0, Python 3.9+, an
+Self-hosting additionally requires Node.js 26.x at least 26.15.0, Python 3.9+, an
 explicit external artifact library, a separate SQLite policy path and an
 independent management bearer. Production needs HTTPS, durable storage and one
 gateway writer. Plugin setup does not prepare these destinations or grant audience
