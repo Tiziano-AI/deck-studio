@@ -52,11 +52,12 @@ See [Installation and distribution](docs/DISTRIBUTION.md) for package discovery,
 updates and removal. Installation does not start a service, publish a deck or
 create a hosted account.
 
-Local production requires a local executor, Node.js 24.x (24.22.1+) or 26.x
-(26.12.1+), npm and Python 3.9+. Producer qualification remains on Node 24;
-setup rejects unpatched releases on either admitted line. Rendering uses exact
-package-owned Chrome for Testing 156.0.8078.47, acquired explicitly with reviewed
-official metadata rather than Playwright's older bundled browser.
+Local production requires a local executor, Node.js 24.x (24.24.0+) or 26.x
+(26.15.0+), npm and Python 3.9+. Producer qualification ran with Node 24.24.0
+and 26.15.0 on macOS arm64; setup rejects unpatched releases on either admitted
+line. Windows is not a qualified producer platform. Rendering uses exact package-owned Chrome for Testing
+159.0.8154.59, acquired explicitly with reviewed official metadata rather than
+Playwright's older bundled browser.
 Resolve the installed package from the host, then run from its
 `skills/deck-studio` directory, or the same directory in a source checkout:
 
@@ -133,7 +134,7 @@ selected decks but cannot administer them. Viewer keys are bearer secrets, not
 verified identities: recipients can forward them, and revocation cannot recall
 downloaded copies.
 
-Self-hosting requires **Node.js 24.x, at least 24.22.1, and Python 3.9+**, an
+Self-hosting requires **Node.js 24.x, at least 24.24.0, and Python 3.9+**, an
 external artifact library, a separate SQLite policy file and an independent
 management bearer. Production also needs HTTPS, durable storage and a single
 gateway writer. Only trusted operators may publish: deck HTML is active
@@ -150,22 +151,25 @@ release and access boundaries.
 
 ```bash
 python3 scripts/validate_product.py
-python3 -m unittest scripts/test_validate_deck.py scripts/test_release_admission.py scripts/test_packaging_atomic.py scripts/test_export_public_source.py
+python3 -m unittest scripts/test_validate_product.py scripts/test_validate_deck.py scripts/test_release_admission.py scripts/test_packaging_atomic.py scripts/test_export_public_source.py
+python3 -m unittest skills/deck-studio/scripts/test_template_index.py
 node --test scripts/test_setup_runtime.mjs
 npm test --prefix publisher/static-server
 # After preparing the selected producer package:
 export DECKS_TEST_SKILL_ROOT=/absolute/prepared/deck-studio
 python3 -m unittest scripts/test_proof_identity.py
+DECKS_TEST_NATIVE_PPTX=1 DECKS_TEST_NATIVE_RENDER=1 python3 -m unittest scripts/test_pptx_producer.py
 node --test scripts/test_runtime.mjs
-node --test scripts/test_delivery_profile.mjs scripts/test_delivery_gateway.mjs
+node --test scripts/test_delivery_profile.mjs scripts/test_delivery_gateway.mjs scripts/test_viewer_gateway.mjs
 git diff --check
 ```
 
 `DECKS_TEST_SKILL_ROOT` selects the complete prepared producer for these
-acceptance tests. Add `--library-root /absolute/library`
-to the product validator to check a specific catalog and historical releases;
-source validation by itself makes no claim about any library, installation or
-hosted deployment.
+acceptance tests. `DECKS_TEST_NATIVE_PPTX=1` enables the native PowerPoint
+producer integration, and `DECKS_TEST_NATIVE_RENDER=1` its LibreOffice and
+Poppler render. Add `--library-root /absolute/library` to the product validator
+to check a specific catalog and historical releases; source validation by
+itself makes no claim about any library, installation or hosted deployment.
 
 ## License
 

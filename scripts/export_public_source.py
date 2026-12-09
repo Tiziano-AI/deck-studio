@@ -13,7 +13,7 @@ ROOT_FILES = (
     "package.json", "package-lock.json", "plugin.json", ".claude-plugin/plugin.json",
     "publisher/static-server/package.json",
     "publisher/static-server/Dockerfile", "publisher/static-server/.dockerignore",
-    "docs/HOSTED_DEPLOYMENT.md", "docs/DISTRIBUTION.md",
+    "docs/HOSTED_DEPLOYMENT.md", "docs/DISTRIBUTION.md", "docs/LINUX_ARM64.md",
 )
 SOURCE_TREES = ("skills/deck-studio", "scripts", "publisher/static-server/src", "publisher/static-server/test", "publisher/static-server/ui")
 EXCLUDED_PARTS = {"node_modules", "__pycache__", ".pytest_cache", ".ruff_cache", ".DS_Store"}

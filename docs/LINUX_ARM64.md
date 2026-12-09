@@ -45,6 +45,10 @@ explains the interaction with downloaded browsers. Any exception needs a
 host-specific administrator decision, including its actual executable
 attachment, exposure, load and recovery steps. Deck Studio does not install
 an AppArmor profile or change global namespace restrictions.
+A new browser pin or plugin version puts Chrome at a new executable path,
+because the browser directory is named by its version and native hosts install
+each plugin version in its own directory. An allowance attached to an earlier
+path does not cover the new one; it needs the administrator's decision again.
 
 A file-path allowance is not a byte-identity guarantee: replacement executables
 at a user-writable attachment path can receive it. Depending on host policy,

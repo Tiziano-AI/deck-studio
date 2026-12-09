@@ -8,7 +8,7 @@ import { browserVersion, qualifiedBrowserVersion } from "./browser_contract.mjs"
 
 // setup_runtime.mjs acquires exact official CfT inside this package. Do not use
 // Playwright's older bundled build, a personal Chrome or a shared browser cache.
-export const browserRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../node_modules/playwright-core/.local-browsers");
+export const browserRoot = resolve(dirname(realpathSync(fileURLToPath(import.meta.url))), "../node_modules/playwright-core/.local-browsers");
 export function browserExecutable() {
   const executable = realpathSync(computeExecutablePath({ browser: Browser.CHROME, buildId: browserVersion, cacheDir: browserRoot }));
   const path = relative(browserRoot, executable);

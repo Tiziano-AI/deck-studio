@@ -23,9 +23,9 @@ export function requireSupportedNode(version = process.versions.node) {
   const parts = /^(\d+)\.(\d+)\.(\d+)$/.exec(version)?.slice(1).map(Number);
   // Security fixes have a separate floor on each supported release line.
   // A numerically newer major (for example 26.0.0) can still be vulnerable.
-  const floor = parts && { 24: [22, 1], 26: [12, 1] }[parts[0]];
+  const floor = parts && { 24: [24, 0], 26: [15, 0] }[parts[0]];
   if (!floor || parts[1] < floor[0] || (parts[1] === floor[0] && parts[2] < floor[1])) {
-    throw new Error(`Node.js >=24.22.1 <25 or >=26.12.1 <27 is required (found ${version})`);
+    throw new Error(`Node.js >=24.24.0 <25 or >=26.15.0 <27 is required (found ${version})`);
   }
 }
 
@@ -174,7 +174,16 @@ Uninstalling the plugin leaves your deck files and hosted library unchanged.`);
   console.log(JSON.stringify({ ...await checkRuntime(skillRoot), pruned_bundled_skill_files: removed }, null, 2));
 }
 
-if (process.argv[1] && realpathSync(process.argv[1]) === scriptPath) {
+// An importer's argv[1] need not be a file, so a failed lookup means "imported".
+function invokedDirectly() {
+  try {
+    return realpathSync(process.argv[1]) === scriptPath;
+  } catch {
+    return false;
+  }
+}
+
+if (invokedDirectly()) {
   main(process.argv.slice(2)).catch((error) => {
     console.log(JSON.stringify({ ready: false, package: skillRoot, error: error.message, next: "Run --help, resolve the reported error, then use --install if setup is needed." }, null, 2));
     process.exitCode = 1;

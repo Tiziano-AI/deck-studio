@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 /** Execute a trusted local authoring module through PptxGenJS's native API. */
 import { spawnSync } from "node:child_process";
+import { realpathSync } from "node:fs";
 import { lstat, mkdir, mkdtemp, readFile, rename, rm } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import pptxgen from "pptxgenjs";
 
-const scripts = dirname(fileURLToPath(import.meta.url));
+const scriptPath = realpathSync(fileURLToPath(import.meta.url));
+const scripts = dirname(scriptPath);
 
 export async function buildPptx(source, output, { python = process.env.DECK_STUDIO_PYTHON || "python3" } = {}) {
   source = resolve(source);
@@ -58,7 +60,17 @@ DECK_STUDIO_PYTHON selects the Python 3 executable used for package inspection.`
   console.log(JSON.stringify(await buildPptx(args[0], args[1]), null, 2));
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// Hosts expose the skill through linked directories; compare real paths.
+// An importer's argv[1] need not be a file, so a failed lookup means "imported".
+function invokedDirectly() {
+  try {
+    return realpathSync(process.argv[1]) === scriptPath;
+  } catch {
+    return false;
+  }
+}
+
+if (invokedDirectly()) {
   main(process.argv.slice(2)).catch(error => {
     console.error(JSON.stringify({ ok: false, error: error.message }));
     process.exitCode = 1;

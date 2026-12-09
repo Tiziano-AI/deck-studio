@@ -34,10 +34,10 @@ function dependencySkill(root) {
 }
 
 test("the security runtime floor is specific to each supported release line", () => {
-  for (const version of ["20.20.2", "22.23.4", "24.21.9", "24.22.0", "24.22.1-rc.1", "25.0.0", "26.0.0", "26.12.0", "26.12.1-rc.1", "27.0.0"]) {
-    assert.throws(() => requireSupportedNode(version), /Node.js >=24\.22\.1 <25 or >=26\.12\.1 <27 is required/);
+  for (const version of ["20.20.2", "22.24.0", "24.22.3", "24.23.0", "24.24.0-rc.1", "25.0.0", "26.0.0", "26.13.1", "26.14.0", "26.15.0-rc.1", "27.0.0"]) {
+    assert.throws(() => requireSupportedNode(version), /Node.js >=24\.24\.0 <25 or >=26\.15\.0 <27 is required/);
   }
-  for (const version of ["24.22.1", "24.22.2", "24.23.0", "26.12.1", "26.12.2", "26.13.0"]) {
+  for (const version of ["24.24.0", "24.24.1", "24.25.0", "26.15.0", "26.15.1", "26.16.0"]) {
     // Security admission is not an exact patch pin or producer qualification.
     assert.doesNotThrow(() => requireSupportedNode(version));
   }
@@ -45,7 +45,7 @@ test("the security runtime floor is specific to each supported release line", ()
 
 test("browser admission requires the exact reviewed CfT version, not a substring", () => {
   assert.equal(qualifiedBrowserVersion(`Google Chrome for Testing ${browserVersion}\n`), true);
-  for (const version of ["156.0.8078.4", "156.0.8078.470", "156.0.8078.48"]) {
+  for (const version of ["156.0.8078.47", "159.0.8154.5", "159.0.8154.590", "159.0.8154.58"]) {
     assert.equal(qualifiedBrowserVersion(`Google Chrome for Testing ${version}`), false);
   }
   assert.equal(qualifiedBrowserVersion(`Google Chrome ${browserVersion}`), false);
@@ -54,7 +54,7 @@ test("browser admission requires the exact reviewed CfT version, not a substring
 test("explicit browser acquisition refuses unavailable or changed official metadata", async () => {
   await assert.rejects(verifyBrowserMetadata(async () => new Response("not found", { status: 404 })), /BROWSER_METADATA_UNAVAILABLE/);
   await assert.rejects(verifyBrowserMetadata(async (url, options) => {
-    assert.match(url, /\/156\.0\.8078\.47\.json$/);
+    assert.match(url, /\/159\.0\.8154\.59\.json$/);
     assert.equal(options.redirect, "error");
     return new Response(JSON.stringify({ version: browserVersion, downloads: { chrome: [] } }));
   }), /BROWSER_METADATA_CHANGED/);
@@ -66,8 +66,8 @@ test("an unpatched newer-major fixture refuses setup before installing any depen
   let called = false;
   try {
     // Exercise the real setup gate on this executable, not an installed old Node.
-    Object.defineProperty(process.versions, "node", { ...descriptor, value: "26.12.0" });
-    assert.throws(() => installRuntime(root, () => { called = true; }), /found 26\.12\.0/);
+    Object.defineProperty(process.versions, "node", { ...descriptor, value: "26.14.0" });
+    assert.throws(() => installRuntime(root, () => { called = true; }), /found 26\.14\.0/);
   } finally {
     Object.defineProperty(process.versions, "node", descriptor);
   }

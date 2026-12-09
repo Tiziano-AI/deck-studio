@@ -6,42 +6,7 @@ waits for the maintainer's go. A change to anything under `skills/` is a
 changed plugin payload, so it ships as a new version under the shared release
 convention, and each public push, tag and catalog pin needs its own approval.
 
-**Proposed order:** the browser and dependency refresh as a small release of
-its own, then visual direction together with the runtime step.
-
-## Browser and dependency refresh
-
-**Why:** the [browser contract](skills/deck-studio/scripts/browser_contract.mjs)
-pins Chrome for Testing 156.0.8078.47. Stable was 158.0.8127.107 on
-4 December 2026, and Chrome's releases in between carry security fixes,
-including one for which Google says an exploit exists in the wild
-(CVE-2026-125350, fixed in 157.0.8103.50). Chrome for Testing publishes no
-156 build with that fix (its last is 156.0.8078.80), so the fix means a newer
-major version. The sandbox stays on, but the pinned browser does meet outside
-content: an ordinary local render loads the remote images and fonts a deck
-links, and an existing deck someone supplies is opened as it is.
-
-Playwright 1.64.1 also bundles cross-spawn 7.0.6, which
-[GHSA-ghv9-86vm-4v8m](https://github.com/advisories/GHSA-ghv9-86vm-4v8m)
-covers (command injection on Windows when spawning batch files). A lockfile
-audit cannot see bundled code; Playwright 1.65.2 bundles the fixed 7.1.0.
-
-**Change:** move the pin to current Stable by the procedure in
-[distribution](docs/DISTRIBUTION.md#requirements), and state there that every
-later release does the same. Update the direct dependencies to latest stable,
-and review the producer's and the gateway's Node security floors against each
-supported line's latest security release at that time (24.22.3 and 26.13.1 in
-November 2026; Node has announced the next for on or shortly after
-9 December 2026).
-
-**Acceptance:** the README's Development gates, then one rendered deck checked
-by eye in HTML, PDF and native PowerPoint on the prepared runtime.
-
-**Hosts:** the refresh puts Chrome at a new executable path, because the
-browser directory is named by its version, and native hosts also install each
-plugin version in its own directory. A host whose sandbox allowance is
-attached to either path needs its administrator's decision again
-([Linux ARM64 readiness](docs/LINUX_ARM64.md)).
+**Proposed order:** visual direction together with the runtime step.
 
 ## Visual direction comes from the subject
 
@@ -145,3 +110,35 @@ checks import sibling modules, so an ordinary validation or PowerPoint
 inspection leaves `scripts/__pycache__` there. A host that compares the
 installed package with its source then sees a changed package and may replace
 it, prepared runtime included.
+
+## Windows producer
+
+No release has run on Windows, and the docs say so. From a reading of the
+source, not a run: `setup_runtime.mjs` starts `npm` by name without a shell,
+which Windows cannot resolve to `npm.cmd`; `browser_runtime.mjs` requires a
+version line on stdout that the GUI `chrome.exe` does not print; the entry
+checks in `setup_runtime.mjs` and `build_pptx.mjs` compare `realpathSync`
+results, which leave 8.3 short names and drive-letter case unresolved; and
+`build_pptx.mjs` defaults to a `python3` command. The symlinked-skill test in
+`scripts/test_pptx_producer.py` needs symlink privilege and the same Python
+choice. Qualifying Windows means fixing these and running the Development
+gates there; until a user needs it, the docs' statement stands.
+
+## Small defects
+
+- *Density count.* `render_qa.mjs` adds the full `textContent` of every
+  visible element on a slide, so text inside nested elements is counted once
+  for each ancestor. The reported word and character counts, and the density
+  warnings they trigger, are inflated.
+- *PDF proof path.* The `--proof` argument of `export_pdf.mjs` names a report
+  it writes, and it writes there before capture starts. Passing an existing
+  report, such as the render QA `proof/report.json`, overwrites it.
+- *Missing PowerPoint file.* `pptx_inspection.py` reports a path that does not
+  exist as "PPTX must be a local file no larger than 100 MiB". The file is
+  gateway admission source, so a clearer message ships with a gateway rebuild.
+- *Gateway entry checks.* `publisher/static-server/src/cli.mjs` and
+  `server.mjs` decide whether they were started directly by comparing
+  unresolved paths, so starting either through a symlinked path does nothing.
+  The container starts them by real path; a fix changes the gateway image.
+- *Setup's npm.* `setup_runtime.mjs --install` runs the first `npm` on `PATH`,
+  which need not belong to the Node.js that setup just admitted.

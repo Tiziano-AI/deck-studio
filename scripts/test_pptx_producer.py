@@ -174,6 +174,19 @@ class NativeProducerIntegrationTests(unittest.TestCase):
             self.assertEqual(len(pictures), 1)
             self.assertEqual(archive.read(pictures[0]), image.read_bytes())
 
+    def test_builder_runs_through_a_symlinked_skill_directory(self):
+        # Installed hosts expose the skill through a linked directory; the
+        # builder must still treat that invocation as its own program.
+        linked = self.root / "linked-skill"
+        linked.symlink_to(SKILL.resolve(), target_is_directory=True)
+        output = self.root / "deck.pptx"
+        result = subprocess.run([shutil.which("node") or "node", str(linked / "scripts/build_pptx.mjs"),
+                                 str(linked / "examples/native-pptx/deck.mjs"), str(output)],
+                                capture_output=True, text=True, cwd=self.root, timeout=180)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertTrue(output.is_file(), f"no PPTX written; stdout={result.stdout!r} stderr={result.stderr!r}")
+        self.assertEqual(json.loads(result.stdout)["native"], inspection.inspect_pptx(output, 4))
+
     @unittest.skipUnless(os.environ.get("DECKS_TEST_NATIVE_RENDER") == "1", "set DECKS_TEST_NATIVE_RENDER=1 for actual LibreOffice/Poppler rendering")
     def test_real_render_binds_artifact_and_every_native_slide(self):
         output = self.root / "deck.pptx"

@@ -7,12 +7,16 @@ is complete without this deployment. Building or pushing source deploys nothing.
 
 ## Image and build context
 
-The Dockerfile contains Node 24 (at least 24.22.1), Python 3 with its standard
+The Dockerfile contains Node 24 (at least 24.24.0), Python 3 with its standard
 library, gateway/UI source, the canonical admission modules and the shared
 delivery profile. Python verifies proof produced elsewhere; the server does not
 render or perform visual review. There is no npm dependency installation,
 Playwright, Chromium, template collection, Git checkout, policy or artifact
 library in the image. The process runs as `node`, UID/GID 1000.
+The build refuses a base image older than Node 24.24.0, so it fails until the
+official `node:24-bookworm-slim` image carries that release or a later one;
+check what the tag carries now with
+`docker run --rm --pull=always node:24-bookworm-slim node --version`.
 
 Build from a reviewed source commit. The source exporter creates a clean build
 context without Git metadata, installed dependencies or runtime data. It reads

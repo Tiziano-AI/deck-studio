@@ -72,7 +72,11 @@ async function pillShown(frame, expected) {
     const controls = document.querySelector(".deck-controls");
     if (!controls) return false;
     const style = getComputedStyle(controls);
-    return expected ? Number(style.opacity) >= .99 && style.pointerEvents !== "none" : Number(style.opacity) <= .01;
+    // Shown means settled: opacity and the scale transform finish together, so
+    // a measurement before then reads a slightly shrunken pill.
+    return expected
+      ? Number(style.opacity) === 1 && style.pointerEvents !== "none" && controls.getAnimations().length === 0
+      : Number(style.opacity) <= .01;
   }, expected);
 }
 

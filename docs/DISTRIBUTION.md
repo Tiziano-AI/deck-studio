@@ -25,30 +25,44 @@ does not require npm publication.
 ## Requirements
 
 Local authoring needs a host with native plugin support and a local executor,
-Node.js 24.x (24.22.1+) or 26.x (26.12.1+), npm, Python 3.9+ and write access to
+Node.js 24.x (24.24.0+) or 26.x (26.15.0+), npm, Python 3.9+ and write access to
 the selected plugin package.
 Git-based installation also needs Git and access to the catalog
 and product repositories. Explicit runtime preparation downloads the locked npm
-dependencies and Chrome for Testing 156.0.8078.47. No API key, hosted account or
+dependencies and Chrome for Testing 159.0.8154.59. No API key, hosted account or
 gateway is required. The locked `@puppeteer/browsers` downloader acquires that
 exact official CfT version into the package-owned browser directory, not
 Playwright's older bundled build or a personal Chrome installation. Acquisition
 requires `unzip` on Linux/macOS or `tar.exe` on Windows; it does not install OS
 packages.
-Original source qualification used Node.js 24.22.1. Node 26 is not independently
-qualified. Setup refuses unsupported release lines, prereleases and versions
-below their line's security floor before installing. The separate floors follow
-the [Node.js October 2026 security release](https://nodejs.org/en/blog/vulnerability/october-2026-security-releases),
-including the Brotli, TLS and DNS fixes; a higher major number alone does not
-establish that those fixes are present.
+Windows is not a qualified producer platform. No release has run there, and a
+reading of the source expects setup to fail on it: setup starts `npm` by name
+without a shell, and the browser check reads a version line that `chrome.exe`
+does not print.
+Setup refuses unsupported release lines, prereleases and versions below their
+line's security floor before installing. The floors, 24.24.0 and 26.15.0,
+follow the [Node.js December 2026 security releases](https://nodejs.org/en/blog/vulnerability/december-2026-security-releases).
+For the producer, the reason is the bundled undici that setup's metadata fetch
+uses. These releases fix a client crash when a server closes the connection
+while a large response is held back under backpressure (24.x,
+[CVE-2026-141997](https://github.com/nodejs/undici/security/advisories/GHSA-h5rf-4xrf-76mc))
+and unbounded reconnection to a hostile HTTP/2 server (26.x, whose undici
+negotiates HTTP/2 by default,
+[CVE-2026-137987](https://github.com/nodejs/undici/security/advisories/GHSA-w33r-f3gw-3gch)).
+They also harden TLS identity checking and session reuse (CVE-2026-143943 among
+them) in cases that setup's own requests do not exercise.
+A higher major number alone does not establish that those fixes are present.
 Node 25 is [end of life](https://nodejs.org/en/about/previous-releases).
 New release lines need an explicit security-floor review rather than inheriting
-the floor of an older major. The self-hosted gateway retains its separate Node
-24-only contract.
+the floor of an older major. The self-hosted gateway keeps its separate Node
+24-only contract with the same 24.24.0 floor: its HTTP server takes the llhttp
+9.5.0 update and the fix for CVE-2026-144283, which stops a server from
+handling requests on a socket the application has destroyed, and its access
+CLI uses the same undici.
 
 Browser selection has one owner, `skills/deck-studio/scripts/browser_contract.mjs`.
 Explicit setup verifies the SHA-256 of its
-[versioned official metadata](https://googlechromelabs.github.io/chrome-for-testing/156.0.8078.47.json)
+[versioned official metadata](https://googlechromelabs.github.io/chrome-for-testing/159.0.8154.59.json)
 before acquisition. This pins metadata identity, not an independently published
 archive SHA-256. Rendering checks the exact package-owned browser version and
 enables Chromium sandboxing. No download runs during render/export, and no
@@ -61,20 +75,51 @@ diagnosis and, where required, a separately approved security-policy change;
 reinstalling dependencies or disabling sandboxing is not the resolution.
 See [Linux ARM64 runtime readiness](LINUX_ARM64.md) for consumer-environment
 checks, sandbox-policy diagnosis, runtime retention and production acceptance.
-The [Chrome 156 security release](https://chromereleases.googleblog.com/2026/10/stable-channel-update-for-desktop_02018666648.html)
-includes fixes beyond the 156.0.8078.4 build bundled with Playwright 1.64.1;
-npm audit does not scan those browser bytes. This does not establish that every
-listed CVE affected that prerelease. Future browser changes require reviewing
-the exact metadata, updating version and digest together, and rerunning
-synthetic render/export qualification.
 
-Source qualification on 27 October 2026 used an isolated macOS arm64 package
-with Node 24.22.1. Explicit setup acquired the pinned browser and checked real
-screenshot, PDF and in-memory native PPTX production. All 14 setup regressions
-and all 14 browser/runtime, delivery-gateway and viewer-gateway tests passed,
-including the actual QA/PDF CLIs and their refusal paths. The separate gateway
-server gate passed 113 tests. These are source and synthetic consumer checks,
-not a plugin refresh, installation activation or hosted gateway deployment.
+To change the browser, review that exact version's official metadata, which
+must keep every platform the downloader can select (Linux x64 and ARM64, macOS
+x64 and ARM64, Windows 32- and 64-bit). Update the version, metadata URL and
+digest together in the browser contract, then rerun synthetic render/export
+qualification. Every later release moves the pin to the Chrome for Testing
+Stable version current at that time, by this procedure.
+
+The pin is 159.0.8154.59, the Stable version in Chrome for Testing's
+[last-known-good list](https://googlechromelabs.github.io/chrome-for-testing/last-known-good-versions.json)
+on 9 December 2026. It replaces 156.0.8078.47 and comes after Chrome's 157, 158
+and 159 stable updates. The
+[Chrome 159 stable release](https://chromereleases.googleblog.com/2026/12/stable-channel-update-for-desktop_01009249016.html)
+lists 273 security fixes. Among the earlier updates,
+[157.0.8103.50](https://chromereleases.googleblog.com/2026/11/stable-channel-update-for-desktop_018223192.html)
+fixed CVE-2026-125350, for which Google is aware of an exploit in the wild;
+Chrome for Testing publishes no 156 build with that fix. Playwright's own
+bundled Chromium (159.0.8154.6 in Playwright 1.65.2) is not used.
+
+npm audit reads only the lockfile, so it sees neither these browser bytes nor
+the packages that Playwright bundles inside `playwright-core`. Check both at
+each refresh; for the bundle, compare the packages named in `playwright-core`'s
+license files with the published advisories. Playwright 1.65.2, the latest
+stable release on 9 December 2026, bundles six packages that advisories cover,
+among them cross-spawn 7.1.0
+([GHSA-w3gc-668g-rf8f](https://github.com/advisories/GHSA-w3gc-668g-rf8f),
+Windows only) and ws 8.21.0
+([GHSA-37g9-w4hg-h9qr](https://github.com/advisories/GHSA-37g9-w4hg-h9qr)).
+No stable Playwright release on that date bundles fixed versions.
+
+Source qualification for 0.2.6 on 9 December 2026 ran in a macOS arm64 source
+checkout, once on each official Node.js build at the floors, 24.24.0 and
+26.15.0. On each, explicit setup acquired the pinned browser, and its check
+rendered a screenshot and created PDF and native PPTX files in memory. These
+Development gates in the [README](../README.md#development) then passed: the
+product validator, 92 Python unit tests, 8 template-index tests, 14 setup
+regressions, 23 proof-identity tests, 11 native PowerPoint tests with the
+producer integration and LibreOffice rendering enabled, 11 runtime tests
+including the actual QA/PDF CLIs and their refusal paths, and 6 delivery and
+viewer-gateway tests. The 113 gateway server tests passed on 24.24.0, the
+gateway's only line. On the runtime prepared by 26.15.0, the producer also
+rendered, exported and rebuilt one ten-slide deck in HTML, PDF and native
+PowerPoint, and every rendered slide was inspected in all three formats.
+These are source and synthetic checks, not a plugin refresh, installation
+activation or hosted gateway deployment.
 
 The HTML PDF producer renders slides as images. Native PowerPoint generation
 uses locked PptxGenJS in the same package, without an OpenAI-only artifact runtime
@@ -194,7 +239,10 @@ locally prepared dependencies and Chrome. Complete authorized catalog
 reconciliation before runtime preparation, then check retention and readiness
 after native initialization. A successful check is not a guarantee against a
 later cache replacement; recovery must preserve the intended package/browser
-identity and any separately approved host-security attachment.
+identity and any separately approved host-security attachment. An update to a
+new plugin version or browser pin puts Chrome at a new executable path, so a
+sandbox allowance attached to the earlier path needs its administrator's
+decision again ([Linux ARM64 runtime readiness](LINUX_ARM64.md)).
 
 To remove only Deck Studio from the installation above:
 
@@ -221,7 +269,7 @@ then check discovery in a new chat. Already-open chats may retain older guidance
 
 ## Optional gateway
 
-Self-hosting additionally requires Node.js 24.x at least 24.22.1, Python 3.9+, an
+Self-hosting additionally requires Node.js 24.x at least 24.24.0, Python 3.9+, an
 explicit external artifact library, a separate SQLite policy path and an
 independent management bearer. Production needs HTTPS, durable storage and one
 gateway writer. Plugin setup does not prepare these destinations or grant audience
