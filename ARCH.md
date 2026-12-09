@@ -35,12 +35,13 @@ accepted bundle. Before visual execution it settles a semantic source: audience,
 register, thesis, sequence, headlines, claims and evidence, qualifications and
 ask. Approved meaning is not silently changed for fit. Reopen the affected
 content when copyfitting would change it; ask only for decisions belonging to
-the person. Optional style exploration preserves identical meaning.
+the person. Style comparisons preserve identical meaning.
 
 Internal proof limits, production status and drafting guardrails stay backstage.
 Audience-needed limitations stay attached to their claims in the audience's
-language. Templates aid composition; they do not decide the story. Other formats
-route to their proper artifact capability with the semantic source intact.
+language. Templates aid composition; they decide neither the story nor the
+look. Other formats route to their proper artifact capability with the semantic
+source intact.
 Native PowerPoint stays here: format-specific compositions consume the same
 approved meaning source. There is no universal HTML/CSS converter or arbitrary
 PPTX importer. Native text, tables, charts and diagrams retain the structures

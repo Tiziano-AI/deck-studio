@@ -9,8 +9,8 @@
     "house": 10
   },
   "selection_contract": {
-    "start": "Use templates/README.md to shortlist by tone, density and supported layouts; use this JSON for exact filtering.",
-    "depth": "Read shortlisted previews when a visual choice is useful; read the selected full design recipe before building.",
+    "start": "A system accelerates a direction already taken from the subject: open the catalog after the direction steps in SKILL.md (Compose for the real material); references/template-selection.md covers using, adapting or replacing a system. Use templates/README.md to scan and this JSON for exact filtering.",
+    "depth": "Read previews of matching systems when a visual choice is useful; read the selected full design recipe before building.",
     "family": "Family records provenance, not a safe/bold/wildcard selection quota.",
     "maturity": "Recipe means substantial guidance; preset means visual seed; starter means preliminary house scaffolding; developed means specific house guidance/assets. None is rendered acceptance.",
     "assets": "Localize external fonts used. System and bundled fonts still require checks with actual audience text.",

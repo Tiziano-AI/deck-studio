@@ -1,15 +1,18 @@
 # Template selection
 
-Use [the readable catalog](../templates/README.md) to scan systems or
-`templates/index.json` for structured selection. Each system's `template.json`
-owns its metadata; both catalogs are generated views. Read only shortlisted
-recipes, then the selected `design.md` and available layout/token resources.
-There is no need to read every design file.
+A catalog system accelerates a direction the deck already has; the
+[skill's order](../SKILL.md#compose-for-the-real-material) takes that direction
+from the subject first. Scan [the readable catalog](../templates/README.md) or
+filter `templates/index.json`. Each system's `template.json` owns its metadata;
+both catalogs are generated views. Read only systems that match the direction,
+then the selected `design.md` and available layout/token resources. There is no
+need to read every design file.
 
-## Fit the difficult material
+## Fit the direction and the difficult material
 
-Match the audience and argument using `best_for`, `avoid_for`, `tone`, `density`
-and `visual_signature`. Then test `supported_layouts` against the actual forms:
+Compare the direction's decisions with `visual_signature`, and the audience with
+`best_for`, `avoid_for` and `density`; `tone` words describe a system but do not
+choose one. Then test `supported_layouts` against the actual forms:
 comparison, chart, table, mechanism, product sequence or dense reading page.
 `weak_cases` describes composition limits that the mood of a cover will not
 reveal. `assets` names fonts, font delivery and imagery needs;
@@ -21,26 +24,26 @@ It is not a failed developed system, and its existence is not evidence that all
 slide forms have been exercised. Safe, bold and house families identify source
 provenance; they do not rank fitness, quality or completeness.
 
-Build or inspect a representative difficult slide early. An institutional
-template may fit a board audience yet fail a detailed financial table; an
-expressive recipe may be appropriate for a reveal but unhelpful for options
-with many qualifications. Adapt the selected system or build a custom one when
-that serves the material better. Never alter evidence or suppress qualifications
-to make a template look successful.
+Test a candidate on the hard slide already built. An institutional template may
+fit a board audience yet fail a detailed financial table; an expressive recipe
+may be appropriate for a reveal but unhelpful for options with many
+qualifications. Adapt the selected system or build a custom one when that
+serves the material better. Never alter evidence, suppress qualifications or
+turn material into decorative filler to make a template look successful.
 
 ## Choose or compare
 
-When the user names a system or the task gives a clear direction, proceed with
-it unless a concrete conflict needs discussion. Otherwise make a professional
-choice within the mandate. Render alternatives when uncertainty about taste or
-fit is worth resolving, or when the user requests them; there is no fixed count,
+The directions built for the hardest slide are the comparison; a look the
+user or audience requires is kept as the
+[skill's steps](../SKILL.md#compose-for-the-real-material) say. Render more
+when the user asks or a real doubt about taste or fit remains; there is no
 safe/bold/wildcard quota or required three-cover gallery.
 
-Useful comparisons show the same content-bearing slide in materially different
-visual treatments. Add a cover only when it exposes a relevant choice. A
-style-only comparison preserves title, thesis, audience, claims, evidence,
-qualifications, sequence and ask. If alternatives change the argument, label
-them as narrative exploration and update the semantic source deliberately.
+Compare the same content-bearing slide; add a cover only when it exposes a
+relevant choice. A style-only comparison preserves title, thesis, audience,
+claims, evidence, qualifications, sequence and ask; one that changes the
+argument is narrative exploration
+([semantic source](../SKILL.md#keep-one-semantic-source)).
 
 Keep gallery labels outside slide frames. The slide itself contains real deck
 content, never template names, slugs, option labels, source paths or copied demo

@@ -15,6 +15,8 @@ This is a working document, not audience-facing slide copy.
 - Chosen medium, artifact owner and reason:
 - Density and length constraints:
 - Language, brand, accessibility, editability and delivery needs:
+- Visual direction, or the look the user or audience requires
+  ([steps](../SKILL.md#compose-for-the-real-material)):
 
 ## Argument
 
@@ -44,7 +46,7 @@ This is a working document, not audience-facing slide copy.
 
 ## Artifact handoff, when needed
 
-Pass the existing source, audience, register, outcome, mode, evidence,
-constraints and locks to the selected artifact owner. Record where the
+Pass the existing source, audience, register, visual direction, outcome, mode,
+evidence, constraints and locks to the selected artifact owner. Record where the
 resulting artifact and its applicable rendering/inspection evidence live,
 without claiming work that owner has not done.

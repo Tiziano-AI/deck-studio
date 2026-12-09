@@ -19,9 +19,10 @@ Author a JavaScript module that default-exports
 `build(presentation, {PptxGenJS, sourceDir})`. It receives the upstream native
 PptxGenJS presentation, not a second Deck Studio slide language. Use the
 standard API for text runs, shapes, images, tables, charts, masters and notes.
-Keep tables and chart data native where the recipient needs to edit them.
-Use a coherent theme, appropriate slide dimensions and real typography rather
-than rebuilding every table or chart from unrelated text boxes.
+Keep tables and chart data native where the recipient needs to edit them,
+rather than rebuilding them from unrelated text boxes. Use appropriate slide
+dimensions, and take the theme, faces, colors, grid and evidence forms from the
+deck's visual direction, as the HTML does.
 
 Author modules are executable code. Run only modules produced or reviewed as
 part of the commissioned work, not an untrusted attachment merely because it
@@ -46,10 +47,13 @@ isolated profile, then rasterizes its pages with Poppler. Required tools are
 change global Office settings. A missing renderer is a render blocker, not
 permission to invent acceptance or replace the deck with images.
 
-For a working four-slide starting point, copy
+For working four-slide mechanics, copy
 [`examples/native-pptx/`](../examples/native-pptx/) into the deck's own source
 folder. It demonstrates native text, connectors, a table and an editable chart
 with an embedded workbook. Build its `deck.mjs` and use `--expect-slides 4`.
+Its Arial on white with navy and cyan, the rule under each title and the
+tracked footer label are placeholder styling; the deck's direction replaces
+its faces, colors, chrome and layout.
 The example's chart values are explicitly invented, not product evidence.
 The [upstream API documentation](https://gitbrent.github.io/PptxGenJS/docs/quick-start/)
 owns the authoring methods.

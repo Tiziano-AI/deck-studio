@@ -3,10 +3,10 @@
 # Deck Studio
 
 Turn an idea, notes or an existing deck into a presentation an audience can
-follow, read and use. Deck Studio helps an agent shape the argument, choose a
-visual system, produce HTML, PDF and native editable PowerPoint, and inspect
-every rendered slide. **Decks emits all three formats**, without requiring an
-extra PowerPoint request.
+follow, read and use. Deck Studio helps an agent shape the argument, take a
+visual direction from the subject, produce HTML, PDF and native editable
+PowerPoint, and inspect every rendered slide. **Decks emits all three
+formats**, without requiring an extra PowerPoint request.
 A finished local deck is a complete result; hosting is optional.
 
 > Turn these notes into a decision deck for leadership. Resolve what is missing,

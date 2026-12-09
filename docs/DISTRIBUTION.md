@@ -105,19 +105,21 @@ Windows only) and ws 8.21.0
 ([GHSA-37g9-w4hg-h9qr](https://github.com/advisories/GHSA-37g9-w4hg-h9qr)).
 No stable Playwright release on that date bundles fixed versions.
 
-Source qualification for 0.2.6 on 9 December 2026 ran in a macOS arm64 source
+Source qualification for 0.2.7 on 9 December 2026 ran in a macOS arm64 source
 checkout, once on each official Node.js build at the floors, 24.24.0 and
-26.15.0. On each, explicit setup acquired the pinned browser, and its check
-rendered a screenshot and created PDF and native PPTX files in memory. These
-Development gates in the [README](../README.md#development) then passed: the
-product validator, 92 Python unit tests, 8 template-index tests, 14 setup
+26.15.0. The runtime had been prepared by explicit setup for 0.2.6, whose
+locked packages and pinned browser 0.2.7 keeps; its check rendered a
+screenshot and created PDF and native PPTX files in memory. These Development
+gates in the [README](../README.md#development) then passed: the product
+validator, 92 Python unit tests, 8 template-index tests, 14 setup
 regressions, 23 proof-identity tests, 11 native PowerPoint tests with the
 producer integration and LibreOffice rendering enabled, 11 runtime tests
 including the actual QA/PDF CLIs and their refusal paths, and 6 delivery and
 viewer-gateway tests. The 113 gateway server tests passed on 24.24.0, the
-gateway's only line. On the runtime prepared by 26.15.0, the producer also
-rendered, exported and rebuilt one ten-slide deck in HTML, PDF and native
-PowerPoint, and every rendered slide was inspected in all three formats.
+gateway's only line. On the runtime prepared by 26.15.0, six ten-slide decks
+on three unlike subjects were composed from the changed skill text, each
+rendered, exported and rebuilt in HTML, PDF and native PowerPoint, and every
+HTML slide and each deck's hardest PowerPoint slide was inspected.
 These are source and synthetic checks, not a plugin refresh, installation
 activation or hosted gateway deployment.
 

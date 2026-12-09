@@ -1,4 +1,5 @@
 // Direct PptxGenJS authoring. SOURCE.md owns the example's meaning.
+// Placeholder styling (faces, colors, title rule, footer label): replace it with the deck's visual direction.
 const C = { navy: "102A43", slate: "486581", cyan: "00ADEE", pale: "EAF6FC", white: "FFFFFF", line: "D9E2EC" };
 const FONT = "Arial";
 

@@ -40,7 +40,8 @@ For narrative uncertainty use [communication.md](references/communication.md)
 and the diagnostic sections of [DECKS.md](DECKS.md). Its archetypes, density
 ranges, variants and failure modes are judgment aids, not mandatory outlines.
 Plan the three output compositions together. Text accessibility, searchable
-PDF and document needs can change the production route. See
+PDF, document needs and a supplied PowerPoint whose own masters must survive
+can change the production route. See
 [artifact-routing.md](references/artifact-routing.md) for those cases.
 
 ## Keep one semantic source
@@ -71,18 +72,52 @@ slide copy.
 
 ## Compose for the real material
 
-Choose a visual register that fits the audience and argument, then build the
-hardest representative slide early: evidence, comparison, diagram or dense
-reading page often reveals more than a cover. A useful template accelerates
-this; it does not decide the story. [Composition](references/composition.md)
-explains hierarchy, density, pacing and visual judgment.
+Take the look from the subject before any catalog system. When the deck
+already has a look, the user names a system or the audience requires its house
+template, keep that look unless a concrete conflict needs discussion. Of the
+steps below, only step 4 then applies: build the hardest slide in that look
+first, to test it.
 
-For template selection start with [the catalog](templates/README.md) or
-`templates/index.json`, then read only the selected design and layout resources.
-[Template selection](references/template-selection.md) explains fit and
-optional style comparisons. Use [visual assets](references/visual-assets.md)
-when imagery, screenshots, diagrams, charts or brand references carry the
-message. Generate or retrieve assets only when they earn their place.
+1. Note the subject's own world: the occasion and the room, screen or printed
+   page the deck serves; the objects, documents and instruments its people
+   handle; their vocabulary and units; the form their evidence already takes;
+   and its rhythm (what repeats, what is dense, what stands alone).
+2. State at least two directions that differ in kind (in type, structure or
+   how the evidence is drawn, not two palettes of one layout), each as
+   decisions traced to that world: the type and what each face is for; each
+   color and its job; the grid and any recurring element the material needs;
+   how each kind of evidence is drawn, in that world's forms but filled only
+   with facts the source gives (a calendar claims dates); and how a light
+   slide, such as a lone statement, a short list or the ask, is set. A form
+   borrowed from that world must encode something on the slide; dressing
+   slides as the subject's objects is decoration. "Modern" by itself is not a
+   design decision, nor is "clean" or a genre name.
+3. Compare each with a model's first answers, which come before looking at the
+   subject and are each right somewhere: cream paper, a serif and tracked mono
+   labels for an editorial long read; a black stage with one beam of color for
+   a reveal in a dark room; neobrutalist outlines and hard shadows for material
+   that is itself loud and poster-like; corporate navy, cyan and Arial for a
+   required house template; equal numbered cards or 2×2 tiles for items that
+   really are parallel and equal; a row of big numbers when the numbers alone
+   are the point; a plain bar chart for one simple series. Name what in the
+   subject put any of these in a direction, or return to step 1. Avoiding
+   them does not make a direction either: the opposite of a first answer is
+   still chosen without the subject.
+4. Build the hardest content-bearing slide, usually evidence, a comparison, a
+   diagram or a dense reading page rather than the cover, in each direction as
+   a real contender. Author and render them as described below, after the
+   runtime setup check, and keep the one the renders show serves this audience
+   and evidence better; [visual acceptance](references/visual-acceptance.md)
+   records what it was tested against.
+5. Only then may [the catalog](templates/README.md) or `templates/index.json`
+   speed the rest: use a system that already fits the direction and the hard
+   slide, adapt one, or continue with a custom system
+   ([template selection](references/template-selection.md)).
+
+[Composition](references/composition.md) explains hierarchy, density, pacing
+and visual judgment. Use [visual assets](references/visual-assets.md) when
+imagery, screenshots, diagrams, charts or brand references carry the message.
+Generate or retrieve assets only when they earn their place.
 
 For HTML, read [deck-runtime.md](references/deck-runtime.md) before authoring.
 The canonical `runtime/deck-stage.css` and `runtime/deck-stage.js` keep a
@@ -94,8 +129,9 @@ not mobile-native reading layout.
 For editable PowerPoint, read [native-pptx.md](references/native-pptx.md).
 Build native slide objects with this package's producer, not slide images in a
 PowerPoint container or an unpromised arbitrary HTML/CSS conversion. Carry the
-same meaning source into format-specific composition. Revision changes that
-source and all three outputs; do not maintain competing content briefs.
+same meaning source and visual direction into format-specific composition.
+Revision changes that source and all three outputs; do not maintain competing
+content briefs.
 
 ## Inspect, repair, deliver
 

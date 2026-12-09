@@ -52,8 +52,8 @@ Schema:
   "de_visu_inspection": "pass",
   "taste_judgment": "pass",
   "metadata_leak": "pass",
-  "visual_thesis": "This deck should feel like ... because ...",
-  "template_fit": "Why the selected visual system fits this audience and job.",
+  "visual_thesis": "The direction's decisions, each traced to the subject or to the look the deck keeps, and what they do for this audience.",
+  "template_fit": "What the direction was tested against on the hardest slide, if anything, and the catalog system it started from, if any.",
   "density_fit": "Why the density is readable for the mode, or how it was split.",
   "weakness": "The strongest visible tradeoff that remains.",
   "failures": [],
@@ -124,7 +124,8 @@ Pass requires all of the following:
   not comment on the deck itself, reassure the audience about a doubt they did
   not raise, state the negation of a backstage guardrail, or re-explain one
   limitation on slide after slide;
-- visual register, typography, palette, density, and chrome serve the audience
+- the visual direction is traced to the subject, or is the look the deck
+  keeps, and its typography, palette, density and chrome serve the audience
   and communication job;
 - the review names one real weakness or tradeoff instead of pretending the deck
   is perfect;
@@ -136,12 +137,13 @@ Pass requires all of the following:
 When any pass criterion fails:
 
 1. Record the defect family: `clipping`, `overlap`, `microtype`, `density`,
-   `metadata_leak`, `content_drift`, `template_mismatch`, `register`, or
+   `metadata_leak`, `content_drift`, `direction_mismatch`, `register`, or
    `taste_failure`.
 2. Repair at the smallest visual owner: split a slide, rebalance layout, resize
-   type, remove decorative chrome or change template usage. If meaning must
-   change, explicitly reopen that part of the semantic source within the
-   mandate; ask before changing user-locked meaning or exceeding authority.
+   type, remove decorative chrome or change the direction or its system. If
+   meaning must change, explicitly reopen that part of the semantic source
+   within the mandate; ask before changing user-locked meaning or exceeding
+   authority.
 3. Rerun `validate_deck.py`, `render_qa.mjs`, and
    `validate_visual_review.py`.
 4. Deliver only after the new rendered proof and visual review both pass.

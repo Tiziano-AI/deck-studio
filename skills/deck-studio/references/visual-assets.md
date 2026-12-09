@@ -10,7 +10,7 @@ proportion to its role and the consequence of getting it wrong.
 | --- | --- | --- |
 | Evidence | Actual product screenshot, chart, photograph, document excerpt | Preserve source, dates, scale and relevant context; never generate a factual exhibit and present it as observed. |
 | Explanation | Mechanism diagram, workflow, comparison or annotated visual | Preserve the relationships and label simplifications; prefer editable vector/code-native geometry when precision matters. |
-| Atmosphere | Photograph, texture, conceptual illustration or backdrop | Support the register without implying an unobserved fact; protect readability and avoid filling every empty area. |
+| Atmosphere | Photograph, texture, conceptual illustration or backdrop | Support the visual direction without implying an unobserved fact; protect readability and avoid filling every empty area. |
 | Identity | Logo, product image, brand palette or recognizable subject | Use the canonical reference and its real proportions; do not approximate brand marks when source assets exist. |
 
 One image can have more than one role. Apply the evidence or identity constraint

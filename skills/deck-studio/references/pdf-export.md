@@ -19,7 +19,8 @@ Run:
 node <skill>/scripts/export_pdf.mjs deck.html deck.pdf --proof proof/pdf-report.json
 ```
 
-Use `--compact` for 1280x720 screenshots when file size matters.
+Use `--compact` for 1280x720 screenshots when file size matters and the PDF
+will not be printed.
 
 For a local deliverable, the output may use a caller-selected name such as
 `strategy-review.pdf`. The report's `pdf` and `artifact.path` fields record that

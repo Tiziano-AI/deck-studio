@@ -6,81 +6,34 @@ waits for the maintainer's go. A change to anything under `skills/` is a
 changed plugin payload, so it ships as a new version under the shared release
 convention, and each public push, tag and catalog pin needs its own approval.
 
-**Proposed order:** visual direction together with the runtime step.
+**Proposed order:** the runtime step, then the small defects; the catalog
+waits for its own decision.
 
-## Visual direction comes from the subject
+## Catalog after the visual-direction change
 
-**Aim:** a deck's look comes from its subject's own world (its occasion,
-objects, vocabulary, evidence and rhythm), not from a model's first answer or
-a catalog row.
+The skill now takes a deck's look from its subject and opens the catalog only
+afterwards, as an accelerator; the catalog itself still holds all 56 systems.
+What that change did not touch (checked at `4c34601`): 29 of 56 systems put
+warm paper on most slides; most bold demos share one chrome and one content
+layout (tracked-mono kicker and folio, equal numbered card rows, rows of big
+numbers and plain bar charts); the eight house starters are one skeleton in
+eight palettes; the 12 safe presets are short seeds with no render; and the
+catalog table still leads with tone.
 
-**What the source does now** (checked at `4c34601`):
-
-- *Selection order.* "Compose for the real material" in the skill asks for a
-  visual register, then sends the agent to the alphabetical catalog to
-  shortlist by tone and density words. Nothing asks for the subject's world.
-  [Composition](skills/deck-studio/references/composition.md) offers stock
-  genre names as its example of a concrete visual intent.
-- *Unnamed first answers in the catalog.* 29 of 56 systems put warm paper on
-  most slides. Most bold demos share one chrome and one content layout:
-  tracked-mono kicker and folio, equal numbered card rows, rows of big numbers
-  and plain bar charts. The eight house starters are one skeleton in eight
-  palettes. The 12 safe presets are short seeds with no render.
-- *Fixed PowerPoint look.* The only native example is Arial on white with navy
-  and cyan, and no stated direction maps into native composition.
-- *Acceptance assumes a template.* The required `template_fit` field in
-  [visual acceptance](skills/deck-studio/references/visual-acceptance.md),
-  enforced by `skills/deck-studio/scripts/release_admission.py`, frames review
-  as fit to a selected system.
-
-**Keep:** "Modern by itself is not a design decision", building the hardest
-slide first, and adapting or building a custom system. The repair is mostly
-reordering and naming, not new doctrine.
-
-**Direction:**
-
-1. Where selection happens, make the order explicit: the subject's world,
-   then a direction stated as decisions, then a catalog system only as an
-   accelerator. This touches the skill's composition section,
-   [template selection](skills/deck-studio/references/template-selection.md),
-   the generated catalog header in
-   `skills/deck-studio/scripts/build_template_index.py` and
-   `selection_contract.start` in `skills/deck-studio/templates/index.json`.
-2. Replace the genre examples in composition; add a visual-direction field to
-   `skills/deck-studio/assets/deck-discovery-brief.md`.
-3. Name first answers briefly, each beside the case where it is right, without
-   banning them. Look: cream paper with serif and tracked-mono labels; black
-   stage with one beam; neobrutalist hard shadow; corporate navy, cyan and
-   Arial. Composition: equal numbered cards; a row of big numbers; a plain bar
-   chart; 2×2 tiles. Offer alternatives on equal footing and judge them by the
-   result, because a single named alternative becomes the next default.
-4. Let the stated direction drive native PowerPoint composition as well as
-   HTML.
-5. Keep the `template_fit` name and redefine it as the direction, what it was
-   tested against, and the system it started from, if any. Admission requires
-   only that the field be non-empty text and the gateway never displays it,
-   so admitted library releases are unaffected as long as that check stays as
-   it is.
-6. Replace guidance like for like, with one owner per rule.
-
-**Acceptance:** two briefs that are not client work, a decision deck and an
-unlike one, each judged in HTML and native PowerPoint at its hardest slide by
-looking at the rendered result. The pair accompanies the release proposal.
-
-**Catalog (separate decision):** the visual-direction release keeps all 56
-systems and changes only how the catalog is introduced (step 1). Settle
-clusters first, then render the hard comparison slide for one representative
-per cluster (about 15–18), not all 56, and bring the maintainer any proposal
-with those renders. Proposed: fold the eight house starters into two or three
-systems developed from unlike worlds; retire near-duplicates only after
-rendering one of Deck Studio's own recipes per cluster; stop leading with the
-count. A count change is a release that touches `README.md`, `ARCH.md`,
-`plugin.json`, `docs/DISTRIBUTION.md`, the template-index tests,
+Any change to the catalog's size is the maintainer's separate decision. Settle
+clusters first, then render one hard comparison slide for one representative
+per cluster (about 15–18), not all 56, and bring the proposal with those
+renders. Proposed: fold the eight house starters into two or three systems
+developed from unlike worlds; retire near-duplicates only after rendering one
+of Deck Studio's own recipes per cluster; stop leading with the count. A count
+change is a release that touches `README.md`, `ARCH.md`, `plugin.json`,
+`docs/DISTRIBUTION.md`, the template-index tests,
 `skills/deck-studio/templates/index.json` and both catalog descriptions.
 
-**Unknown:** how closely the upstream demo decks match the edited recipes
-(no render of a bold recipe exists yet); how agents choose a system in
-ordinary use.
+**Unknown:** how closely the upstream demo decks match the edited recipes (no
+render of a bold recipe exists yet). Recipes also name fonts that are neither
+bundled nor loaded, which every adaptation has to replace before its first
+render; the catalog does not say so up front.
 
 ## Reinstall a missing or out-of-date runtime
 
@@ -142,3 +95,24 @@ gates there; until a user needs it, the docs' statement stands.
   The container starts them by real path; a fix changes the gateway image.
 - *Setup's npm.* `setup_runtime.mjs --install` runs the first `npm` on `PATH`,
   which need not belong to the Node.js that setup just admitted.
+- *False overlap warnings.* `render_qa.mjs` reports an overlap between inline
+  spans of one wrapped sentence, and between line boxes that only share
+  line-height padding.
+- *No intentional bleed.* `render_qa.mjs` fails any element past the stage
+  (`slide_bounds_overflow`) with no way to declare a deliberate full-bleed
+  drawing, and the composition guidance does not say bleed is unsupported.
+- *PowerPoint frame width.* `render_pptx.py` writes 1921×1080 frames for a
+  16:9 deck, and its report and frames with owner-only permissions.
+- *PowerPoint language.* `build_pptx.mjs` sets US English on every run, so a
+  deck in another language needs per-run tags the guide does not mention.
+- *PDF title.* `export_pdf.mjs` leaves the PDF's Title metadata empty.
+- *Local acceptance record.* The native PowerPoint guide lets a local-only
+  inspection live in a README, while visual acceptance requires
+  `proof/visual-review.json` for the HTML of the same local deck. Decide one
+  rule for local delivery.
+- *Inline SVG ids.* The runtime guide does not warn that ids inside inline SVG
+  are document-wide, so a marker defined on one slide and used on another
+  disappears while its slide is hidden.
+- *Register guidance.* `DECKS.md` holds the peer and explanatory registers
+  late in a long file, and its claim-headline principle does not point to the
+  peer register's plain-label exception.

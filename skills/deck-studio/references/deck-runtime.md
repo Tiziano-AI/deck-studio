@@ -31,7 +31,8 @@ remain intentional runtime interfaces; the public skill is Deck Studio.
 - No slide switch may rely on `display: none`.
 - Deck chrome outside the slide may scale with the viewport; slide internals do
   not reflow.
-- Use CSS variables for template colors, type, spacing, density, and motion.
+- Use CSS variables for the direction's colors, type, spacing, density, and
+  motion.
 
 ## Interaction
 

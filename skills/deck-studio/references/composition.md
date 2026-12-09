@@ -35,19 +35,16 @@ Removing a qualification to fit is a semantic change and must update the source
 within the user's authority. Stating a qualification once, where it applies, is
 not removing it.
 
-Establish the hardest content-bearing layout early. A beautiful title page
-cannot establish whether the system supports a pricing table, architecture
-diagram or three-option decision. Adapt or reject the system when it fails the
-material; do not turn the material into decorative filler to save the template.
+## Visual direction and rhythm
 
-## Visual register and rhythm
-
-State the visual intent concretely: institutional dossier, editorial argument,
-field research notebook, technical explanation or product cinema, for example.
-Tie it to the actual audience and topic. "Modern" by itself is not a design
-decision. Restrained typography and high information density can carry authority;
-a cinematic crop and generous silence can make a reveal memorable. Neither is
-universally better.
+A concrete direction is traced to its subject, as the
+[skill's direction steps](../SKILL.md#compose-for-the-real-material) describe:
+a kitchen-hygiene course might color each food group as the kitchen's chopping
+boards already do, while a festival's sponsor pitch might set stage times in the
+running-order grid the festival prints and give each light slide one act at
+poster scale. Restrained typography and high information density can carry
+authority; a cinematic crop and generous silence can make a reveal memorable.
+Neither is universally better.
 
 Let rhythm follow the argument: a section change may need a pause; a comparison
 needs stable structure; a sequence may reuse a layout so the changing element
