@@ -8,3 +8,5 @@ build/
 .tmp/
 .playwright-cli/
 output/playwright/
+# Crashed or running setup_runtime.mjs --install work directories and lock
+.runtime-*

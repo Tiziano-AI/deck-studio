@@ -49,6 +49,21 @@ class ExportTests(unittest.TestCase):
         for name in ("release_admission.py", "proof_identity.py", "pptx_inspection.py", "validate_deck.py", "delivery_profile.mjs"):
             self.assertEqual((self.out / "skills/deck-studio/scripts" / name).read_text(), "canonical runtime source")
 
+    def test_export_excludes_setup_work_directories(self):
+        package = self.root / "skills/deck-studio"
+        work = (".runtime-staging-a1B2c3/node_modules/dep/SKILL.md", ".runtime-staging-a1B2c3/previous_node_modules/dep/index.js",
+                ".runtime-lock-prep-x9Y8z7/owner-0a1b.json", ".runtime-install.lock/owner-0a1b.json")
+        for name in work:
+            path = package / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("runtime work")
+        # A crashed install can leave a staging tree with a symlink; it must not block the export.
+        (package / ".runtime-staging-a1B2c3/link").symlink_to(self.root / ".git/private")
+        exporter.export_source(self.root, self.out)
+        for name in (".runtime-staging-a1B2c3", ".runtime-lock-prep-x9Y8z7", ".runtime-install.lock"):
+            self.assertFalse((self.out / "skills/deck-studio" / name).exists(), name)
+        self.assertEqual((self.out / "skills/deck-studio/example.txt").read_text(), "authored source")
+
     def test_existing_output_is_untouched(self):
         self.out.mkdir()
         (self.out / "keep").write_text("other work")

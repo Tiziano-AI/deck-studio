@@ -78,8 +78,10 @@ The SQLite file must not live in a plugin cache or an ephemeral deployment image
 Set the intended `HOST` and `PORT`; local work defaults to loopback.
 `DECKS_ADMISSION_PYTHON` optionally selects the Python executable. The server
 distribution must retain the canonical relative layout with
-`release_admission.py`, `proof_identity.py`, `validate_deck.py` and
-`delivery_profile.mjs`; it does not need producer npm packages or Chromium.
+`release_admission.py`, `proof_identity.py`, `validate_deck.py`,
+`pptx_inspection.py` and `delivery_profile.mjs`, plus `release_store.py` where
+releases are promoted on that host; it does not need producer npm packages or
+Chromium.
 `DECKS_SITE_TITLE` and `DECKS_SITE_BRAND` optionally configure the gallery,
 whose default identity is neutral Decks. Individual decks retain their own design.
 

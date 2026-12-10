@@ -128,6 +128,30 @@ class TemplateGuidanceTests(unittest.TestCase):
         result = validator.validate_package_resources()
         self.assertEqual(result["public_skills"], ["deck-studio"])
 
+    def test_dependency_documents_are_not_package_guidance(self):
+        # Only trees inside the package are skipped; a checkout beneath a directory with such a
+        # name is still checked.
+        for parent in ("", "node_modules/checkout", ".runtime-staging-Ab12Cd/checkout"):
+            with self.subTest(parent=parent):
+                root = self.root.resolve() / parent
+                skill = root / "skills/deck-studio"
+                design = skill / "templates/house/example/design.md"
+                design.parent.mkdir(parents=True, exist_ok=True)
+                (skill / "SKILL.md").write_text("# Deck Studio\n")
+                design.write_text("Respect explicitly user-locked meaning. See [the skill](../../../SKILL.md).\n")
+                for tree in ("node_modules", ".runtime-staging-Ab12Cd/previous_node_modules"):
+                    readme = skill / tree / "dependency/readme.md"
+                    readme.parent.mkdir(parents=True, exist_ok=True)
+                    readme.write_text("[missing](./not-here.md)\n")
+                with patch.object(validator, "REPO_ROOT", root):
+                    result = validator.validate_package_resources()
+                    self.assertEqual((result["public_skills"], result["checked_links"]), (["deck-studio"], 1))
+                    design.write_text("See [the missing guide](./not-here.md).\n")
+                    output = io.StringIO()
+                    with contextlib.redirect_stdout(output), self.assertRaises(SystemExit):
+                        validator.validate_package_resources()
+                    self.assertIn("unreachable package resource ./not-here.md", output.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()

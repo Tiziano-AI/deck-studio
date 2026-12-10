@@ -10,10 +10,12 @@ import re
 import shutil
 import struct
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 from xml.sax.saxutils import escape
 
+sys.dont_write_bytecode = True  # Keep the installed package identical to its source.
 from pptx_inspection import inspect_pptx
 
 
@@ -66,12 +68,14 @@ def prepare_output(path: Path, root: Path, *, directory: bool = False) -> None:
 
 def replace_output(path: Path, data: bytes, root: Path) -> None:
     prepare_output(path, root)
-    # A unique temporary sibling avoids following an existing file symlink or
-    # sharing a fixed scratch name with a concurrent capture.
+    # A unique, exclusively created sibling avoids following an existing file
+    # symlink or sharing a fixed scratch name with a concurrent capture. Its
+    # permissions come from the process umask, like the other proof files.
     candidate = None
     try:
-        with tempfile.NamedTemporaryFile(prefix=".pptx-capture-", dir=path.parent, delete=False) as stream:
-            candidate = Path(stream.name)
+        name = path.parent / f".pptx-capture-{os.urandom(8).hex()}"
+        with name.open("xb") as stream:
+            candidate = name
             stream.write(data)
         prepare_output(path, root)
         candidate.replace(path)
@@ -129,7 +133,12 @@ def render_pptx(path: Path, out: Path | None = None, *, expected_slides: int | N
         # These are the actual PDF font names, not proof that every authored font
         # was available. The reviewer compares them with native.fonts.
         pdf_fonts = sorted({row.split()[0] for row in font_output.splitlines()[2:] if row.strip()})
-        run([tools["pdftoppm"], "-png", "-r", str(dpi), str(pdf), str(work / "slide")], environment=environment)
+        # LibreOffice rounds the page to hundredths of a millimetre (960.009 pt
+        # for a 13.333-inch slide), which rasterizes one pixel too wide. Scale
+        # each page to the slide's own size at this DPI instead.
+        pixels = {side: str(round(emu * dpi / 914400)) for side, emu in native["slideSizeEmu"].items()}
+        run([tools["pdftoppm"], "-png", "-scale-to-x", pixels["width"], "-scale-to-y", pixels["height"],
+             str(pdf), str(work / "slide")], environment=environment)
         frames = sorted(work.glob("slide-*.png"), key=lambda item: int(re.search(r"-(\d+)\.png$", item.name).group(1)))
         if len(frames) != native["slideCount"]:
             raise ValueError("native PDF render page count differs from PPTX slide count")

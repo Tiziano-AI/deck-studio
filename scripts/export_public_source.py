@@ -17,6 +17,12 @@ ROOT_FILES = (
 )
 SOURCE_TREES = ("skills/deck-studio", "scripts", "publisher/static-server/src", "publisher/static-server/test", "publisher/static-server/ui")
 EXCLUDED_PARTS = {"node_modules", "__pycache__", ".pytest_cache", ".ruff_cache", ".DS_Store"}
+# setup_runtime.mjs --install work directories and lock (staging trees hold a full runtime).
+EXCLUDED_PREFIXES = (".runtime-",)
+
+
+def excluded(part: str) -> bool:
+    return part in EXCLUDED_PARTS or part.startswith(EXCLUDED_PREFIXES)
 
 
 def source_files(root: Path) -> list[Path]:
@@ -27,7 +33,7 @@ def source_files(root: Path) -> list[Path]:
             raise ValueError(f"Missing or linked source tree: {name}")
         for path in sorted(tree.rglob("*")):
             relative = path.relative_to(tree)
-            if any(part in EXCLUDED_PARTS for part in relative.parts):
+            if any(excluded(part) for part in relative.parts):
                 continue
             if path.is_symlink():
                 raise ValueError(f"Linked source entry cannot enter the export: {path.relative_to(root)}")

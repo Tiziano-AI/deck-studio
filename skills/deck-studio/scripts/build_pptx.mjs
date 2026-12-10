@@ -26,7 +26,6 @@ export async function buildPptx(source, output, { python = process.env.DECK_STUD
   presentation.layout = "LAYOUT_WIDE";
   presentation.author = "Deck Studio";
   presentation.subject = "Native editable presentation";
-  presentation.lang = "en-US";
   await build(presentation, { PptxGenJS: pptxgen, sourceDir: dirname(source) });
   await mkdir(dirname(output), { recursive: true });
   const temporary = await mkdtemp(join(dirname(output), ".deck-studio-pptx-"));

@@ -4,15 +4,17 @@ import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import http2 from "node:http2";
 import { tmpdir } from "node:os";
-import { fileURLToPath } from "node:url";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { runCli } from "../src/cli.mjs";
 import { fixture, writeRelease } from "./fixtures.mjs";
 
+const CLI = fileURLToPath(new URL("../src/cli.mjs", import.meta.url));
+
 function childCli(argv, env, input = "") {
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [fileURLToPath(new URL("../src/cli.mjs", import.meta.url)), ...argv], { env, stdio: ["pipe", "pipe", "pipe"] });
+    const child = spawn(process.execPath, [CLI, ...argv], { env, stdio: ["pipe", "pipe", "pipe"] });
     let stdout = "", stderr = "";
     child.stdout.on("data", data => { stdout += data; }); child.stderr.on("data", data => { stderr += data; });
     child.on("error", reject);
@@ -90,6 +92,33 @@ test("CLI initialization is an explicit empty policy creation and never replaces
   assert.equal(repeated.code, 1);
   assert.equal(JSON.parse(repeated.stdout).error.code, "conflict");
   assert.deepEqual(readFileSync(target), original);
+});
+
+test("CLI started through a symlinked directory runs, and importing it runs nothing", t => {
+  const directory = mkdtempSync(join(tmpdir(), "decks-cli-link-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const libraryRoot = join(directory, "library");
+  mkdirSync(libraryRoot);
+  const entry = join(directory, "src", "cli.mjs");
+  symlinkSync(dirname(CLI), join(directory, "src"), "dir");
+  for (const [index, options] of [[], ["--preserve-symlinks-main"]].entries()) {
+    const target = join(directory, `policy-${index}.sqlite`);
+    const started = spawnSync(process.execPath, [...options, entry, "policy", "init", "--db", target, "--library-root", libraryRoot], { cwd: tmpdir(), encoding: "utf8" });
+    assert.equal(started.status, 0, started.stderr);
+    assert.deepEqual(JSON.parse(started.stdout), { schema_version: 1, ok: true, command: "policy init",
+      data: { policy_path: target, schema_version: 1, decks: 0, keys: 0 } });
+    assert.equal(existsSync(target), true);
+  }
+  // Run unguarded, the CLI would print its help or a usage error on stdout.
+  const importer = join(directory, "importer.mjs");
+  const url = JSON.stringify(pathToFileURL(entry).href);
+  writeFileSync(importer, `await import(${url});\n`);
+  const imports = [[importer, "keys", "list"], ["--input-type=module", "-e", `await import(${url})`],
+    ["--input-type=module", "-e", `await import(${url})`, "not-a-file"]];
+  for (const argv of imports) {
+    const imported = spawnSync(process.execPath, argv, { cwd: directory, encoding: "utf8" });
+    assert.deepEqual([imported.status, imported.stdout, imported.stderr], [0, "", ""], argv.join(" "));
+  }
 });
 
 test("a lost issue response is outcome-unknown with one surviving key, not an automatic retry", async t => {

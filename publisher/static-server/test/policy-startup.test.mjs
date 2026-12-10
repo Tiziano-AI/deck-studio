@@ -1,11 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { once } from "node:events";
-import { chmodSync, closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { chmodSync, closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { createGateway } from "../src/server.mjs";
 import { GatewayError, initializePolicy, PolicyStore } from "../src/policy.mjs";
 
@@ -81,6 +84,55 @@ test("startup's rollback-only SQLite write exercises the journal and preserves e
     assert.deepEqual(snapshot(f.policyPath), before, "successful constructor and gateway startup must leave policy bytes and domain state intact");
     assert.deepEqual(readdirSync(join(f.directory, "policy")), ["policy.sqlite"], "the rollback probe must not leave a persistent journal or auxiliary file");
   });
+});
+
+test("the gateway started through a symlinked directory serves or refuses its configuration, and importing it starts nothing", async t => {
+  const f = policyFixture(t, false);
+  const entry = join(f.directory, "src", "server.mjs");
+  symlinkSync(fileURLToPath(new URL("../src", import.meta.url)), join(f.directory, "src"), "dir");
+  const ambient = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^(DECKS_|PORT$|HOST$|NODE_ENV$)/.test(key)));
+  const unconfigured = { ...ambient, DECKS_LIBRARY_ROOT: f.libraryRoot, DECKS_POLICY_PATH: f.policyPath };
+
+  const refused = spawnSync(process.execPath, [entry], { cwd: tmpdir(), env: unconfigured, encoding: "utf8" });
+  assert.equal(refused.status, 1);
+  assert.equal(refused.stdout, "");
+  const failure = JSON.parse(refused.stderr);
+  assert.equal(failure.ok, false);
+  assert.equal(failure.error.code, "configuration");
+  assert.match(failure.error.message, /DECKS_MANAGEMENT_TOKEN/);
+
+  const probe = createServer().listen(0, "127.0.0.1");
+  await once(probe, "listening");
+  const port = probe.address().port;
+  await new Promise(resolve => probe.close(resolve));
+  const child = spawn(process.execPath, [entry], { cwd: tmpdir(), stdio: ["ignore", "pipe", "pipe"],
+    env: { ...unconfigured, DECKS_MANAGEMENT_TOKEN: f.config.managementToken, PORT: String(port), HOST: "127.0.0.1" } });
+  t.after(() => child.kill());
+  const exited = once(child, "exit");
+  let stderr = "";
+  child.stderr.on("data", data => { stderr += data; });
+  await new Promise((resolve, reject) => {
+    let stdout = "";
+    child.stdout.on("data", data => { stdout += data; if (stdout.includes("Decks gateway listening.")) resolve(); });
+    child.once("exit", code => reject(new Error(`gateway exited with ${code} before listening: ${stderr}`)));
+  });
+  const health = await fetch(`http://127.0.0.1:${port}/healthz`);
+  assert.equal(health.status, 200);
+  assert.deepEqual(await health.json(), { ok: true });
+  child.kill("SIGTERM");
+  assert.deepEqual(await exited, [0, null]);
+  assert.equal(stderr, "");
+
+  // Run unguarded with this environment, the gateway would print its configuration error and exit 1.
+  const importer = join(f.directory, "importer.mjs");
+  const url = JSON.stringify(pathToFileURL(entry).href);
+  writeFileSync(importer, `await import(${url});\n`);
+  const imports = [[importer], ["--input-type=module", "-e", `await import(${url})`],
+    ["--input-type=module", "-e", `await import(${url})`, "not-a-file"]];
+  for (const argv of imports) {
+    const imported = spawnSync(process.execPath, argv, { cwd: f.directory, env: unconfigured, encoding: "utf8" });
+    assert.deepEqual([imported.status, imported.stdout, imported.stderr], [0, "", ""], argv.join(" "));
+  }
 });
 
 test("a readable but read-only database fails startup before serving with its policy intact", { skip: process.getuid?.() === 0 ? "Root bypasses POSIX file permissions; run as the gateway's unprivileged user" : false }, async t => {

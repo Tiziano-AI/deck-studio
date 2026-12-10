@@ -26,19 +26,34 @@ package's cache or a sandbox-disable flag to make a readiness check pass.
 
 ## Distinguish a missing runtime from a sandbox refusal
 
-**Missing package dependencies or browser:** resolve the intended installation
-again and inspect native plugin/catalog changes. A host refresh can replace a
-same-version plugin cache with source alone. Complete the authorized native
-catalog reconciliation before explicitly preparing that package again, then
-check runtime retention after native initialization. This possible replacement
-mechanism is not proof of what removed a particular installation's files.
+A failed `--check` names its cause in the result's `reason` field.
 
-**Browser present, but `No usable sandbox`:** stop the launch and have the host
-administrator inspect the original failure and applicable OS policy. On Ubuntu,
-AppArmor user-namespace restrictions can prevent downloaded Chrome from
-creating its sandbox. Reinstalling npm dependencies does not repair that policy.
-The error alone does not establish the exact denial or authorize a security
-change; do not retry the refused effect through another launcher or privilege.
+**`runtime_missing` or `runtime_outdated`:** the package's dependencies or
+browser are absent or differ from the lockfile, or a killed install left its
+work files behind. A host refresh can replace a same-version plugin cache with
+source alone, and every newly installed version starts without a runtime; this
+possible mechanism is not proof of what removed a particular installation's
+files. Let any authorized native catalog reconciliation finish, then run that
+package's `setup_runtime.mjs --install`, as
+[Prepare the selected package](DISTRIBUTION.md#prepare-the-selected-package)
+describes. Check runtime retention again after native initialization.
+
+**`launch_failed`:** the browser is present but did not run. When it starts
+and stops, for example because system libraries are missing, the result
+carries its own error output. When the operating system refuses to start it,
+for example because its directory is mounted `noexec`, the result carries only
+that refusal (`EACCES`). A reinstall does not change the host; diagnose it
+there.
+
+**`sandbox_refused`:** the browser is present, but Chromium could not create
+its sandbox (`No usable sandbox`). Stop the launch and have the host
+administrator inspect the original failure and applicable OS policy. The result
+can show Playwright's summary, `Chromium sandboxing failed!`, in place of
+Chromium's own line. On Ubuntu, AppArmor user-namespace restrictions can
+prevent downloaded Chrome from creating its sandbox. Reinstalling npm
+dependencies does not repair that policy. The error alone does not establish
+the exact denial or authorize a security change; do not retry the refused
+effect through another launcher or privilege.
 
 [Chromium's AppArmor guidance](https://chromium.googlesource.com/chromium/src/+/main/docs/security/apparmor-userns-restrictions.md)
 explains the interaction with downloaded browsers. Any exception needs a

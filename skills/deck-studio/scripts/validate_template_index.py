@@ -7,6 +7,7 @@ import json
 import sys
 from pathlib import Path
 
+sys.dont_write_bytecode = True  # never write into the installed package
 from build_template_index import build, index_data, read_templates
 
 

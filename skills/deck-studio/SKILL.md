@@ -202,8 +202,10 @@ awaits authorization. Never infer hosting permission from artifact creation.
 ## Runtime availability
 
 Resolve this package from the host, or use its source directory. Run
-`node <skill>/scripts/setup_runtime.mjs --check` before producing; explicit
-`--install` prepares its locked dependencies and package-local Chromium.
-Preparation downloads packages/browser binaries but does not install global
-skills, start services or publish content. Use this package's scripts, not a
-presumed caller dependency tree. Publication checkout discovery is separate.
+`node <skill>/scripts/setup_runtime.mjs --check` before producing. Run
+`--install` only when the result's `reason` is `runtime_missing` or
+`runtime_outdated`; it downloads the locked packages and Chromium into this
+package, and installs no global skills, starts no services and publishes
+nothing. On `sandbox_refused`, stop for the host administrator; on any other
+reason, stop for diagnosis. Use this package's scripts, not a presumed caller
+dependency tree. Publication checkout discovery is separate.

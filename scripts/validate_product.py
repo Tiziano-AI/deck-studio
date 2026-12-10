@@ -18,6 +18,7 @@ from urllib.parse import unquote, urlsplit
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+sys.dont_write_bytecode = True  # never write into the installed package
 sys.path.insert(0, str(REPO_ROOT / "skills/deck-studio/scripts"))
 from proof_identity import load_object
 from release_admission import AdmissionError, admit_release, validate_manifest
@@ -156,7 +157,8 @@ def validate_package_resources() -> dict[str, object]:
     )
     # Check authored Markdown links, not incidental mentions or fenced examples.
     for path in sorted(root.rglob("*.md")):
-        if "node_modules" in path.parts:
+        # A dependency tree inside the package, live or left beside it by an interrupted runtime install.
+        if any(part == "node_modules" or part.startswith(".runtime-") for part in path.relative_to(root).parts):
             continue
         text = re.sub(r"```.*?```", "", path.read_text(), flags=re.DOTALL)
         if path.name == "design.md" and (root / "templates") in path.parents:

@@ -5,7 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { readFile, writeFile, readdir } from "node:fs/promises";
+import { readFile, writeFile, readdir, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { fixture, writeRelease, fileIdentity } from "../publisher/static-server/test/fixtures.mjs";
@@ -64,6 +64,8 @@ async function actualRelease(f, deckId, { delivery = "library", fetchData = fals
     await writeFile(join(release.directory, "assets/data.mjs"), 'export const value=42;');
   }
   const proof = join(release.directory, "proof");
+  // The exporter replaces only its own earlier report, which the fixture's synthetic receipt is not.
+  await rm(join(proof, "pdf-report.json"));
   for (const args of [
     [join(producer, "scripts/render_qa.mjs"), join(release.directory, "deck.html"), "--out", proof, "--delivery", delivery],
     [join(producer, "scripts/export_pdf.mjs"), join(release.directory, "deck.html"), join(release.directory, "deck.pdf"), "--proof", join(proof, "pdf-report.json"), "--delivery", delivery],

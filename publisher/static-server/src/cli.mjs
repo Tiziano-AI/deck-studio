@@ -1,7 +1,6 @@
 #!/usr/bin/env node
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { readFileSync, realpathSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { GatewayError, identifier, initializePolicy } from "./policy.mjs";
 
 const HELP = `Decks access CLI — publish existing admitted releases and manage viewing access.
@@ -152,7 +151,16 @@ export async function runCli(argv, { env = process.env, stdin = () => readFileSy
   return { schema_version: 1, ...result, command: request.command, target: { origin: endpoint.origin }, http_status: response.status };
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+// An importer's argv[1] need not be a file, so a failed lookup means "imported".
+function invokedDirectly() {
+  try {
+    return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+}
+
+if (invokedDirectly()) {
   try {
     const result = await runCli(process.argv.slice(2));
     process.stdout.write(result.help ?? `${JSON.stringify(result)}\n`);

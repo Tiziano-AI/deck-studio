@@ -17,7 +17,8 @@ source. The HTML composition is not accepted until both are true:
 
 This accepts the HTML, not the complete delivery. Ordinary Decks delivery also
 needs the PDF export check and the native editable PPTX's separate structural,
-render and visual inspection in [native-pptx.md](native-pptx.md).
+render and visual inspection in [native-pptx.md](native-pptx.md), which a local
+deck also records, in `proof/pptx-visual-review.json`.
 
 If the agent cannot inspect the rendered output, the correct status is
 `not observed` / `deferred`, not pass. Do not ask the user to be the first QA

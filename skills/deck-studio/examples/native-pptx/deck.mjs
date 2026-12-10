@@ -2,14 +2,16 @@
 // Placeholder styling (faces, colors, title rule, footer label): replace it with the deck's visual direction.
 const C = { navy: "102A43", slate: "486581", cyan: "00ADEE", pale: "EAF6FC", white: "FFFFFF", line: "D9E2EC" };
 const FONT = "Arial";
+// PptxGenJS has no deck-wide language: every text call, table cell and chart names it.
+const LANG = "en-US";
 
 export default function build(pptx) {
   pptx.layout = "LAYOUT_WIDE";
   pptx.title = "A connected review";
   pptx.subject = "Illustrative review, with editable evidence";
-  pptx.theme = { headFontFace: FONT, bodyFontFace: FONT, lang: "en-US" };
+  pptx.theme = { headFontFace: FONT, bodyFontFace: FONT };
   function text(slide, value, x, y, w, h, options = {}) {
-    slide.addText(value, { x, y, w, h, fontFace: FONT, fontSize: 20, color: C.navy,
+    slide.addText(value, { x, y, w, h, fontFace: FONT, lang: LANG, fontSize: 20, color: C.navy,
       margin: 0, breakLine: false, valign: "mid", ...options });
   }
   function page(title, index) {
@@ -48,12 +50,12 @@ export default function build(pptx) {
   slide = page("Four judgments need different evidence", 3);
   const headers = ["Judgment", "Question", "Evidence to inspect"];
   const rows = [
-    headers.map(value => ({ text: value, options: { bold: true, color: C.white, fill: C.navy } })),
+    headers.map(value => ({ text: value, options: { bold: true, color: C.white, fill: C.navy, lang: LANG } })),
     ["Documented", "Is the control described?", "The current policy or procedure"],
     ["Adequate as designed", "Would the described control address the requirement?", "The requirement and connected control design"],
     ["Implemented", "Was the control carried out?", "Relevant records of execution"],
     ["Effective", "Did it achieve its intended result?", "Evidence of the result and its context"],
-  ];
+  ].map((row, index) => index ? row.map(value => ({ text: value, options: { lang: LANG } })) : row);
   slide.addTable(rows, { x: 0.7, y: 1.92, w: 11.9, h: 3.82, colW: [2.65, 4.15, 5.1],
     rowH: [0.62, 0.75, 0.95, 0.75, 0.75], fontFace: FONT, fontSize: 17,
     color: C.navy, fill: C.white, margin: [0.13, 0.16, 0.13, 0.16],
@@ -63,7 +65,7 @@ export default function build(pptx) {
 
   slide = page("Illustrative review work by evidence type", 4);
   slide.addChart(pptx.ChartType.bar, [{ name: "Items reviewed", labels: ["Policies", "Procedures", "Records", "Results"], values: [6, 9, 12, 4] }],
-    { x: 0.7, y: 1.95, w: 11.9, h: 4.45, catAxisLabelFontFace: FONT, catAxisLabelFontSize: 16,
+    { x: 0.7, y: 1.95, w: 11.9, h: 4.45, lang: LANG, catAxisLabelFontFace: FONT, catAxisLabelFontSize: 16,
       valAxisLabelFontFace: FONT, valAxisLabelFontSize: 13, valAxisMinVal: 0, valAxisMaxVal: 12, valAxisMajorUnit: 3,
       chartColors: [C.cyan], showLegend: false, showTitle: false, showValue: true,
       dataLabelPosition: "outEnd", dataLabelFormatCode: "0", dataLabelColor: C.navy, dataLabelFormatCodeSourceLinked: false,

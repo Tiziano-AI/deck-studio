@@ -29,16 +29,17 @@ Node.js 24.x (24.24.0+) or 26.x (26.15.0+), npm, Python 3.9+ and write access to
 the selected plugin package.
 Git-based installation also needs Git and access to the catalog
 and product repositories. Explicit runtime preparation downloads the locked npm
-dependencies and Chrome for Testing 159.0.8154.59. No API key, hosted account or
+dependencies and Chrome for Testing 160.0.8195.19. No API key, hosted account or
 gateway is required. The locked `@puppeteer/browsers` downloader acquires that
 exact official CfT version into the package-owned browser directory, not
 Playwright's older bundled build or a personal Chrome installation. Acquisition
 requires `unzip` on Linux/macOS or `tar.exe` on Windows; it does not install OS
 packages.
 Windows is not a qualified producer platform. No release has run there, and a
-reading of the source expects setup to fail on it: setup starts `npm` by name
-without a shell, and the browser check reads a version line that `chrome.exe`
-does not print.
+reading of the source expects setup to fail on it: setup looks for npm's
+JavaScript entry only where Unix installations place it and stops its child
+processes by process group, and the browser check reads a version line that
+`chrome.exe` does not print.
 Setup refuses unsupported release lines, prereleases and versions below their
 line's security floor before installing. The floors, 24.24.0 and 26.15.0,
 follow the [Node.js December 2026 security releases](https://nodejs.org/en/blog/vulnerability/december-2026-security-releases).
@@ -62,7 +63,7 @@ CLI uses the same undici.
 
 Browser selection has one owner, `skills/deck-studio/scripts/browser_contract.mjs`.
 Explicit setup verifies the SHA-256 of its
-[versioned official metadata](https://googlechromelabs.github.io/chrome-for-testing/159.0.8154.59.json)
+[versioned official metadata](https://googlechromelabs.github.io/chrome-for-testing/160.0.8195.19.json)
 before acquisition. This pins metadata identity, not an independently published
 archive SHA-256. Rendering checks the exact package-owned browser version and
 enables Chromium sandboxing. No download runs during render/export, and no
@@ -83,16 +84,15 @@ digest together in the browser contract, then rerun synthetic render/export
 qualification. Every later release moves the pin to the Chrome for Testing
 Stable version current at that time, by this procedure.
 
-The pin is 159.0.8154.59, the Stable version in Chrome for Testing's
+The pin is 160.0.8195.19, the Stable version in Chrome for Testing's
 [last-known-good list](https://googlechromelabs.github.io/chrome-for-testing/last-known-good-versions.json)
-on 9 December 2026. It replaces 156.0.8078.47 and comes after Chrome's 157, 158
-and 159 stable updates. The
-[Chrome 159 stable release](https://chromereleases.googleblog.com/2026/12/stable-channel-update-for-desktop_01009249016.html)
-lists 273 security fixes. Among the earlier updates,
-[157.0.8103.50](https://chromereleases.googleblog.com/2026/11/stable-channel-update-for-desktop_018223192.html)
-fixed CVE-2026-125350, for which Google is aware of an exploit in the wild;
-Chrome for Testing publishes no 156 build with that fix. Playwright's own
-bundled Chromium (159.0.8154.6 in Playwright 1.65.2) is not used.
+on 9 December 2026. It replaces 159.0.8154.59. Chrome released this build that
+day as an
+[early stable update](https://chromereleases.googleblog.com/2026/12/early-stable-update-for-desktop_01645175185.html)
+to a small share of Windows and macOS users, while its Linux stable channel
+still served 159: the pin follows Chrome for Testing's Stable label, which can
+run ahead of Chrome's full rollout. Playwright's own bundled Chromium
+(159.0.8154.6 in Playwright 1.65.2) is not used.
 
 npm audit reads only the lockfile, so it sees neither these browser bytes nor
 the packages that Playwright bundles inside `playwright-core`. Check both at
@@ -105,21 +105,25 @@ Windows only) and ws 8.21.0
 ([GHSA-37g9-w4hg-h9qr](https://github.com/advisories/GHSA-37g9-w4hg-h9qr)).
 No stable Playwright release on that date bundles fixed versions.
 
-Source qualification for 0.2.7 on 9 December 2026 ran in a macOS arm64 source
+Source qualification for 0.2.8 on 10 December 2026 ran in a macOS arm64 source
 checkout, once on each official Node.js build at the floors, 24.24.0 and
-26.15.0. The runtime had been prepared by explicit setup for 0.2.6, whose
-locked packages and pinned browser 0.2.7 keeps; its check rendered a
-screenshot and created PDF and native PPTX files in memory. These Development
-gates in the [README](../README.md#development) then passed: the product
-validator, 92 Python unit tests, 8 template-index tests, 14 setup
-regressions, 23 proof-identity tests, 11 native PowerPoint tests with the
-producer integration and LibreOffice rendering enabled, 11 runtime tests
-including the actual QA/PDF CLIs and their refusal paths, and 6 delivery and
-viewer-gateway tests. The 113 gateway server tests passed on 24.24.0, the
-gateway's only line in 0.2.7. On the runtime prepared by 26.15.0, six ten-slide
-decks on three unlike subjects were composed from the changed skill text, each
-rendered, exported and rebuilt in HTML, PDF and native PowerPoint, and every
-HTML slide and each deck's hardest PowerPoint slide was inspected.
+26.15.0. Explicit setup prepared the runtime in a copy of the package: from
+nothing on 26.15.0, then on 24.24.0 over a runtime holding a package the
+lockfile does not name, which the check had reported as outdated. Each
+resulting check launched Chrome for Testing 160.0.8195.19 with its sandbox on,
+rendered a screenshot and created PDF and native PPTX files in memory. These
+Development gates in the
+[README](../README.md#development) then passed: the product validator, 94
+Python unit tests, 8 template-index tests, 51 setup regressions, 23
+proof-identity tests, 16 native PowerPoint tests with the producer integration
+and LibreOffice rendering enabled, 17 runtime tests including the actual
+QA/PDF CLIs and their refusal paths, and 6 delivery and viewer-gateway tests.
+The 116 gateway server tests passed on 26.15.0, the gateway's only line. A
+ten-slide deck composed for 0.2.7 was rendered, exported and rebuilt in HTML,
+PDF and native PowerPoint; its 20 HTML screenshots matched those from
+159.0.8154.59 byte for byte, and one slide was inspected in each format. Render
+QA reported no failure and no warning on that deck and eight other existing
+decks.
 These are source and synthetic checks, not a plugin refresh, installation
 activation or hosted gateway deployment.
 
@@ -183,28 +187,81 @@ Replace `/absolute/installed/package` with the package root returned by your hos
 
 ```bash
 node "/absolute/installed/package/skills/deck-studio/scripts/setup_runtime.mjs" --check
-# If preparation is needed, explicitly install this package's locked runtime:
+# Only when that result's reason is runtime_missing or runtime_outdated:
 node "/absolute/installed/package/skills/deck-studio/scripts/setup_runtime.mjs" --install
-node "/absolute/installed/package/skills/deck-studio/scripts/setup_runtime.mjs" --check
 ```
 
-`--install` runs `npm ci` with lifecycle scripts disabled and acquires the exact
-package-owned Chrome for Testing version. It does not borrow another
-installation's Playwright or browser cache. The plugin root is dependency-free;
-the producer's manifest and lockfile live in `skills/deck-studio`.
+`--check` verifies that every lockfile package, transitive ones included, is
+installed at its locked version inside this package and that no package the
+lockfile does not name sits where npm places packages in its `node_modules`,
+then launches the package-local Chrome for Testing with sandboxing enabled,
+renders a probe and creates in-memory PDF and native PPTX files. It compares
+each package's installed version with the lockfile, not the files inside the
+package, and does not look for a `node_modules` directory where npm never
+writes one, such as inside a package's subdirectory or in the package's
+`scripts`. So a package whose files were damaged by hand, or such a directory
+added by hand, can still read as ready, which `--install` then returns
+unchanged; a reinstall always builds a complete new `node_modules`. It does not
+check Python availability; verify Python 3.9+ separately. A failed check names
+its `reason`: `runtime_missing` and `runtime_outdated` (a package, a file it
+loads or the browser absent; a package with another version or a malformed
+`package.json`; a package the lockfile does not name; the browser at another
+version; leftover dependency `SKILL.md` files; or a `.runtime-staging-*`
+directory left by an install that is no longer running) call for `--install`;
+`sandbox_refused` stops for the host administrator; `unsupported_node`,
+`package_invalid`, `launch_failed` and `probe_failed` stop for diagnosis.
+
+`--install` first refuses an unsupported Node.js (`unsupported_node`), or a
+package whose `package.json`, lockfile, `SKILL.md` or `node_modules` entry is
+invalid (`package_invalid`), before it locks or changes anything. It then
+holds the package's install lock, a `.runtime-install.lock` directory, and
+runs the same check in a fresh process. It returns a ready result,
+`sandbox_refused` or `package_invalid` without reinstalling. Otherwise
+it prepares a new runtime in a `.runtime-staging-*` directory beside the
+current one: `npm ci` with lifecycle scripts disabled, using the npm of the
+Node.js that runs setup or, failing that, the first npm on `PATH`, always run
+by that Node.js; then the exact package-owned Chrome for Testing version. It
+verifies the new tree, swaps it in with two renames, removes the old one and
+checks again before releasing the lock. A new tree whose browser cannot run on
+this host is swapped in as well, so this and later checks report
+`launch_failed`, with the browser's own error output or the operating system's
+refusal to start it, rather than a missing runtime. A failure of the install
+itself, or a runtime still missing or outdated after it, reports
+`install_failed`. It does not borrow another installation's Playwright or
+browser cache. The plugin root is dependency-free; the producer's manifest and
+lockfile live in `skills/deck-studio`.
+
+A second install started meanwhile waits for the lock for up to 15 minutes and
+then returns the check of the runtime the first install left, reinstalling only
+if that runtime is still missing or outdated. Interrupting or killing an
+install also stops what it started: npm, the browser download and the browser a
+check launched. An interrupted install removes its staging directory and
+releases the lock, and the next install removes what a killed one left. The
+lock is held while its directory contains the holder's owner record, which
+names the holder's process, hostname, PID namespace and boot (Linux's boot ID
+or macOS's boot session UUID); an empty lock directory is free. A lock taken
+in an earlier boot of this host is taken over, and so is one whose process has
+ended on this host. A record of this host's current boot counts as this host's
+under any hostname; where either side has no boot identity, the hostname and
+the process decide. A lock held from another host,
+from another PID namespace (such as a container sharing the package), with an
+unreadable owner record or by a process still running is never taken: after
+the wait, the install fails and names the lock directory to remove if no
+runtime install is running. Two machines that share the package under one
+hostname are taken for one host. Between the two renames `node_modules` is
+briefly absent: a check at that instant reports `runtime_missing`, and the
+install it prompts waits for the lock and returns the ready runtime. A deck
+production already running from the replaced tree can fail and must be rerun.
+Setup does not install or copy global skills, change native plugin
+configuration, remove predecessors, start services or publish anything. Native
+hosts, not this setup script, own installation.
 
 The producer locks Playwright, pdf-lib and PptxGenJS. Its scoped npm override
 keeps PptxGenJS 4.0.1 while replacing that release's `image-size` 1.x dependency
-with 2.0.4, which includes the fixes for GHSA-5p2g-fcmc-qvqq and
+with 2.3.0, which includes the fixes for GHSA-5p2g-fcmc-qvqq and
 GHSA-w3rx-r6r6-pgpr. PptxGenJS's published JavaScript does not call that helper;
 native image embedding is nevertheless covered by the producer integration test.
 Reassess the override when PptxGenJS updates its own dependency declaration.
-
-`--check` validates the locked dependencies and package-local browser, launches
-Chromium, renders a probe and creates an in-memory PDF. It does not check Python
-availability; verify Python 3.9+ separately. Setup does not install or copy global
-skills, change native plugin configuration, remove predecessors, start services
-or publish anything. Native hosts, not this setup script, own installation.
 
 A first request can be:
 

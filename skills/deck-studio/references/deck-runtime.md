@@ -29,6 +29,10 @@ remain intentional runtime interfaces; the public skill is Deck Studio.
   stage. The stage is programmatically focusable; runtime navigation buttons
   have visible keyboard focus, and controls remain visible while focused.
 - No slide switch may rely on `display: none`.
+- Ids inside inline SVG are document-wide. A shape that uses a marker, clip
+  path, mask or pattern defined on another slide loses it or disappears while
+  that slide is inactive, and a repeated id resolves to its first definition:
+  define each in the slide that uses it, under an id unique in the deck.
 - Deck chrome outside the slide may scale with the viewport; slide internals do
   not reflow.
 - Use CSS variables for the direction's colors, type, spacing, density, and

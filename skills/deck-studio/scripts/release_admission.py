@@ -13,6 +13,7 @@ import json
 import posixpath
 import re
 import stat
+import sys
 from collections.abc import Mapping
 from html.parser import HTMLParser
 from pathlib import Path, PurePosixPath
@@ -20,6 +21,7 @@ from urllib.parse import unquote, urlsplit
 import xml.etree.ElementTree as ET
 import zipfile
 
+sys.dont_write_bytecode = True  # Keep the installed package identical to its source.
 try:
     from proof_identity import (TEXT_EVIDENCE_SUFFIXES, digest, load_object, safe_relative,
                                 verify_evidence_file, verify_files, verify_pdf, verify_source)

@@ -2,7 +2,7 @@
 import { closeSync, createReadStream, readFileSync, realpathSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { dirname, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { timingSafeEqual } from "node:crypto";
 import { ArtifactLibrary } from "./library.mjs";
 import { artifactPath, DECK_CSP } from "../../../skills/deck-studio/scripts/delivery_profile.mjs";
@@ -333,7 +333,16 @@ export function createGateway({ libraryRoot, policyPath, managementToken, origin
   return server;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+// An importer's argv[1] need not be a file, so a failed lookup means "imported".
+function invokedDirectly() {
+  try {
+    return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+}
+
+if (invokedDirectly()) {
   try {
     const port = Number(process.env.PORT ?? "3000");
     if (!Number.isInteger(port) || port < 1 || port > 65535) throw new GatewayError("configuration", "PORT must be a valid TCP port.", 503);

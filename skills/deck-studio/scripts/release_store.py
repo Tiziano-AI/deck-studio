@@ -15,11 +15,13 @@ import os
 import re
 import shutil
 import stat
+import sys
 import tempfile
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
+sys.dont_write_bytecode = True  # Keep the installed package identical to its source.
 from proof_identity import load_object, verify_files
 from release_admission import validate_manifest_metadata
 

@@ -24,6 +24,14 @@ rather than rebuilding them from unrelated text boxes. Use appropriate slide
 dimensions, and take the theme, faces, colors, grid and evidence forms from the
 deck's visual direction, as the HTML does.
 
+Give text the deck's language through the upstream `lang` option, so the
+recipient's spelling and reading tools use it. PptxGenJS has no deck-wide
+language and tags every run US English unless its call names another: an
+Italian deck passes `lang: "it-IT"` to each `addText` and `addChart` call and
+in every table cell's `options`, because a table's own options do not reach its
+cells. One constant in the module's text helper carries most of it. Speaker
+notes stay tagged US English.
+
 Author modules are executable code. Run only modules produced or reviewed as
 part of the commissioned work, not an untrusted attachment merely because it
 has the right extension. Keep source, required assets and final output together
@@ -115,9 +123,10 @@ print(json.dumps({"path": p.as_posix(), "sha256": hashlib.sha256(b).hexdigest(),
 PY
 ```
 
-For a local-only deliverable the inspection can stay in the artifact's existing
-README. A library companion requires this machine-checkable review; canonical
-release admission validates it during packaging and selection.
+A local deck records its inspection in `proof/pptx-visual-review.json` too, as
+it records the HTML's in `proof/visual-review.json`
+([visual-acceptance.md](visual-acceptance.md)). Canonical release admission
+validates this review during packaging and selection.
 
 ## Local delivery and the library
 

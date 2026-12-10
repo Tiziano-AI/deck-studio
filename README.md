@@ -56,14 +56,15 @@ Local production requires a local executor, Node.js 24.x (24.24.0+) or 26.x
 (26.15.0+), npm and Python 3.9+. Producer qualification ran with Node 24.24.0
 and 26.15.0 on macOS arm64; setup rejects unpatched releases on either admitted
 line. Windows is not a qualified producer platform. Rendering uses exact package-owned Chrome for Testing
-159.0.8154.59, acquired explicitly with reviewed official metadata rather than
+160.0.8195.19, acquired explicitly with reviewed official metadata rather than
 Playwright's older bundled browser.
 Resolve the installed package from the host, then run from its
 `skills/deck-studio` directory, or the same directory in a source checkout:
 
 ```bash
 node scripts/setup_runtime.mjs --check
-# Explicit preparation downloads locked npm packages and Chromium:
+# Only when the check's reason is runtime_missing or runtime_outdated (downloads
+# the locked npm packages and Chromium):
 node scripts/setup_runtime.mjs --install
 ```
 
@@ -148,6 +149,10 @@ covers the gateway image and storage. [Architecture](ARCH.md) explains the
 release and access boundaries.
 
 ## Development
+
+Every gate below runs on either supported Node line except the gateway suite,
+`npm test --prefix publisher/static-server`, which needs Node.js 26.x, 26.15.0
+or later.
 
 ```bash
 python3 scripts/validate_product.py

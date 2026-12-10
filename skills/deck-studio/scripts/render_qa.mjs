@@ -29,6 +29,8 @@ function parseArgs(argv) {
   return { deck: resolve(deck), outDir: resolve(argv[outFlag + 1]), delivery };
 }
 
+// Judges only what the browser's own measurements settle; what they leave open is not judged and is
+// left to the visual review that every slide gets.
 async function inspectPage(page) {
   return page.evaluate(() => {
     const HARD_MIN_FONT_PX = 11;
@@ -38,6 +40,16 @@ async function inspectPage(page) {
     const OVERLAP_WARNING_RATIO = 0.18;
     const SCROLL_TOLERANCE = 2;
     const BOUNDS_TOLERANCE = 2;
+    const FIELDS_AND_EMBEDS = "input, textarea, select, iframe, object, embed";
+    const TEXTLESS_CONTENT = /^(?:none|normal|""|(?:url\("(?:[^"\\]|\\.)*"\)\s*)+)$/;
+    const COLOR = /^(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\([^()]*\)$/;
+    const URLS = /url\("((?:[^"\\]|\\.)*)"\)/g;
+    const REFERENCING = ["fill", "stroke", "markerStart", "markerMid", "markerEnd", "clipPath", "maskImage", "filter"];
+    // The computed values under which an element can hide nothing it contains.
+    const SHOWS_ALL = {
+      overflowX: "visible", overflowY: "visible", clip: "auto", clipPath: "none",
+      maskImage: "none", webkitMaskBoxImageSource: "none", filter: "none", contentVisibility: "visible",
+    };
 
     function normalizedText(element) {
       return String(element.textContent ?? "").replace(/\s+/g, " ").trim();
@@ -52,28 +64,202 @@ async function inspectPage(page) {
     function describeElement(element, extra = {}) {
       return {
         tag: element.tagName.toLowerCase(),
-        className: String(element.className).slice(0, 120),
+        className: String(element.getAttribute("class") ?? "").slice(0, 120),
         text: normalizedText(element).slice(0, 120),
         ...extra,
       };
     }
 
+    // Rendered at all: the browser's own answer leaves out an element that it or an ancestor hides, makes
+    // fully transparent or skips, as a closed <details> does its content, and one that has no box.
+    function isRendered(element) {
+      return element.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+    }
+
     function isVisibleElement(element) {
-      const style = window.getComputedStyle(element);
-      if (style.visibility === "hidden" || style.display === "none" || Number(style.opacity) === 0) return false;
       const rect = element.getBoundingClientRect();
-      if (rect.width === 0 || rect.height === 0) return false;
-      return true;
+      return isRendered(element) && rect.width > 0 && rect.height > 0;
+    }
+
+    // The usual visually hidden label: a box that clips itself to a pixel shows none of its text.
+    function clippedAway(element) {
+      return window.getComputedStyle(element).overflowX !== "visible" && (element.clientWidth <= 1 || element.clientHeight <= 1);
+    }
+
+    // text-box-trim on an element, or on a block it is laid out in, cuts leading that the line height
+    // then no longer measures.
+    function trimmed(element) {
+      for (let node = element; node; node = node.parentElement) {
+        if ((window.getComputedStyle(node).textBoxTrim ?? "none") !== "none") return true;
+      }
+      return false;
+    }
+
+    const range = document.createRange();
+
+    function textRects(node) {
+      range.selectNodeContents(node);
+      return Array.from(range.getClientRects());
+    }
+
+    function area(rect) {
+      return Math.max(0, rect.right - rect.left) * Math.max(0, rect.bottom - rect.top);
+    }
+
+    // The scale the browser draws an element at when it shows it upright and uniformly scaled: its bounding
+    // box is its layout box times one factor, within the two pixels offset sizes may round away, and the
+    // box's unequal sides would show a quarter turn. Null otherwise, as for an SVG element or a square box.
+    function uprightScale(element) {
+      const [width, height] = [element.offsetWidth, element.offsetHeight];
+      if (!(Math.abs(width - height) > 1)) return null;
+      const rect = element.getBoundingClientRect();
+      const scale = width > height ? rect.width / width : rect.height / height;
+      const miss = width > height ? rect.height - scale * height : rect.width - scale * width;
+      return Math.abs(miss) <= 2 * scale ? scale : null;
+    }
+
+    // The rendered lines of an element's own text. Across a line a text rect spans the font's ascent and
+    // descent; a line gives it only its line-height, so where an upright element sets tighter leading the
+    // overhang shared with the neighbouring line is trimmed, though never below half the font size, which
+    // is all a line under text-box-trim counts to. Other text keeps its whole rects.
+    function textLines(element, scale) {
+      const style = window.getComputedStyle(element);
+      const vertical = !style.writingMode.startsWith("horizontal");
+      const half = Number.parseFloat(style.fontSize) / 2;
+      const band = (trimmed(element) ? half : Math.max(Number.parseFloat(style.lineHeight), half)) * scale;
+      const lines = [];
+      for (const node of element.childNodes) {
+        if (node.nodeType !== Node.TEXT_NODE || String(node.textContent ?? "").trim().length === 0) continue;
+        for (const rect of textRects(node)) {
+          const trim = scale !== null && Number.isFinite(band) ? Math.max(0, ((vertical ? rect.width : rect.height) - band) / 2) : 0;
+          const [x, y] = vertical ? [trim, 0] : [0, trim];
+          lines.push({ left: rect.left + x, right: rect.right - x, top: rect.top + y, bottom: rect.bottom - y });
+        }
+      }
+      return lines;
     }
 
     function overlapRatio(a, b) {
-      const width = Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left));
-      const height = Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
-      const overlapArea = width * height;
+      let overlapArea = 0;
+      for (const left of a) {
+        for (const right of b) {
+          overlapArea += area({
+            left: Math.max(left.left, right.left),
+            right: Math.min(left.right, right.right),
+            top: Math.max(left.top, right.top),
+            bottom: Math.min(left.bottom, right.bottom),
+          });
+        }
+      }
       if (overlapArea <= 0) return 0;
-      const aArea = Math.max(1, a.width * a.height);
-      const bArea = Math.max(1, b.width * b.height);
-      return overlapArea / Math.min(aArea, bArea);
+      const total = (lines) => Math.max(1, lines.reduce((sum, line) => sum + area(line), 0));
+      return overlapArea / Math.min(total(a), total(b));
+    }
+
+    // A computed colour carries any alpha as the fourth rgba() argument or after a slash.
+    function opaqueColor(color) {
+      const alpha = color.startsWith("rgba(") ? color.split(",")[3] : color.split("/")[1];
+      return alpha === undefined || Number.parseFloat(alpha) >= (alpha.includes("%") ? 100 : 1);
+    }
+
+    // Whether an element hit above some text certainly hides the sampled point: an image, video or canvas,
+    // or an element with an opaque background colour painted to its border box, whose box holds the point,
+    // or an SVG shape whose opaque fill colour does. Nothing is judged where it or an ancestor short of the
+    // one it shares with the text is translucent, masked, filtered or blended.
+    function paintsOver(cover, text, x, y) {
+      for (let node = cover; node && !node.contains(text); node = node.parentElement) {
+        const style = window.getComputedStyle(node);
+        const masked = style.maskImage !== "none" || style.webkitMaskBoxImageSource !== "none";
+        if (Number(style.opacity) < 1 || masked || style.filter !== "none" || style.mixBlendMode !== "normal") return false;
+      }
+      const style = window.getComputedStyle(cover);
+      if (cover instanceof SVGGeometryElement) {
+        const matrix = cover.getScreenCTM();
+        return (
+          matrix !== null &&
+          COLOR.test(style.fill) &&
+          opaqueColor(style.fill) &&
+          Number(style.fillOpacity) >= 1 &&
+          cover.isPointInFill(new DOMPoint(x, y).matrixTransform(matrix.inverse()))
+        );
+      }
+      const holds = (rect) => x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
+      if (!Array.from(cover.getClientRects()).some(holds)) return false;
+      return cover.matches("img, video, canvas, image") || (opaqueColor(style.backgroundColor) && /^border-box(?:, border-box)*$/.test(style.backgroundClip));
+    }
+
+    // The first element drawn above an element's text, outside its own ancestors and descendants, that
+    // hides it at a quarter, half or three quarters along one of its rendered lines. Hit testing gives
+    // the paint order but leaves out anything set to pointer-events:none: such a layer never covers,
+    // and such text is not judged. It lists an element once more for a ::before or ::after it draws, so
+    // one listed again below the text has only that pseudo-element above it, which is not judged.
+    function coverOf(element, lines) {
+      for (const line of lines) {
+        const width = line.right - line.left;
+        const height = line.bottom - line.top;
+        for (const fraction of [0.25, 0.5, 0.75]) {
+          const x = line.left + width * (width >= height ? fraction : 0.5);
+          const y = line.top + height * (width >= height ? 0.5 : fraction);
+          const stack = document.elementsFromPoint(x, y);
+          const own = stack.indexOf(element);
+          const cover = stack
+            .slice(0, Math.max(0, own))
+            .find((hit) => !hit.contains(element) && !element.contains(hit) && !stack.includes(hit, own) && paintsOver(hit, element, x, y));
+          if (cover) return cover;
+        }
+      }
+      return null;
+    }
+
+    // Whether an element may hide part of its text: it or an element it is rendered inside, short of
+    // the slide, clips, masks, filters, contains paint or skips its content.
+    function mayHide(element, slide) {
+      for (let node = element; node && node !== slide; node = node.assignedSlot ?? node.parentElement ?? node.parentNode?.host) {
+        const style = window.getComputedStyle(node);
+        if (Object.entries(SHOWS_ALL).some(([property, value]) => style[property] !== value)) return true;
+        if (/paint|strict|content/.test(style.contain)) return true;
+      }
+      return false;
+    }
+
+    // Whether an element draws text by reference: an SVG <use>, or a url() paint, marker, clip path, mask or
+    // filter, naming an element that holds text or that no #id lookup in this document finds. Computed style
+    // keeps url(#id) as written and makes other URLs absolute; one without a fragment is an image file.
+    function drawsText(node) {
+      const style = window.getComputedStyle(node);
+      const urls = REFERENCING.flatMap((property) => Array.from(style[property].matchAll(URLS), (match) => match[1].replace(/\\(.)/g, "$1")));
+      if (node instanceof SVGUseElement) urls.push(node.href.baseVal);
+      return urls
+        .filter((url) => url.includes("#") && !url.startsWith("data:"))
+        .map((url) => (url.startsWith("#") ? document.getElementById(url.slice(1)) : null))
+        .some(
+          (target) =>
+            !target || [target, ...target.querySelectorAll("*")].some((inner) => inner.matches("text, foreignObject") && normalizedText(inner).length > 0),
+        );
+    }
+
+    // Whether an element generates text: ::before or ::after content other than nothing or images, or a
+    // list item's marker, unless its list-style-type is none and any ::marker content is textless.
+    function generatesText(node) {
+      const style = window.getComputedStyle(node);
+      const textless = (pseudo) => TEXTLESS_CONTENT.test(window.getComputedStyle(node, pseudo).content);
+      return (
+        !textless("::before") ||
+        !textless("::after") ||
+        (style.display.includes("list-item") && (style.listStyleType !== "none" || !textless("::marker")))
+      );
+    }
+
+    // A declared bleed is a purely graphic drawing allowed past the slide: it holds no form field or
+    // embedded document and no shadow root page script can see, and it renders no text of its own,
+    // generated or drawn by reference. A declaration on anything else exempts nothing.
+    function isGraphic(element) {
+      if (element.matches(FIELDS_AND_EMBEDS) || element.querySelector(FIELDS_AND_EMBEDS)) return false;
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (String(node.textContent ?? "").trim().length > 0 && textRects(node).length > 0) return false;
+      }
+      return [element, ...element.querySelectorAll("*")].every((node) => !node.shadowRoot && !generatesText(node) && !drawsText(node));
     }
 
     const slides = Array.from(document.querySelectorAll(".slide"));
@@ -94,34 +280,47 @@ async function inspectPage(page) {
     const smallFontElements = [];
     const smallFontWarnings = [];
     const overlapWarnings = [];
+    const coveredTextWarnings = [];
     const densityWarnings = [];
     const textCandidates = [];
     let minFontPx = null;
-    let visibleText = "";
+    // Rendered text, each run once: hidden text, styles and scripts are left out.
+    const compactText = String(activeSlide?.innerText ?? "").replace(/\s+/g, " ").trim();
+    const bleeds = activeSlide ? Array.from(activeSlide.querySelectorAll("[data-bleed]")).filter(isGraphic) : [];
+    const bleedElements = bleeds.map((element) => describeElement(element));
 
     if (activeSlide && activeRect) {
+      const outside = (rect) =>
+        rect.left < activeRect.left - BOUNDS_TOLERANCE ||
+        rect.top < activeRect.top - BOUNDS_TOLERANCE ||
+        rect.right > activeRect.right + BOUNDS_TOLERANCE ||
+        rect.bottom > activeRect.bottom + BOUNDS_TOLERANCE;
+      const ownText = (element) => {
+        if (!hasOwnText(element) || !isRendered(element) || clippedAway(element)) return null;
+        const scale = uprightScale(element);
+        return { scale, lines: textLines(element, scale) };
+      };
+      // Text is never exempt: a visible upright line of an element's own text past the slide fails, even
+      // from a box inside it, where nothing short of the slide may hide it.
+      const textOutside = (element, text) =>
+        text !== null &&
+        text.scale !== null &&
+        text.lines.some((line) => area(line) > 0 && outside(line)) &&
+        !mayHide(element, activeSlide);
+      if (textOutside(activeSlide, ownText(activeSlide))) overflowElements.push(describeElement(activeSlide));
       for (const element of Array.from(activeSlide.querySelectorAll("*"))) {
-        if (!isVisibleElement(element)) continue;
+        const visible = isVisibleElement(element);
+        const text = ownText(element);
+        const boxOutside = visible && outside(element.getBoundingClientRect()) && !bleeds.some((bleed) => bleed.contains(element));
+        if (boxOutside || textOutside(element, text)) overflowElements.push(describeElement(element));
+        if (!visible) continue;
         const style = window.getComputedStyle(element);
-        const rect = element.getBoundingClientRect();
-        const overflows =
-          rect.left < activeRect.left - BOUNDS_TOLERANCE ||
-          rect.top < activeRect.top - BOUNDS_TOLERANCE ||
-          rect.right > activeRect.right + BOUNDS_TOLERANCE ||
-          rect.bottom > activeRect.bottom + BOUNDS_TOLERANCE;
-        if (overflows) {
-          overflowElements.push(describeElement(element));
-        }
-
-        const text = normalizedText(element);
-        if (text.length > 0) {
-          visibleText += `${text} `;
-        }
 
         const clipsY = style.overflowY !== "visible" && style.overflowY !== "unset" && style.overflowY !== "initial";
         const clipsX = style.overflowX !== "visible" && style.overflowX !== "unset" && style.overflowX !== "initial";
         const scrollClipped =
-          text.length > 0 &&
+          normalizedText(element).length > 0 &&
+          !clippedAway(element) &&
           ((clipsY && element.scrollHeight > Math.ceil(element.clientHeight) + SCROLL_TOLERANCE) ||
             (clipsX && element.scrollWidth > Math.ceil(element.clientWidth) + SCROLL_TOLERANCE));
         if (scrollClipped) {
@@ -137,7 +336,7 @@ async function inspectPage(page) {
           );
         }
 
-        if (hasOwnText(element)) {
+        if (text) {
           const fontSize = Number.parseFloat(style.fontSize);
           if (Number.isFinite(fontSize)) {
             minFontPx = minFontPx === null ? fontSize : Math.min(minFontPx, fontSize);
@@ -147,7 +346,7 @@ async function inspectPage(page) {
               smallFontWarnings.push(describeElement(element, { fontSizePx: fontSize }));
             }
           }
-          textCandidates.push({ element, rect, text });
+          textCandidates.push({ element, lines: text.lines });
         }
       }
 
@@ -156,7 +355,7 @@ async function inspectPage(page) {
         for (let rightIndex = leftIndex + 1; rightIndex < textCandidates.length; rightIndex += 1) {
           const right = textCandidates[rightIndex];
           if (left.element.contains(right.element) || right.element.contains(left.element)) continue;
-          const ratio = overlapRatio(left.rect, right.rect);
+          const ratio = overlapRatio(left.lines, right.lines);
           if (ratio > OVERLAP_WARNING_RATIO) {
             overlapWarnings.push({
               ratio: Number(ratio.toFixed(3)),
@@ -168,9 +367,14 @@ async function inspectPage(page) {
         }
         if (overlapWarnings.length >= 20) break;
       }
+
+      for (const { element, lines } of textCandidates) {
+        const cover = coverOf(element, lines);
+        if (cover) coveredTextWarnings.push({ element: describeElement(element), coveredBy: describeElement(cover) });
+        if (coveredTextWarnings.length >= 20) break;
+      }
     }
 
-    const compactText = visibleText.replace(/\s+/g, " ").trim();
     const textWords = compactText ? compactText.split(/\s+/).length : 0;
     if (textWords > DENSITY_WORD_WARNING || compactText.length > DENSITY_CHAR_WARNING) {
       densityWarnings.push({
@@ -208,10 +412,12 @@ async function inspectPage(page) {
       activeRect,
       viewportScroll,
       overflowElements,
+      bleedElements,
       clippingElements,
       smallFontElements,
       smallFontWarnings,
       overlapWarnings,
+      coveredTextWarnings,
       densityWarnings,
       fontWarnings,
       hardFailures,
@@ -240,12 +446,14 @@ function buildContactSheet(report) {
         const warnings =
           slide.probe.smallFontWarnings.length +
           slide.probe.overlapWarnings.length +
+          slide.probe.coveredTextWarnings.length +
           slide.probe.densityWarnings.length +
           slide.probe.fontWarnings.length;
+        const bleeds = slide.probe.bleedElements.length ? ` · <strong>declared bleeds:</strong> ${slide.probe.bleedElements.length}` : "";
         return `<article class="card ${slide.ok ? "pass" : "fail"}">
   <h3>${escapeHtml(viewport.name)} · slide ${slide.index}</h3>
   <img src="${escapeHtml(fileName)}" alt="${escapeHtml(viewport.name)} slide ${slide.index}">
-  <p><strong>ok:</strong> ${slide.ok ? "true" : "false"} · <strong>hard failures:</strong> ${escapeHtml(failures)} · <strong>warnings:</strong> ${warnings}</p>
+  <p><strong>ok:</strong> ${slide.ok ? "true" : "false"} · <strong>hard failures:</strong> ${escapeHtml(failures)} · <strong>warnings:</strong> ${warnings}${bleeds}</p>
 </article>`;
       })
       .join("\n");

@@ -3,8 +3,9 @@
 // runtime, capture code, scripts, dependencies and package-local Chromium.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, writeFile, rm, mkdir, symlink } from "node:fs/promises";
+import { access, chmod, link, mkdtemp, readdir, readFile, writeFile, rm, mkdir, symlink } from "node:fs/promises";
 import { execFile } from "node:child_process";
+import { createRequire } from "node:module";
 import { promisify } from "node:util";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -17,23 +18,26 @@ const { launchBrowser } = await import(pathToFileURL(join(producer, "scripts/bro
 const { createStaticServer, observeErrors, prepareDeck, captureSlide } = await import(pathToFileURL(join(producer, "scripts/capture_runtime.mjs")));
 const { sourceCapture } = await import(pathToFileURL(join(producer, "scripts/proof_identity.mjs")));
 const { LIBRARY_DELIVERY, DECK_CSP, presentationType } = await import(pathToFileURL(join(producer, "scripts/delivery_profile.mjs")));
+const { PDFDocument } = createRequire(join(producer, "scripts/export_pdf.mjs"))("pdf-lib");
 const css = await readFile(join(producer, "runtime/deck-stage.css"), "utf8");
 const js = await readFile(join(producer, "runtime/deck-stage.js"), "utf8");
+const execute = promisify(execFile);
 
-async function fixture(t, { extra = "", script = "", slow = false, local = false, count = 8, delivery = "local", assets = {} } = {}) {
+async function fixture(t, { extra = "", script = "", slow = false, local = false, count = 8, delivery = "local", assets = {}, title = "Runtime fixture", slides } = {}) {
   const root = await mkdtemp(join(tmpdir(), "decks-runtime-"));
   await writeFile(join(root, "runtime.css"), css);
   await writeFile(join(root, "runtime.js"), js);
-  await writeFile(join(root, "image.svg"), '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="100" height="100" fill="red"/></svg>');
+  await writeFile(join(root, "image.svg"), '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect id="square" width="100" height="100" fill="red"/></svg>');
   for (const [path, bytes] of Object.entries(assets)) {
     await mkdir(resolve(root, path, ".."), { recursive: true });
     await writeFile(join(root, path), bytes);
   }
-  const html = `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,">${local ? '<link rel="stylesheet" href="runtime.css">' : `<style>${css}</style>`}</head>
-    <body data-web-slides-studio><div class="deck-viewport"><main class="deck-stage">
-    ${Array.from({ length: count }, (_, index) => `<section class="slide" style="background:rgb(${220-index*15},230,240)"><h1 style="font-size:80px">Slide ${index+1}</h1>
+  const content = slides ?? Array.from({ length: count }, (_, index) => `<h1 style="font-size:80px">Slide ${index+1}</h1>
       <a href="#slide-3">Jump to three</a><button onclick="window.buttonHits=(window.buttonHits||0)+1">Native button</button>
-      <div contenteditable="true">Edit here</div>${index === 0 ? extra : ""}</section>`).join("")}
+      <div contenteditable="true">Edit here</div>${index === 0 ? extra : ""}`);
+  const html = `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><link rel="icon" href="data:,">${local ? '<link rel="stylesheet" href="runtime.css">' : `<style>${css}</style>`}</head>
+    <body data-web-slides-studio><div class="deck-viewport"><main class="deck-stage">
+    ${content.map((body, index) => `<section class="slide" style="background:rgb(${220-index*15},230,240)">${body}</section>`).join("")}
     </main></div>${local ? '<script src="runtime.js"></script>' : `<script>${js}</script>`}<script>${script}</script></body></html>`;
   await writeFile(join(root, "deck.html"), html);
   const capture = sourceCapture(root);
@@ -274,7 +278,6 @@ test("QA and PDF producers agree on source bytes and invalidate previous success
   const { root } = await fixture(t, { local: true, count: 2 });
   const proof = join(root, "proof");
   await mkdir(proof);
-  const execute = promisify(execFile);
   const renderArgs = [join(producer, "scripts/render_qa.mjs"), join(root, "deck.html"), "--out", proof];
   const pdfArgs = [join(producer, "scripts/export_pdf.mjs"), join(root, "deck.html"), join(root, "deck.pdf"), "--proof", join(proof, "pdf-report.json")];
   try { await execute(process.execPath, renderArgs); }
@@ -302,7 +305,6 @@ test("QA and PDF producers agree on source bytes and invalidate previous success
 test("QA and PDF library CLI bind the actual delivery contract and fail caught fetch", async (t) => {
   const { root } = await fixture(t, { local: true, count: 2 });
   const proof = join(root, "proof");
-  const execute = promisify(execFile);
   const renderArgs = [join(producer, "scripts/render_qa.mjs"), join(root, "deck.html"), "--out", proof, "--delivery", "library"];
   const pdfArgs = [join(producer, "scripts/export_pdf.mjs"), join(root, "deck.html"), join(root, "deck.pdf"), "--proof", join(proof, "pdf-report.json"), "--delivery", "library"];
   for (const args of [renderArgs, pdfArgs]) await execute(process.execPath, args);
@@ -322,5 +324,275 @@ test("QA and PDF library CLI bind the actual delivery contract and fail caught f
     assert.deepEqual(report.delivery_profile, LIBRARY_DELIVERY);
     assert.ok(report.errors.some(error => error.includes("csp_connect-src")));
     assert.ok(!bytes.includes("never-log-this"));
+  }
+});
+
+const srOnly = "position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0";
+
+async function renderQa(t, slides, assets = {}) {
+  const { root } = await fixture(t, { local: true, slides, assets });
+  const proof = join(root, "proof");
+  const passed = await execute(process.execPath, [join(producer, "scripts/render_qa.mjs"), join(root, "deck.html"), "--out", proof]).then(() => true, () => false);
+  const report = JSON.parse(await readFile(join(proof, "report.json"), "utf8"));
+  assert.deepEqual(report.errors, [], "the capture itself completes");
+  assert.equal(passed, report.ok);
+  assert.deepEqual(report.viewports.map(viewport => viewport.slides.length), [slides.length, slides.length]);
+  return { report, sheet: await readFile(join(proof, "contact-sheet.html"), "utf8") };
+}
+
+test("QA counts each visible text once and reports only real text overlaps", async (t) => {
+  const words = Array.from({ length: 60 }, (_, index) => `word${index + 1}`);
+  const { report } = await renderQa(t, [
+    `<article><div><p><span>${words.join(" ")}</span><span style="display:none">hidden words stay uncounted</span></p></div></article><p>Alpha <strong>beta</strong> gamma</p><p>un<em>believ</em>able</p><ul><li>one</li><li>two</li></ul>`,
+    '<p style="margin:120px;width:900px;font-size:80px;line-height:0.9"><span>The first clause of this sentence wraps</span> <span>while its second clause continues</span></p>',
+    '<div style="position:absolute;left:100px;top:100px;font-size:40px;line-height:3">Upper label</div><div style="position:absolute;left:100px;top:190px;font-size:40px;line-height:3">Lower label</div>',
+    '<div style="position:absolute;left:100px;top:600px;font-size:60px;line-height:1">Overlapping headline</div><div style="position:absolute;left:140px;top:620px;font-size:60px;line-height:1">Second block on top</div>',
+    '<p style="margin:120px;font-size:80px;line-height:0.8"><span>First line of text</span><br><span>Second line of text</span></p>',
+    '<p style="margin:120px;writing-mode:vertical-rl;font-size:80px;line-height:0.8"><span>First column</span><br><span>Second column</span></p>',
+    '<div style="position:absolute;left:300px;top:100px;writing-mode:vertical-rl;font-size:60px;line-height:1">縦書きの見出しです</div><p style="position:absolute;left:280px;top:190px;margin:0;font-size:60px;line-height:1">Hi</p>',
+    '<div style="position:absolute;left:600px;top:700px;transform:rotate(-90deg);transform-origin:left top;font-size:60px;line-height:1;white-space:nowrap">Rotated axis label text</div><p style="position:absolute;left:585px;top:220px;margin:0;font-size:60px;line-height:1">Hi</p>',
+    `<p>${Array.from({ length: 200 }, (_, index) => `dense${index + 1}`).join(" ")}</p>`,
+    '<div style="transform:scale(.7);transform-origin:0 0"><p style="margin:120px;font-size:80px;line-height:0.8"><span>First line of text</span><br><span>Second line of text</span></p></div>',
+    '<div style="transform:scale(1.5);transform-origin:0 0"><div style="position:absolute;left:100px;top:100px;font-size:40px;line-height:1">Upper scaled label</div><div style="position:absolute;left:100px;top:124px;font-size:40px;line-height:1">Lower scaled label</div></div>',
+    '<div style="position:absolute;left:300px;top:600px;transform:rotate(-90deg);transform-origin:0 0"><div style="position:absolute;left:0;top:0;font-size:40px;line-height:.5">Q1</div><div style="position:absolute;left:27px;top:0;font-size:40px;line-height:.5">Q2</div></div>',
+    '<div style="margin:120px"><div style="font-size:24px;line-height:1.4;text-box:trim-both cap alphabetic">Chapter two · Platform</div><h1 style="margin:20px 0 0;font-size:128px;line-height:1.1;text-box:trim-both cap alphabetic">Ship it weekly</h1></div>'
+      + '<details style="margin:0 120px;font-size:28px"><summary>Sources</summary><p style="margin:0;font-size:28px">Internal telemetry, weekly snapshots from the delivery pipeline</p></details><p style="margin:16px 120px 0;font-size:40px">Pilot teams cut their lead time</p>'
+      + `<span style="${srOnly};font-size:40px">An accessible label for the chart</span><p style="margin:0 120px;font-size:40px">The chart follows this line</p>`,
+  ]);
+  const counted = [...words, "Alpha", "beta", "gamma", "unbelievable", "one", "two"].join(" ");
+  for (const viewport of report.viewports) {
+    const [nested, wrapped, padded, overlapping, tight, verticalTight, vertical, rotated, dense, scaledTight, scaledOverlapping, rotatedShort, unseen] = viewport.slides.map(slide => slide.probe);
+    assert.equal(nested.textWords, 66, viewport.name);
+    assert.equal(nested.textChars, counted.length, viewport.name);
+    assert.deepEqual(nested.densityWarnings, [], viewport.name);
+    assert.equal(dense.textWords, 200, viewport.name);
+    assert.equal(dense.densityWarnings.length, 1, "a truly dense slide still warns");
+    assert.deepEqual(wrapped.overlapWarnings, [], `${viewport.name}: inline runs of one wrapped sentence`);
+    assert.deepEqual(padded.overlapWarnings, [], `${viewport.name}: boxes that share only line-height padding`);
+    assert.deepEqual(overlapping.overlapWarnings.map(row => [row.a.text, row.b.text]), [["Overlapping headline", "Second block on top"]], viewport.name);
+    assert.deepEqual(tight.overlapWarnings, [], `${viewport.name}: lines of one paragraph set with tight leading`);
+    assert.deepEqual(verticalTight.overlapWarnings, [], `${viewport.name}: columns of one vertical paragraph set with tight leading`);
+    assert.deepEqual(vertical.overlapWarnings.map(row => [row.a.text, row.b.text]), [["縦書きの見出しです", "Hi"]], `${viewport.name}: vertical text`);
+    assert.deepEqual(rotated.overlapWarnings.map(row => [row.a.text, row.b.text]), [["Rotated axis label text", "Hi"]], `${viewport.name}: rotated text`);
+    assert.deepEqual(scaledTight.overlapWarnings, [], `${viewport.name}: tight leading inside a wrapper scaled down`);
+    assert.deepEqual(scaledOverlapping.overlapWarnings.map(row => [row.a.text, row.b.text]), [["Upper scaled label", "Lower scaled label"]], `${viewport.name}: lines overlapping inside a wrapper scaled up`);
+    assert.deepEqual(rotatedShort.overlapWarnings.map(row => [row.a.text, row.b.text]), [["Q1", "Q2"]], `${viewport.name}: short tight labels colliding inside a rotated wrapper`);
+    assert.deepEqual([unseen.overlapWarnings, unseen.hardFailures], [[], []], `${viewport.name}: a kicker and title under text-box-trim, the content of a closed details and a visually hidden label`);
+  }
+});
+
+test("QA warns about text an opaque element drawn above it hides, and not about text a viewer still sees", async (t) => {
+  const text = top => `position:absolute;left:100px;top:${top}px;margin:0;font-size:40px`;
+  const cover = top => `position:absolute;left:60px;top:${top - 40}px;width:900px;height:200px`;
+  const { report } = await renderQa(t, [
+    '<div style="position:absolute;left:100px;top:100px;width:900px;padding:0 0 300px;background:#fff;z-index:2;font-size:40px">Card title</div><p style="position:absolute;left:100px;top:200px;margin:0;font-size:40px">Body text hidden behind the card</p>',
+    `<p style="${text(100)}">Caption under a photo</p><img src="image.svg" alt="" style="${cover(100)}">`
+      + `<p style="${text(850)}">Label under a decorative circle</p><svg width="600" height="300" style="position:absolute;left:0;top:700px"><circle cx="300" cy="150" r="150" fill="teal"/></svg>`
+      + `<p style="${text(500)}">Caption under an SVG image</p><svg width="1000" height="200" style="${cover(500)}"><image href="image.svg" width="1000" height="200" preserveAspectRatio="none"/></svg>`,
+    '<img src="image.svg" alt="" style="position:absolute;left:0;top:0;width:1920px;height:1080px">'
+      + '<div style="position:relative;margin:120px;padding:40px;width:900px;background:#fff"><h2 style="margin:0;font-size:60px">Card heading</h2><p style="margin:0;font-size:40px">Body on its own card</p></div>'
+      + '<p style="position:relative;margin:0 120px;font-size:40px;color:#fff">Caption straight on the photo</p>'
+      + '<div style="position:absolute;inset:0;z-index:2"></div>'
+      + '<div style="position:absolute;inset:0;z-index:3;background:url(grain.svg);pointer-events:none"></div>'
+      + '<div style="position:absolute;inset:0;z-index:4;background:rgba(0,0,0,.3)"></div>'
+      + '<div style="position:absolute;inset:0;z-index:5;background:linear-gradient(transparent,rgba(0,0,0,.4))"></div>'
+      + '<div style="position:absolute;inset:0;z-index:6;background:#000;opacity:.2"></div>'
+      + '<svg width="1920" height="1080" style="position:absolute;left:0;top:0;z-index:7"><circle cx="500" cy="420" r="400" fill="teal" fill-opacity=".3"/></svg>',
+    '<style>.lifted::after{content:"";position:absolute;left:0;right:0;top:100%;height:120px;background:rgba(0,0,0,.25)}</style>'
+      + '<div class="lifted" style="position:absolute;left:100px;top:100px;width:900px;height:200px;background:#fff;z-index:2"></div>'
+      + '<p style="position:absolute;left:120px;top:330px;margin:0;font-size:40px">Text under the shadow strip of a card</p>'
+      + '<p style="position:absolute;left:100px;top:700px;margin:0;font-size:40px">Label a connector line crosses</p>'
+      + '<p style="position:absolute;left:1200px;top:300px;margin:0;font-size:40px;white-space:nowrap">Label under a ring</p>'
+      + '<svg width="1920" height="1080" style="position:absolute;left:0;top:0;z-index:3"><line x1="0" y1="723" x2="1100" y2="723" stroke="#000" stroke-opacity=".3" stroke-width="12"/>'
+      + '<circle cx="1365" cy="523" r="180" fill="teal" stroke="#000" stroke-opacity=".3" stroke-width="100"/></svg>',
+    `<p style="${text(100)}">Text where a mask fades the panel out</p><div style="${cover(100)};background:#fff;mask-image:linear-gradient(transparent 0 50%,#000 100%)"></div>`
+      + `<p style="${text(350)}">Text under a panel filtered faint</p><div style="${cover(350)};background:#000;filter:opacity(.1)"></div>`
+      + `<p style="${text(600)}">Text beside a corner icon</p><div style="${cover(600)};width:1200px;background:url(image.svg) no-repeat right top/40px 40px"></div>`
+      + `<p style="${text(850)}">Text under unpainted padding</p><div style="${cover(850)};height:80px;padding:120px 0 0;background:#000;background-clip:content-box"></div>`,
+    '<style>.backdrop{position:absolute;inset:0;background:#14213d}.backdrop::after{content:"";position:absolute;inset:0;background:url(grain.svg);opacity:.12;z-index:5}</style>'
+      + '<div class="backdrop"></div><div style="position:relative;z-index:1;padding:160px 120px;color:#fff"><h1 style="margin:0;font-size:110px;line-height:.95">Film grain over a dark backdrop</h1></div>',
+    `<p style="${text(100)}">Text under a faint panel</p><div style="position:absolute;inset:0;opacity:.2"><div style="${cover(100)};background:#000"></div></div>`
+      + `<p style="${text(500)}">Text under a faint shape</p><svg width="1000" height="300" style="position:absolute;left:0;top:400px"><g opacity=".2"><rect x="60" y="60" width="900" height="120" fill="#000"/></g></svg>`
+      + `<p style="${text(900)};color:#fff">Caption on the vignette</p><svg width="1920" height="1080" style="position:absolute;left:0;top:0"><defs><linearGradient id="vig" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></linearGradient></defs><rect width="1920" height="1080" fill="url(#vig)"/></svg>`,
+  ], { "grain.svg": '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><circle cx="3" cy="3" r="1"/></svg>' });
+  for (const viewport of report.viewports) {
+    const [card, layers, seen, unjudged, unpainted, overlaid, faint] = viewport.slides.map(slide => slide.probe.coveredTextWarnings.map(row => [row.element.text, row.coveredBy.tag, row.coveredBy.text]));
+    assert.deepEqual(card, [["Body text hidden behind the card", "div", "Card title"]], `${viewport.name}: text behind another element's opaque card`);
+    assert.deepEqual(layers, [["Caption under a photo", "img", ""], ["Label under a decorative circle", "circle", ""], ["Caption under an SVG image", "image", ""]], `${viewport.name}: an image, a filled SVG shape and an SVG image drawn above text`);
+    assert.deepEqual(seen, [], `${viewport.name}: own card, image below, transparent, pointer-events:none and translucent layers`);
+    assert.deepEqual(unjudged, [], `${viewport.name}: a translucent pseudo-element strip outside an opaque card, a line's stroke and a ring's stroke outside its fill`);
+    assert.deepEqual(unpainted, [], `${viewport.name}: a cover a mask fades out or a filter makes faint, a background image, a background colour not painted to the border box`);
+    assert.deepEqual(overlaid, [], `${viewport.name}: a pseudo-element drawn above text by an element whose opaque background lies below it`);
+    assert.deepEqual(faint, [], `${viewport.name}: covers inside a translucent wrapper and a shape filled with a gradient`);
+    assert.deepEqual(viewport.slides.map(slide => slide.probe.hardFailures), [[], [], [], [], [], [], []], `${viewport.name}: covered text warns without failing the slide`);
+  }
+});
+
+test("QA exempts a declared graphic bleed and still fails text or undeclared overflow", async (t) => {
+  const { report, sheet } = await renderQa(t, [
+    '<h1 style="margin:120px;font-size:80px">Declared bleed</h1><svg data-bleed class="orb" width="600" height="600" style="position:absolute;right:-200px;top:-200px"><circle cx="300" cy="300" r="300" fill="teal"/></svg><img data-bleed src="image.svg" alt="" style="position:absolute;left:-100px;bottom:-100px;width:400px;height:400px"><div data-bleed style="position:absolute;left:1700px;top:700px;width:600px;height:600px;background:navy"></div>'
+      + '<style>.ring::after{content:"";display:block;height:100%;border-radius:50%;background:gold}</style><div data-bleed class="ring" style="position:absolute;left:800px;top:900px;width:400px;height:400px"></div>'
+      + '<svg width="0" height="0" style="position:absolute"><symbol id="dot" viewBox="0 0 10 10"><title>Dot</title><circle cx="5" cy="5" r="5" fill="orange"/></symbol></svg><svg data-bleed class="mark" width="400" height="400" style="position:absolute;left:-150px;top:500px"><use href="#dot"/></svg>'
+      + '<svg data-bleed class="arrow" width="400" height="200" style="position:absolute;left:1700px;top:300px"><defs><linearGradient id="fade" gradientUnits="userSpaceOnUse" x2="300"><stop offset="0" stop-color="teal"/><stop offset="1" stop-color="navy"/></linearGradient>'
+      + '<marker id="head" markerWidth="10" markerHeight="10" refX="5" refY="5"><path d="M0,0 L10,5 L0,10 z"/></marker><mask id="soft"><rect width="400" height="200" fill="white"/></mask></defs>'
+      + '<line x1="0" y1="100" x2="300" y2="100" stroke="url(#fade)" stroke-width="8" marker-end="url(#head)" mask="url(#soft)"/></svg>'
+      + '<div data-bleed class="masked" style="position:absolute;left:-100px;top:250px;width:400px;height:200px;background:teal;mask-image:url(image.svg)"></div>',
+    '<div data-bleed style="position:absolute;left:1700px;top:100px;width:600px;font-size:40px">Caption that runs off</div>',
+    '<svg data-bleed width="600" height="200" style="position:absolute;left:1600px;top:400px"><text x="250" y="100" font-size="40">Label</text></svg>',
+    '<style>.tag::before{content:"Caption that runs off the slide edge"}</style><div data-bleed class="tag" style="position:absolute;left:1500px;top:100px;width:800px;font-size:60px"></div>',
+    '<svg width="0" height="0" style="position:absolute"><symbol id="lbl"><text x="0" y="80" font-size="60">Quarterly revenue by region</text></symbol></svg><svg data-bleed width="800" height="200" style="position:absolute;left:1500px;top:300px"><use href="#lbl"/></svg>',
+    '<svg data-bleed width="400" height="200" style="position:absolute;left:1700px;top:300px"><use href="image.svg#square"/></svg>',
+    '<div style="position:absolute;left:1700px;top:700px;width:600px;height:600px;background:red"></div>',
+    '<div data-bleed style="position:absolute;left:1700px;top:100px;width:600px;height:200px"><template shadowrootmode="open"><p style="margin:0;font-size:40px">Caption in an open shadow tree</p></template></div>',
+    '<svg width="0" height="0" style="position:absolute"><marker id="callout" markerWidth="300" markerHeight="80" refY="40" markerUnits="userSpaceOnUse"><text y="50" font-size="40">Peak</text></marker></svg>'
+      + '<svg data-bleed width="600" height="200" style="position:absolute;left:1600px;top:400px"><polyline points="0,150 200,100" fill="none" stroke="black" stroke-width="4" marker-end="url(#callout)"/></svg>',
+    '<svg width="0" height="0" style="position:absolute"><pattern id="stamp" width="200" height="100" patternUnits="userSpaceOnUse"><text y="60" font-size="40">Draft</text></pattern></svg>'
+      + '<svg data-bleed width="600" height="200" style="position:absolute;left:1600px;top:650px"><rect width="600" height="200" fill="url(#stamp)"/></svg>',
+    '<svg width="0" height="0" style="position:absolute"><mask id="reveal"><text y="120" font-size="120" fill="white">Reveal</text></mask></svg><div data-bleed style="position:absolute;left:1500px;top:800px;width:800px;height:200px;background:navy;mask-image:url(#reveal)"></div>',
+    '<svg data-bleed width="600" height="200" style="position:absolute;left:1600px;top:400px"><rect width="600" height="200" fill="url(image.svg#square)"/></svg>',
+    `<div data-bleed style="position:absolute;left:1500px;top:300px;width:800px;height:100px;font-size:60px;display:list-item;list-style:inside 'Peak revenue in Q3 '"></div>`,
+    '<div data-bleed style="position:absolute;left:1700px;top:100px;width:600px;height:200px;background:teal"><input value="Typed value that runs off the slide" style="width:600px;font-size:40px"></div>',
+  ]);
+  assert.equal(report.ok, false);
+  const overflowing = [["div"], ["svg", "text"], ["div"], ["svg", "use"], ["svg"], ["div"], ["div"], ["svg"], ["svg", "rect"], ["div"], ["svg", "rect"], ["div"], ["div", "input"]];
+  for (const viewport of report.viewports) {
+    const [declared, ...failed] = viewport.slides;
+    assert.equal(declared.ok, true, viewport.name);
+    assert.deepEqual(declared.probe.hardFailures, [], viewport.name);
+    assert.deepEqual(declared.probe.overflowElements, [], viewport.name);
+    assert.deepEqual(declared.probe.bleedElements.map(row => [row.tag, row.className]), [["svg", "orb"], ["img", ""], ["div", ""], ["div", "ring"], ["svg", "mark"], ["svg", "arrow"], ["div", "masked"]], `${viewport.name}: every declared bleed is listed`);
+    for (const [index, slide] of failed.entries()) {
+      assert.equal(slide.ok, false, `${viewport.name} slide ${slide.index}`);
+      assert.deepEqual(slide.probe.hardFailures, ["slide_bounds_overflow"], `${viewport.name} slide ${slide.index}`);
+      assert.deepEqual(slide.probe.overflowElements.map(row => row.tag), overflowing[index], `${viewport.name} slide ${slide.index}`);
+      assert.deepEqual(slide.probe.bleedElements, [], `${viewport.name} slide ${slide.index}`);
+    }
+  }
+  const cards = sheet.match(/<article[\s\S]*?<\/article>/g).map(card => card.match(/<strong>declared bleeds:<\/strong> (\d+)/)?.[1] ?? null);
+  const perViewport = ["7", ...overflowing.map(() => null)];
+  assert.deepEqual(cards, [...perViewport, ...perViewport], "the contact sheet marks each card whose slide declares bleeds, with their count");
+});
+
+test("QA fails text that runs past the slide from a box inside it unless something inside the slide may hide it", async (t) => {
+  const runsOff = "position:absolute;margin:0;font-size:60px;white-space:nowrap";
+  const { report } = await renderQa(t, [
+    `<p style="${runsOff};left:1280px;top:200px;width:600px">A headline that runs well past its own box</p>`,
+    '<p style="position:absolute;left:100px;top:940px;width:700px;height:120px;margin:0;font-size:48px;line-height:1.25">A caption set in a fixed-height box whose wrapped lines keep going below the bottom edge of the slide</p>',
+    `<p data-bleed style="${runsOff};left:1280px;top:200px;width:600px">Declared bleed text that runs off</p>`,
+    '<div style="position:absolute;left:1800px;top:500px;width:0;white-space:nowrap;font-size:40px">An anchored label that runs off</div>',
+    '<h1 style="position:absolute;left:100px;top:4px;margin:0;font-size:160px;line-height:.8">Tight headline</h1>'
+      + `<div style="position:absolute;left:1280px;top:400px;width:600px;clip-path:inset(0)"><p style="margin:0;font-size:60px;white-space:nowrap">A ticker its strip clips on purpose</p></div>`
+      + `<div style="position:absolute;left:1280px;top:500px;width:600px;mask-image:linear-gradient(90deg,#000 80%,transparent)"><p style="margin:0;font-size:60px;white-space:nowrap">A ticker its mask fades out</p></div>`
+      + `<p style="${runsOff};left:1500px;top:600px;width:300px;visibility:hidden">Hidden text that would run off</p>`
+      + `<div style="opacity:0"><p style="${runsOff};left:1500px;top:700px;width:300px">Faded-out text that would run off</p></div>`
+      + `<p style="${runsOff};left:1500px;top:800px;display:none">Text that is never rendered</p>`
+      + '<div style="position:absolute;left:0;top:1000px;transform:rotate(-90deg);transform-origin:0 0;font-size:60px;line-height:.9;white-space:nowrap">Revenue by quarter</div>'
+      + '<div style="position:absolute;left:0;top:440px;width:120px;height:120px;transform:rotate(-90deg);transform-origin:0 0;font-size:60px;line-height:.9;white-space:nowrap">Margin by Q</div>'
+      + '<div style="position:absolute;left:1280px;top:300px;width:600px;contain:paint"><p style="margin:0;font-size:60px;white-space:nowrap">A ticker that its strip contains on purpose</p></div>'
+      + '<div style="position:absolute;right:96px;top:56px;font-size:360px;font-weight:800;text-box:trim-both cap alphabetic">03</div>'
+      + '<details style="position:absolute;left:400px;bottom:60px;max-width:1200px;font-size:24px"><summary>Sources</summary><p style="margin:8px 0 0">Industry survey 2025, n=1,240 buyers; vendor filings for fiscal years 2022 to 2025; analyst interviews conducted in October.</p></details>'
+      + `<span style="${srOnly};left:1700px;top:900px;font-size:40px">An accessible label for the chart that follows</span>`,
+    `<div style="position:absolute;left:1280px;top:400px;width:600px;overflow:hidden"><p style="margin:0;font-size:60px;white-space:nowrap">A ticker its strip clips on purpose</p></div>`,
+    `<p style="${runsOff};left:1500px;top:300px;width:300px;line-height:0">A headline set solid that runs off</p>`,
+    '<style>.slide:has(> .own){white-space:nowrap;font-size:60px;padding:120px}</style><i class="own"></i>A sentence typed straight into the slide that runs well past its right edge and keeps on going',
+  ]);
+  for (const viewport of report.viewports) {
+    const [nowrap, fixedHeight, declared, anchored, silent, clipped, solid, own] = viewport.slides.map(slide => slide.probe);
+    for (const [name, probe, tag] of [["nowrap", nowrap, "p"], ["fixed height", fixedHeight, "p"], ["data-bleed", declared, "p"], ["zero-width box", anchored, "div"], ["zero line height", solid, "p"], ["the slide's own text", own, "section"]]) {
+      assert.deepEqual(probe.hardFailures, ["slide_bounds_overflow"], `${viewport.name}: ${name}`);
+      assert.deepEqual(probe.overflowElements.map(row => row.tag), [tag], `${viewport.name}: ${name}`);
+    }
+    assert.deepEqual([silent.hardFailures, silent.overflowElements], [[], []], `${viewport.name}: tight leading at an edge, unrotated or rotated, in a square box or under text-box-trim; a clip path, a mask, paint containment; hidden, transparent, unrendered and closed-details text; a visually hidden label`);
+    assert.deepEqual([clipped.hardFailures, clipped.overflowElements], [["internal_clipping"], []], `${viewport.name}: text an overflow clip cuts is internal clipping`);
+  }
+});
+
+// The report the PDF exporter writes before capture starts, and leaves behind when a run is interrupted.
+const interruptedPdfReport = {
+  schema_version: 2, ok: false, deck: "deck.html", pdf: "deck.pdf", compact: false, viewport: { width: 1920, height: 1080 },
+  slideCount: 0, pageCount: 0, bytes: 0, errors: ["capture_incomplete"],
+};
+
+test("PDF export carries the deck title and never overwrites another file as its report", async (t) => {
+  const { root } = await fixture(t, { local: true, count: 2, title: "R&amp;D — Café review" });
+  const proof = join(root, "proof");
+  await mkdir(proof);
+  const pdf = join(root, "deck.pdf");
+  const exportTo = report => execute(process.execPath, [join(producer, "scripts/export_pdf.mjs"), join(root, "deck.html"), pdf, "--proof", report]);
+  const renderReport = join(proof, "report.json");
+  await writeFile(renderReport, `${JSON.stringify({ schema_version: 3, ok: true, viewports: [] })}\n`);
+  const unrelated = [
+    { pdf: "", pageCount: null },
+    { pdf: "reading-list.pdf", pageCount: 12, title: "Reading list" },
+    { ...interruptedPdfReport, viewport: "1920x1080" },
+    { ...interruptedPdfReport, owner: "another tool" },
+  ];
+  for (const [index, value] of unrelated.entries()) await writeFile(join(proof, `other-${index}.json`), `${JSON.stringify(value)}\n`);
+  for (const target of [renderReport, join(root, "deck.html"), ...unrelated.map((_, index) => join(proof, `other-${index}.json`))]) {
+    const before = await readFile(target, "utf8");
+    await assert.rejects(exportTo(target), error => /not an earlier PDF export report/.test(error.stderr), target);
+    assert.equal(await readFile(target, "utf8"), before, target);
+  }
+  await assert.rejects(access(pdf), "a refused report target stops the export before it writes");
+  await assert.rejects(exportTo(pdf), error => /cannot be the output PDF/.test(error.stderr));
+  await assert.rejects(access(pdf), "the PDF cannot be its own report");
+  const pdfReport = join(proof, "pdf-report.json");
+  await writeFile(pdfReport, `${JSON.stringify(interruptedPdfReport, null, 2)}\n`);
+  for (let run = 0; run < 2; run += 1) {
+    await exportTo(pdfReport);
+    assert.equal(JSON.parse(await readFile(pdfReport, "utf8")).ok, true, "its own earlier report, interrupted or complete, is replaced");
+  }
+  assert.equal((await PDFDocument.load(await readFile(pdf))).getTitle(), "R&D — Café review");
+});
+
+test("PDF export refuses a report that reaches the output PDF under another spelling", async (t) => {
+  const { root } = await fixture(t, { local: true, count: 2 });
+  const out = join(root, "out");
+  await mkdir(out);
+  await symlink(out, join(root, "alias"));
+  const pdf = join(out, "deck.pdf");
+  const exportTo = (report, output = pdf) => execute(process.execPath, [join(producer, "scripts/export_pdf.mjs"), join(root, "deck.html"), output, "--proof", report]);
+  const refused = error => /cannot be the output PDF/.test(error.stderr);
+  await assert.rejects(exportTo(join(root, "alias", "deck.pdf")), refused, "a first run through a symlinked directory");
+  assert.deepEqual(await readdir(out), [], "a refused run leaves nothing behind");
+  await assert.rejects(exportTo(join(root, "alias", "new", "deck.pdf"), join(out, "new", "deck.pdf")), refused, "a first run into a directory it would create");
+  assert.deepEqual(await readdir(out), [], "a refused run leaves no directory it created behind");
+  const earlier = `${JSON.stringify(interruptedPdfReport)}\n`;
+  await writeFile(pdf, earlier);
+  await assert.rejects(exportTo(join(root, "alias", "deck.pdf")), refused, "a report already standing where the PDF goes");
+  assert.equal(await readFile(pdf, "utf8"), earlier, "that report is left as it was");
+  await link(pdf, join(root, "linked.json"));
+  await assert.rejects(exportTo(join(root, "linked.json")), refused, "a report that is a hard link to the file where the PDF goes");
+  assert.equal(await readFile(pdf, "utf8"), earlier, "that file is left as it was");
+  await rm(pdf);
+  await symlink(join(root, "nowhere.json"), join(root, "dangling.json"));
+  await assert.rejects(exportTo(join(root, "dangling.json")), error => /EEXIST/.test(error.stderr), "a report name that is a link to nowhere");
+  await assert.rejects(access(join(root, "nowhere.json")), "nothing is written through that link");
+  // A PDF path that cannot be examined is not known to be another file than the report.
+  if (process.getuid() !== 0) {
+    const locked = join(root, "locked");
+    const standing = join(root, "standing.json");
+    await mkdir(locked);
+    await writeFile(standing, earlier);
+    await chmod(locked, 0o000);
+    try {
+      await assert.rejects(exportTo(standing, join(locked, "deck.pdf")), error => /EACCES/.test(error.stderr), "a PDF path behind a directory this user cannot search");
+      await assert.rejects(exportTo(join(root, "fresh", "deep", "report.json"), join(locked, "deck.pdf")), error => /EACCES/.test(error.stderr), "the same with a report it would create");
+      await assert.rejects(access(join(root, "fresh")), "that refused run leaves no report or directory behind");
+    } finally {
+      await chmod(locked, 0o700);
+    }
+    assert.equal(await readFile(standing, "utf8"), earlier, "the standing report is left as it was");
+  }
+  await writeFile(join(out, "probe"), "");
+  const caseInsensitive = await access(join(out, "PROBE")).then(() => true, () => false);
+  await rm(join(out, "probe"));
+  if (caseInsensitive) {
+    await assert.rejects(exportTo(join(out, "DECK.pdf")), refused, "a first run with a case-variant name on a case-insensitive volume");
+    assert.deepEqual(await readdir(out), [], "a refused run leaves nothing behind");
+  } else {
+    await exportTo(join(out, "DECK.pdf"));
+    assert.equal(JSON.parse(await readFile(join(out, "DECK.pdf"), "utf8")).ok, true, "on a case-sensitive volume a case variant is a separate file");
+    assert.equal((await PDFDocument.load(await readFile(pdf))).getPageCount(), 2);
   }
 });

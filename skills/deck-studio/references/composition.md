@@ -67,7 +67,10 @@ Phone letterbox screenshots establish scaling, not mobile-native readability.
 
 Reject accidental clipping, overlap, unreadable labels, generic chrome without
 a purpose, internal process language in the audience's frame and changed claims
-disguised as visual polish. A source comparison is necessary because a beautiful
+disguised as visual polish. A deliberate full bleed is not accidental: mark the
+purely graphic element that runs past the edge with `data-bleed`
+([rendered QA](rendered-qa.md#declared-bleeds) defines what qualifies); text
+never bleeds. A source comparison is necessary because a beautiful
 render can still omit the user's qualification or reverse a comparison.
 
 Record the actual visual rationale and remaining trade-off in the acceptance

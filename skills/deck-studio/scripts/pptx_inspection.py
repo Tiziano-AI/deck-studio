@@ -67,6 +67,8 @@ def inspect_pptx(path: Path, expected_slides: int | None = None) -> dict:
     remains editable. A reviewer must compare the render with the meaning source.
     """
     path = Path(path)
+    if not path.exists():
+        raise ValueError("PPTX file not found")
     if not path.is_file() or path.stat().st_size > MAX_ARCHIVE:
         raise ValueError("PPTX must be a local file no larger than 100 MiB")
     try:

@@ -19,6 +19,7 @@ from pathlib import Path, PurePosixPath
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+sys.dont_write_bytecode = True  # Keep the package's scripts identical to their source.
 sys.path.insert(0, str(REPO_ROOT / "skills/deck-studio/scripts"))
 from proof_identity import verify_evidence_file, verify_files, verify_source
 from release_admission import (

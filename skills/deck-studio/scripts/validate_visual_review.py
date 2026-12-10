@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from pathlib import Path
 
+sys.dont_write_bytecode = True  # Keep the installed package identical to its source.
 from release_admission import validate_visual_review
 
 

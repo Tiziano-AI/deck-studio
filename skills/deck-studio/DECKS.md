@@ -37,7 +37,8 @@ Cross-cutting principles:
    self-contained.
 4. **Each slide should have a claim, not just a topic.** “Market”, “Roadmap”
    and “Metrics” are labels; a useful headline says what the audience should
-   understand from that slide.
+   understand from that slide, except where the [peer register](#peer-register)
+   prefers a plain label because the body already makes the point.
 5. **Calibrate the evidence to the audience's skepticism.** Boards,
    investors, procurement teams, executives and enterprise customers need
    different evidence.

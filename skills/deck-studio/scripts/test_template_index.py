@@ -9,6 +9,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+sys.dont_write_bytecode = True  # never write into the installed package
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build_template_index import build, generated_outputs, read_templates
 from validate_template_index import validate

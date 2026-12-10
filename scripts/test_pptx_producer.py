@@ -4,6 +4,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -17,6 +18,7 @@ from unittest.mock import patch
 REPO = Path(__file__).resolve().parents[1]
 SKILL = Path(os.environ.get("DECKS_TEST_SKILL_ROOT", REPO / "skills/deck-studio"))
 SCRIPTS = SKILL / "scripts"
+sys.dont_write_bytecode = True  # The selected package may be an installed one.
 spec = importlib.util.spec_from_file_location("pptx_inspection", SCRIPTS / "pptx_inspection.py")
 inspection = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(inspection)
@@ -60,6 +62,13 @@ class NativeInspectionTests(unittest.TestCase):
         self.assertEqual(result["fonts"], ["Arial"])
         self.assertNotIn(str(self.root), json.dumps(result))
         self.assertEqual(result, inspection.inspect_pptx(self.path))
+
+    def test_missing_file_has_its_own_message(self):
+        with self.assertRaisesRegex(ValueError, r"\APPTX file not found\Z"):
+            inspection.inspect_pptx(self.path)
+        self.path.mkdir()
+        with self.assertRaisesRegex(ValueError, r"\APPTX must be a local file no larger than 100 MiB\Z"):
+            inspection.inspect_pptx(self.path)
 
     def test_slide_count_and_missing_relationship_are_real_failures(self):
         fixture(self.path)
@@ -111,6 +120,18 @@ class NativeRenderOutputTests(unittest.TestCase):
             self.assertEqual(output.read_bytes(), b"after")
             self.assertEqual([item.name for item in root.iterdir()], ["capture.png"])
 
+    def test_proof_files_take_ordinary_permissions_from_the_umask(self):
+        with tempfile.TemporaryDirectory(prefix="deck-studio-pptx-output-") as temporary:
+            root = Path(temporary)
+            output = root / "pptx-report.json"
+            for umask, expected in ((0o022, 0o644), (0o027, 0o640)):
+                previous = os.umask(umask)
+                try:
+                    renderer.replace_output(output, b"{}", root)
+                finally:
+                    os.umask(previous)
+                self.assertEqual(output.stat().st_mode & 0o777, expected)
+
     def test_proof_destinations_cannot_follow_file_or_directory_links(self):
         with tempfile.TemporaryDirectory(prefix="deck-studio-pptx-output-") as temporary:
             root = Path(temporary) / "deck"
@@ -127,6 +148,32 @@ class NativeRenderOutputTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "symlink"):
                 renderer.prepare_output(root / "pptx", root, directory=True)
             self.assertEqual(original.read_bytes(), b"untouched")
+
+
+class InstalledPackageTests(unittest.TestCase):
+    def test_entry_scripts_write_no_bytecode_into_the_package(self):
+        # A host may replace an installed package that no longer matches its source.
+        with tempfile.TemporaryDirectory(prefix="deck-studio-bytecode-") as temporary:
+            root = Path(temporary)
+            (root / "library").mkdir()
+            runs = {
+                "render_pptx.py": ["--check"],
+                "validate_visual_review.py": ["proof/visual-review.json", "--deck", "deck.html"],
+                "release_admission.py": [str(root)],
+                "release_store.py": ["catalog", "--library-root", str(root / "library")],
+                "validate_template_index.py": [str(SKILL / "templates/index.json")],
+            }
+            for script, args in runs.items():
+                with self.subTest(script=script):
+                    package = root / script.removesuffix(".py")
+                    shutil.copytree(SCRIPTS, package, ignore=shutil.ignore_patterns("__pycache__"))
+                    # -E ignores PYTHONDONTWRITEBYTECODE and PYTHONPYCACHEPREFIX from the caller.
+                    result = subprocess.run([sys.executable, "-E", "-s", str(package / script), *args],
+                                            cwd=root, capture_output=True, text=True, timeout=60)
+                    self.assertEqual(result.stderr, "")
+                    self.assertNotIn("validator_unavailable", result.stdout)
+                    self.assertIsInstance(json.loads(result.stdout), dict)
+                    self.assertFalse((package / "__pycache__").exists())
 
 
 @unittest.skipUnless(os.environ.get("DECKS_TEST_NATIVE_PPTX") == "1", "set DECKS_TEST_NATIVE_PPTX=1 for the installed producer integration")
@@ -187,6 +234,25 @@ class NativeProducerIntegrationTests(unittest.TestCase):
         self.assertTrue(output.is_file(), f"no PPTX written; stdout={result.stdout!r} stderr={result.stderr!r}")
         self.assertEqual(json.loads(result.stdout)["native"], inspection.inspect_pptx(output, 4))
 
+    def test_text_takes_the_language_its_authoring_calls_name(self):
+        # PptxGenJS has no deck-wide language; untagged runs keep its en-US default.
+        author = self.root / "italian.mjs"
+        author.write_text("const lang = 'it-IT';\n"
+                          "export default function build(pptx) {\n"
+                          "  const slide = pptx.addSlide();\n"
+                          "  slide.addText('Una revisione collegata', {x: 0.7, y: 0.6, w: 11, h: 0.8, lang});\n"
+                          "  slide.addTable([[{text: 'Giudizio', options: {lang}}, {text: 'Domanda', options: {lang}}]], {x: 0.7, y: 2, w: 11});\n"
+                          "  slide.addChart(pptx.ChartType.bar, [{name: 'Voci', labels: ['A', 'B'], values: [1, 2]}], {x: 0.7, y: 3.5, w: 6, h: 3, lang});\n"
+                          "  pptx.addSlide().addText('Untagged text', {x: 0.7, y: 0.6, w: 11, h: 0.8});\n"
+                          "}\n")
+        output = self.root / "italian.pptx"
+        self.command(shutil.which("node") or "node", str(SCRIPTS / "build_pptx.mjs"), str(author), str(output))
+        with zipfile.ZipFile(output) as archive:
+            tags = {name: set(re.findall(r'\slang="([^"]+)"', archive.read(name).decode("utf-8")))
+                    for name in ("ppt/slides/slide1.xml", "ppt/charts/chart1.xml", "ppt/slides/slide2.xml")}
+        self.assertEqual(tags, {"ppt/slides/slide1.xml": {"it-IT"}, "ppt/charts/chart1.xml": {"it-IT"},
+                                "ppt/slides/slide2.xml": {"en-US"}})
+
     @unittest.skipUnless(os.environ.get("DECKS_TEST_NATIVE_RENDER") == "1", "set DECKS_TEST_NATIVE_RENDER=1 for actual LibreOffice/Poppler rendering")
     def test_real_render_binds_artifact_and_every_native_slide(self):
         output = self.root / "deck.pptx"
@@ -195,9 +261,23 @@ class NativeProducerIntegrationTests(unittest.TestCase):
         self.assertEqual(report["artifact"], report["source"]["files"][0])
         self.assertEqual(report["native"], inspection.inspect_pptx(output, 4))
         self.assertEqual([row["slide"] for row in report["slides"]], [1, 2, 3, 4])
+        self.assertEqual({(row["width"], row["height"]) for row in report["slides"]}, {(1920, 1080)})
         self.assertTrue(all((self.root / row["screenshot"]["path"]).is_file() for row in report["slides"]))
         self.assertTrue(report["renderer"]["pdfFonts"])
         self.assertFalse((self.root / "proof/pptx-visual-review.json").exists())
+
+    @unittest.skipUnless(os.environ.get("DECKS_TEST_NATIVE_RENDER") == "1", "set DECKS_TEST_NATIVE_RENDER=1 for actual LibreOffice/Poppler rendering")
+    def test_render_frames_match_the_slide_size_at_the_requested_dpi(self):
+        author = self.root / "narrow.mjs"
+        author.write_text("export default function build(pptx) {\n"
+                          "  pptx.layout = 'LAYOUT_16x9';\n"
+                          "  pptx.addSlide().addText('Ten by 5.625 inches', {x: 0.5, y: 0.5, w: 9, h: 1, fontFace: 'Arial', fontSize: 24});\n"
+                          "}\n")
+        output = self.root / "narrow.pptx"
+        self.command(shutil.which("node") or "node", str(SCRIPTS / "build_pptx.mjs"), str(author), str(output))
+        report = self.command(shutil.which("python3") or "python3", str(SCRIPTS / "render_pptx.py"), str(output),
+                              "--expect-slides", "1", "--dpi", "96")
+        self.assertEqual([(row["width"], row["height"]) for row in report["slides"]], [(960, 540)])
 
 
 if __name__ == "__main__":
