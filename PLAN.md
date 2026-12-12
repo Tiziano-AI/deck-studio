@@ -69,10 +69,12 @@ The gateway runs on the Node 26 line only. Three follow-ups are owed:
 
 ## Upstream watches
 
-- *Playwright's bundled packages.* The locked Playwright bundles packages that
-  published advisories cover, and no stable release bundles fixed versions yet
-  ([distribution](docs/DISTRIBUTION.md) gives the check and two of them). Move
-  to the first stable release that does.
+- *Playwright's bundled packages.* The locked Playwright 1.65.2 bundles six
+  packages that published advisories cover
+  ([distribution](docs/DISTRIBUTION.md) gives the check and two of them).
+  Playwright 1.66.0, released on 10 December 2026, is the first stable release
+  whose bundle has none (checked on 12 December), so this watch is due: move the
+  lock to it and requalify the runtime.
 - *PptxGenJS `image-size` override.* The scoped npm override stays until
   PptxGenJS updates its own dependency declaration; reassess it then.
 - *PowerPoint speaker-note language.* PptxGenJS tags speaker notes as US

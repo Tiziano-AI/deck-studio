@@ -82,7 +82,8 @@ must keep every platform the downloader can select (Linux x64 and ARM64, macOS
 x64 and ARM64, Windows 32- and 64-bit). Update the version, metadata URL and
 digest together in the browser contract, then rerun synthetic render/export
 qualification. Every later release moves the pin to the Chrome for Testing
-Stable version current at that time, by this procedure.
+Stable version current at that time, by this procedure, when that version is
+newer than the pin. The pin never moves back to an older browser.
 
 The pin is 160.0.8195.19, the Stable version in Chrome for Testing's
 [last-known-good list](https://googlechromelabs.github.io/chrome-for-testing/last-known-good-versions.json)
@@ -91,7 +92,8 @@ day as an
 [early stable update](https://chromereleases.googleblog.com/2026/12/early-stable-update-for-desktop_01645175185.html)
 to a small share of Windows and macOS users, while its Linux stable channel
 still served 159: the pin follows Chrome for Testing's Stable label, which can
-run ahead of Chrome's full rollout. Playwright's own bundled Chromium
+run ahead of Chrome's full rollout. By 12 December the label had returned to
+159.0.8154.59, so 0.2.9 keeps 160.0.8195.19. Playwright's own bundled Chromium
 (159.0.8154.6 in Playwright 1.65.2) is not used.
 
 npm audit reads only the lockfile, so it sees neither these browser bytes nor
@@ -103,27 +105,29 @@ among them cross-spawn 7.1.0
 ([GHSA-w3gc-668g-rf8f](https://github.com/advisories/GHSA-w3gc-668g-rf8f),
 Windows only) and ws 8.21.0
 ([GHSA-37g9-w4hg-h9qr](https://github.com/advisories/GHSA-37g9-w4hg-h9qr)).
-No stable Playwright release on that date bundles fixed versions.
+Playwright 1.66.0, released the next day, bundles fixed versions of all six;
+0.2.9 changes no dependency and stays on 1.65.2.
 
-Source qualification for 0.2.8 on 10 December 2026 ran in a macOS arm64 source
-checkout, once on each official Node.js build at the floors, 24.24.0 and
-26.15.0. Explicit setup prepared the runtime in a copy of the package: from
-nothing on 26.15.0, then on 24.24.0 over a runtime holding a package the
-lockfile does not name, which the check had reported as outdated. Each
-resulting check launched Chrome for Testing 160.0.8195.19 with its sandbox on,
-rendered a screenshot and created PDF and native PPTX files in memory. These
-Development gates in the
-[README](../README.md#development) then passed: the product validator, 94
-Python unit tests, 8 template-index tests, 51 setup regressions, 23
-proof-identity tests, 16 native PowerPoint tests with the producer integration
-and LibreOffice rendering enabled, 17 runtime tests including the actual
-QA/PDF CLIs and their refusal paths, and 6 delivery and viewer-gateway tests.
-The 116 gateway server tests passed on 26.15.0, the gateway's only line. A
-ten-slide deck composed for 0.2.7 was rendered, exported and rebuilt in HTML,
-PDF and native PowerPoint; its 20 HTML screenshots matched those from
-159.0.8154.59 byte for byte, and one slide was inspected in each format. Render
-QA reported no failure and no warning on that deck and eight other existing
-decks.
+0.2.9 changes the skill's publishing guidance, this page, the plan and version
+numbers; its producer and gateway code are those of 0.2.8. Source qualification
+on 12 December 2026 ran in a macOS arm64 source checkout, once on each official
+Node.js build at the floors, 24.24.0 and 26.15.0. On both, the setup check found
+the runtime prepared for 0.2.8 ready for 0.2.9: it launched Chrome for Testing
+160.0.8195.19 with its sandbox on, rendered a screenshot and created PDF and
+native PPTX files in memory. These Development gates in the
+[README](../README.md#development) passed: the product validator, 94 Python unit
+tests, 8 template-index tests, 51 setup regressions, 23 proof-identity tests, 16
+native PowerPoint tests with the producer integration and LibreOffice rendering
+enabled, 17 runtime tests including the actual QA/PDF CLIs and their refusal
+paths, and 6 delivery and viewer-gateway tests. The 116 gateway server tests
+passed on 26.15.0, the gateway's only line.
+Two checks were made for 0.2.8 on 10 December and not repeated. Explicit setup
+prepared the runtime in a copy of the package, from nothing on 26.15.0 and on
+24.24.0 over a runtime holding a package the lockfile does not name. A ten-slide
+deck was rendered, exported and rebuilt in HTML, PDF and native PowerPoint; its
+20 HTML screenshots matched those from 159.0.8154.59 byte for byte, one slide
+was inspected in each format, and render QA reported no failure and no warning
+on that deck and eight other existing decks.
 These are source and synthetic checks, not a plugin refresh, installation
 activation or hosted gateway deployment.
 

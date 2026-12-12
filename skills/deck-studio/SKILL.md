@@ -173,8 +173,9 @@ or hosted availability.
 
 ## Publish only when requested
 
-Read [publishing.md](references/publishing.md) for the complete library procedure
-and [release-bundle.md](references/release-bundle.md) for byte-bound admission.
+Read [publishing.md](references/publishing.md) for the complete library
+procedure, the link to share and the hosted viewer's controls, and
+[release-bundle.md](references/release-bundle.md) for byte-bound admission.
 Publishing uses a resolved Deck Studio source checkout; the installed skill and
 a supplied release bundle are not deployable workspaces. New publication
 requires an immutable schema v3 release admitted by the canonical Python core. Capture
@@ -183,16 +184,6 @@ profile applies the gateway's actual MIME, CSP and nested bundle-path rules.
 Local capture remains valid for local delivery but is not proof of library
 fitness. Use relative modules or inline data, not JSON fetches or dependencies
 outside the bundle. See the publishing guide for retry and promotion rules.
-
-Share the canonical `/decks/<deck_id>/<release_id>/` viewer URL, not its raw
-`deck.html` artifact. The hosted gateway adds a home icon to the existing
-auto-hiding bottom slide-control pill: **Back to collection** (shortcut **B**),
-or **Back to public decks** for a public-gallery entry. Slides keep the full
-viewport. The refresh icon restarts at slide one (**R**); arrows and count
-remain in the same pill. Do not add hosting navigation to authored slides or
-alter accepted release bytes to obtain it; the gateway integrates it for
-existing releases. Standalone HTML retains slide navigation but no collection
-return control or **B** shortcut.
 
 Obtain explicit authorization for the exact library and audience before a
 provider mutation, public grant or key delivery. Mutate only the authorized
