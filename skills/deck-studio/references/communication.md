@@ -2,8 +2,9 @@
 
 Use this when the message is unresolved or a revision changes what the audience
 should understand. For the complete archetypes, length ranges, density choices
-and characteristic mistakes, consult [DECKS.md](../DECKS.md). Existing approved
-content does not need another intake pass.
+and characteristic mistakes, consult [DECKS.md](../DECKS.md); they are judgment
+aids, not mandatory outlines. Existing approved content does not need another
+intake pass.
 
 ## The audience's task determines the argument
 
@@ -88,17 +89,21 @@ visible in the working source and calibrate the claim, rather than inventing
 data to complete a template.
 
 Source labels and audience-relevant limitations belong near the evidence they
-qualify. Internal validator status, unsupported-claim notes and publication
-permission do not belong in slide chrome. Rewrite a real limitation naturally,
-for example "Pilot results cover one site over six weeks", without removing it.
+qualify. Internal validator status, unsupported-claim notes, publication
+permission, proof labels, template slugs and local paths do not belong on a
+slide. Rewrite a real limitation naturally, for example "Pilot results cover one
+site over six weeks", without removing it.
 
 ## One source through revision
 
 Use an existing brief, approved outline or deck as the meaning owner. When none
-exists, a small Markdown outline can carry audience, intended action, mode,
-thesis and ordered slides with claims/evidence/qualifications. The optional
+exists, a small Markdown outline can carry audience, register, intended action,
+mode, thesis and ordered slides with headlines, claims, evidence and
+qualifications. Keep guidance for the writer (guardrails, corrections, reasons
+for a cut, evidence classes) in a separate backstage part. The optional
 [brief template](../assets/deck-discovery-brief.md) helps complex cross-artifact
-jobs; it is not an obligatory deliverable for a simple deck.
+jobs; it is not an obligatory deliverable for a simple deck, and no pass needs
+its own copy or lock of the source.
 
 Distinguish a source the agent has settled for production from meaning the user
 explicitly locked. Reuse either through visual execution. The agent can reopen

@@ -71,7 +71,8 @@ owns the authoring methods.
 Read every rendered slide at its intended reading size and compare it with
 the meaning source and any supplied visual reference. Repair missing text,
 clipping, overlaps, broken table/chart labels and connector meaning at the
-authoring module, rebuild, and capture the changed output again. Check the
+authoring module, keeping text, tables and charts editable when you repair fit,
+rebuild, and capture the changed output again. Check the
 native object counts and required table/chart structures separately: a good
 render does not prove editability.
 

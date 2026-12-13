@@ -16,7 +16,9 @@ Follow the shared [release convention](https://github.com/Tiziano-AI/plugins/blo
   production path; mechanical checks do not establish visual acceptance.
 - Keep the canonical doctrine in `DECKS.md` and its packaged copy identical.
   Author skill behavior at `skills/deck-studio/SKILL.md` and its references,
-  never in an installed plugin cache.
+  never in an installed plugin cache. Keep `SKILL.md` within 8,000 bytes: when
+  a message names the skill, Codex drops the rest. The product validator
+  enforces it.
 - Use the package-owned, exact-version sandboxed browser through its shared
   launcher. Installation and recovery follow `docs/DISTRIBUTION.md`; do not
   add another browser-selection route or bypass an OS-policy refusal.

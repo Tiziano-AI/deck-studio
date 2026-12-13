@@ -23,6 +23,9 @@ sys.path.insert(0, str(REPO_ROOT / "skills/deck-studio/scripts"))
 from proof_identity import load_object
 from release_admission import AdmissionError, admit_release, validate_manifest
 SKILL_NAMES = ("deck-studio",)
+# When a message names a plugin skill, Codex shows the model only the first 8,000
+# bytes of its SKILL.md and drops the rest. Depth belongs in linked references.
+ENTRY_MAX_BYTES = 8_000
 PUBLIC_REPOSITORY = "https://github.com/Tiziano-AI/deck-studio"
 
 
@@ -83,6 +86,9 @@ def validate_skill(name: str) -> dict[str, object]:
         fail(f"{name} missing SKILL.md")
     if not metadata.is_file():
         fail(f"{name} missing agents/openai.yaml")
+    entry_bytes = skill.stat().st_size
+    if entry_bytes > ENTRY_MAX_BYTES:
+        fail(f"{name} SKILL.md is {entry_bytes} bytes; Codex drops everything past {ENTRY_MAX_BYTES}, so move depth into references")
     frontmatter = parse_frontmatter(skill)
     if frontmatter.get("name") != name:
         fail(f"{name} frontmatter name mismatch")
@@ -99,7 +105,7 @@ def validate_skill(name: str) -> dict[str, object]:
     doctrine_copy = root / "DECKS.md"
     if not doctrine_copy.is_file() or doctrine_copy.read_bytes() != (REPO_ROOT / "DECKS.md").read_bytes():
         fail("deck-studio DECKS.md copy must match repo-root bytes")
-    return {"skill": name, "description_chars": len(description)}
+    return {"skill": name, "description_chars": len(description), "entry_bytes": entry_bytes}
 
 
 def validate_catalog(library_root: Path) -> dict[str, object]:

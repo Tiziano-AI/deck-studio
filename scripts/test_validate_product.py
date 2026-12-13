@@ -82,6 +82,38 @@ class DistributionMetadataTests(unittest.TestCase):
         self.assert_rejected()
 
 
+class SkillEntryTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        source = Path(__file__).resolve().parents[1]
+        for name in ("DECKS.md", "skills/deck-studio/DECKS.md", "skills/deck-studio/SKILL.md",
+                     "skills/deck-studio/agents/openai.yaml"):
+            target = self.root / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes((source / name).read_bytes())
+        self.skill = self.root / "skills/deck-studio/SKILL.md"
+        self.patch = patch.object(validator, "REPO_ROOT", self.root)
+        self.patch.start()
+        self.addCleanup(self.patch.stop)
+
+    def test_entry_must_fit_the_capped_reader_in_bytes(self):
+        entry = "---\nname: deck-studio\ndescription: Decks\n---\nDECKS.md é"
+        for size, accepted in ((8_000, True), (8_001, False)):
+            with self.subTest(size=size):
+                text = entry + "x" * (size - len(entry.encode()))
+                self.assertLessEqual(len(text), 8_000)  # a count of characters accepts both
+                self.skill.write_text(text, encoding="utf-8")
+                output = io.StringIO()
+                if accepted:
+                    self.assertEqual(validator.validate_skill("deck-studio")["entry_bytes"], size)
+                    continue
+                with contextlib.redirect_stdout(output), self.assertRaises(SystemExit):
+                    validator.validate_skill("deck-studio")
+                self.assertIn("8001 bytes", output.getvalue())
+
+
 class TemplateGuidanceTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()

@@ -108,9 +108,10 @@ Windows only) and ws 8.21.0
 Playwright 1.66.0, released the next day, bundles fixed versions of all six;
 0.2.9 changes no dependency and stays on 1.65.2.
 
-0.2.9 changes the skill's publishing guidance, this page, the plan and version
-numbers; its producer and gateway code are those of 0.2.8. Source qualification
-on 12 December 2026 ran in a macOS arm64 source checkout, once on each official
+0.2.9 shortens the skill's entry file so that Codex delivers it whole, keeps the
+detail in the linked guides, and has the product validator enforce the limit;
+its producer and gateway code are those of 0.2.8. Source qualification on 12
+December 2026 ran in a macOS arm64 source checkout, once on each official
 Node.js build at the floors, 24.24.0 and 26.15.0. On both, the setup check found
 the runtime prepared for 0.2.8 ready for 0.2.9: it launched Chrome for Testing
 160.0.8195.19 with its sandbox on, rendered a screenshot and created PDF and
@@ -121,6 +122,15 @@ native PowerPoint tests with the producer integration and LibreOffice rendering
 enabled, 17 runtime tests including the actual QA/PDF CLIs and their refusal
 paths, and 6 delivery and viewer-gateway tests. The 116 gateway server tests
 passed on 26.15.0, the gateway's only line.
+The entry file was shortened after that run, on 13 December, with no change to
+the producer, gateway or dependencies. The product validator, 95 Python unit
+tests, 8 template-index tests and the setup check then passed on 26.15.0. Each
+package was also placed in the plugin cache of an isolated Codex CLI 0.177.3
+without network access, where a local stub recorded the request and stood in for
+the model. When a message named the skill, 0.2.9's entry file arrived whole with
+all its links; 0.2.8's lost its last 4,684 bytes, including runtime setup, QA,
+PDF export and publishing. This shows what the model is given, not how it acts
+on it.
 Two checks were made for 0.2.8 on 10 December and not repeated. Explicit setup
 prepared the runtime in a copy of the package, from nothing on 26.15.0 and on
 24.24.0 over a runtime holding a package the lockfile does not name. A ten-slide
@@ -159,6 +169,9 @@ different source checkout. Continue with [Prepare the selected package](#prepare
 Refresh the desktop host as it requires and use a new chat to check discovery.
 The skill is namespaced as `$deck-studio:deck-studio`. Verify its plugin ID and
 package root if another marketplace or standalone skill supplies Deck Studio.
+When a message names a plugin skill, Codex gives the model at most the first
+8,000 bytes of its `SKILL.md`. Deck Studio's fits from 0.2.9; earlier versions
+are cut, and Codex warns that the skill was truncated.
 Discovery alone is not runtime readiness: verify that the selected package's
 prepared runtime remains present and passes `--check` after native host
 initialization. An earlier successful setup receipt does not establish that

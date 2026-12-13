@@ -2,6 +2,7 @@
 
 Use this when the user asks to publish, update or verify a library release.
 Creating a local artifact never authorizes hosting, grants or sending keys.
+Change only the authorized service and its Decks-owned configuration.
 
 ## Resolve the library and its operator
 
@@ -34,7 +35,9 @@ The source must already contain bound render/review/PDF evidence. Packaging
 does not create visual acceptance or public visibility.
 
 Before review, run both `render_qa.mjs` and `export_pdf.mjs` with
-`--delivery library`. These reports bind the current delivery profile. The
+`--delivery library`. These reports bind the current delivery profile, which
+applies the gateway's MIME, CSP and bundle-path rules; a local capture serves
+local delivery but does not prove library fitness. The
 gateway runs the same standalone `release_admission.py` as packaging and
 `validate_product.py --release`; there is no management-only hash shortcut.
 

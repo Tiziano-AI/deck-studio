@@ -162,6 +162,10 @@ be replaced by hosted success or a passing manifest. When asked to publish an
 accepted release, reuse valid bound proof; do not fabricate acceptance, redesign
 the deck or rerender it merely because publication is the current step.
 
+Tell the requester what was inspected in proportion to the request and keep the
+proof files reachable. Local acceptance says nothing about installation, the
+selected runtime or hosted availability.
+
 The user's aesthetic preference can choose a direction. The producing agent
 still owns obvious usability and visual-fit defects. Exercise navigation as
 well as inspecting frames before describing the HTML as usable.

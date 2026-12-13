@@ -43,7 +43,7 @@ Compare the same content-bearing slide; add a cover only when it exposes a
 relevant choice. A style-only comparison preserves title, thesis, audience,
 claims, evidence, qualifications, sequence and ask; one that changes the
 argument is narrative exploration
-([semantic source](../SKILL.md#keep-one-semantic-source)).
+([one source](communication.md#one-source-through-revision)).
 
 Keep gallery labels outside slide frames. The slide itself contains real deck
 content, never template names, slugs, option labels, source paths or copied demo
