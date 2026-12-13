@@ -152,9 +152,9 @@ Use the appropriate document capability for semantically accessible documents.
 ## Codex
 
 Use the CLI for the Codex installation that will produce decks. Skip the
-first command if `tiziano-ai` is already registered. For a newer catalog or
-plugin, read [Update](#update-or-remove-one-installation) first: a marketplace
-upgrade can reinstall other plugins.
+first command if `tiziano-ai` is already registered. Keep your decks outside
+the plugin directory: Codex can [replace it at startup](#update-or-remove-one-installation).
+For a newer catalog or plugin, follow those update instructions first.
 
 ```bash
 codex plugin marketplace add Tiziano-AI/plugins
@@ -295,12 +295,15 @@ before delivery.
 
 ## Update or remove one installation
 
-**Codex cannot limit a marketplace upgrade to Deck Studio.** A changed
-`tiziano-ai` catalog can reinstall every configured plugin from it, even
-disabled ones. A same-version reinstall can discard Deck Studio's local
-dependencies and Chrome. Check [the shared update instructions](https://github.com/Tiziano-AI/plugins#update)
-and `codex plugin list --marketplace tiziano-ai --json` first. Do not upgrade
-if any affected installation must stay untouched.
+**Codex cannot limit a marketplace upgrade to Deck Studio.** When the
+`tiziano-ai` catalog changes, Codex can reinstall every configured plugin
+from it, even disabled ones. This can happen at startup without a manual
+upgrade. Even if Deck Studio's version stays the same, you may need to
+prepare its dependencies and Chrome again.
+
+Check [the shared update instructions](https://github.com/Tiziano-AI/plugins#update)
+and `codex plugin list --marketplace tiziano-ai --json` first. Run the upgrade
+only if you need it and can allow every affected plugin to be reinstalled.
 
 ```bash
 codex plugin marketplace upgrade tiziano-ai
