@@ -151,20 +151,21 @@ Use the appropriate document capability for semantically accessible documents.
 
 ## Codex
 
-Add the catalog if it is not already registered, then install:
+Use the CLI for the Codex installation that will produce decks. Skip the
+first command if `tiziano-ai` is already registered. For a newer catalog or
+plugin, read [Update](#update-or-remove-one-installation) first: a marketplace
+upgrade can reinstall other plugins.
 
 ```bash
 codex plugin marketplace add Tiziano-AI/plugins
-codex plugin marketplace upgrade tiziano-ai
 codex plugin add deck-studio@tiziano-ai --json
-codex plugin list --json
+codex plugin list --marketplace tiziano-ai --json
 ```
 
-If `tiziano-ai` is already registered, refresh that catalog rather than adding
-another source. The native install command is `plugin add`, not `plugin install`.
-Check that the result identifies `deck-studio@tiziano-ai`, then resolve the actual
-`installedPath` from the native result. Do not guess a cache path or prepare a
-different source checkout. Continue with [Prepare the selected package](#prepare-the-selected-package).
+Check the plugin ID `deck-studio@tiziano-ai`, version and enablement. Use
+`installedPath` from the `plugin add` result to
+[prepare the selected package](#prepare-the-selected-package). Do not guess
+a cache path or prepare a different checkout.
 
 Refresh the desktop host as it requires and use a new chat to check discovery.
 The skill is namespaced as `$deck-studio:deck-studio`. Verify its plugin ID and
@@ -179,18 +180,17 @@ the current consumer still has those dependencies or Chrome.
 
 ## Claude Code
 
-Add the catalog if it is not already registered, then install:
+Skip the first command if `tiziano-ai` is already registered. To refresh
+the catalog or an installed plugin, use [Update](#update-or-remove-one-installation).
 
 ```bash
 claude plugin marketplace add Tiziano-AI/plugins --scope user
-claude plugin marketplace update tiziano-ai
 claude plugin install deck-studio@tiziano-ai --scope user
 claude plugin list --json
 ```
 
-Use the existing `tiziano-ai` catalog if it is already registered. These commands
-deliberately select the user scope; choose another native scope only when that
-is the installation you intend to manage. Inspect the exact plugin ID, version
+These commands select the user scope; choose another native scope only when
+that is the installation you intend to manage. Inspect the exact plugin ID, version
 and installation record, resolve its package root, then continue with
 [Prepare the selected package](#prepare-the-selected-package).
 
@@ -204,7 +204,11 @@ Replace `/absolute/installed/package` with the package root returned by your hos
 
 ```bash
 node "/absolute/installed/package/skills/deck-studio/scripts/setup_runtime.mjs" --check
-# Only when that result's reason is runtime_missing or runtime_outdated:
+```
+
+Only when the result's reason is `runtime_missing` or `runtime_outdated`:
+
+```bash
 node "/absolute/installed/package/skills/deck-studio/scripts/setup_runtime.mjs" --install
 ```
 
@@ -291,15 +295,23 @@ before delivery.
 
 ## Update or remove one installation
 
-For Codex, refresh only the selected catalog and use native installation again:
+**Codex cannot limit a marketplace upgrade to Deck Studio.** A changed
+`tiziano-ai` catalog can reinstall every configured plugin from it, even
+disabled ones. A same-version reinstall can discard Deck Studio's local
+dependencies and Chrome. Check [the shared update instructions](https://github.com/Tiziano-AI/plugins#update)
+and `codex plugin list --marketplace tiziano-ai --json` first. Do not upgrade
+if any affected installation must stay untouched.
 
 ```bash
 codex plugin marketplace upgrade tiziano-ai
-codex plugin add deck-studio@tiziano-ai --json
-codex plugin list --json
+codex plugin list --marketplace tiziano-ai --json
 ```
 
-For Claude Code, update the intended scope:
+Check for errors and review the affected versions. If Deck Studio still
+needs installing, use [`plugin add`](#codex) without adding the marketplace again.
+
+**Claude Code:** update the intended scope. If this is the first install, use
+[`plugin install`](#claude-code) instead of `plugin update` after refreshing.
 
 ```bash
 claude plugin marketplace update tiziano-ai
@@ -307,26 +319,28 @@ claude plugin update deck-studio@tiziano-ai --scope user
 claude plugin list --json
 ```
 
-After either update, resolve the selected package again, prepare its own runtime
-and refresh host discovery. A release must advance the plugin manifest version;
-changed source bytes alone do not establish an installed update. Codex catalog
-refresh can also reinstall a same-version package cache from source, discarding
-locally prepared dependencies and Chrome. Complete authorized catalog
-reconciliation before runtime preparation, then check retention and readiness
-after native initialization. A successful check is not a guarantee against a
-later cache replacement; recovery must preserve the intended package/browser
-identity and any separately approved host-security attachment. An update to a
-new plugin version or browser pin puts Chrome at a new executable path, so a
-sandbox allowance attached to the earlier path needs its administrator's
+**After either update**, finish all catalog changes before preparing the
+runtime. Resolve the package the host now selects and
+[run its setup check](#prepare-the-selected-package). Use `--install` only for
+`runtime_missing` or `runtime_outdated`. Reload plugins or start a fresh chat
+and check that package again after initialization. This also applies when
+another plugin's update replaced Deck Studio. A successful check cannot
+guarantee retention after the next refresh.
+
+A new plugin version or browser pin puts Chrome at a new executable path.
+A sandbox allowance attached to the earlier path needs its administrator's
 decision again ([Linux ARM64 runtime readiness](LINUX_ARM64.md)).
 
-To remove only Deck Studio from the installation above:
+To remove only Deck Studio from **Codex**:
 
 ```bash
-# Codex:
 codex plugin remove deck-studio@tiziano-ai --json
-# Claude Code:
-claude plugin uninstall deck-studio@tiziano-ai --scope user
+```
+
+Or from **Claude Code** at user scope:
+
+```bash
+claude plugin uninstall deck-studio@tiziano-ai --scope user --keep-data
 ```
 
 The native host manages its registration, package cache and package-owned runtime.

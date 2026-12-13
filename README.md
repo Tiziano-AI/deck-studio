@@ -32,25 +32,12 @@ template.
 ## Install and prepare the producer
 
 Install `deck-studio@tiziano-ai` from the shared
-[Tiziano AI plugin catalog](https://github.com/Tiziano-AI/plugins).
-Choose your host:
-
-```bash
-# Codex
-codex plugin marketplace add Tiziano-AI/plugins
-codex plugin add deck-studio@tiziano-ai --json
-```
-
-```bash
-# Claude Code
-claude plugin marketplace add Tiziano-AI/plugins --scope user
-claude plugin install deck-studio@tiziano-ai --scope user
-```
-
-If the catalog is already registered, refresh it rather than adding it again.
-See [Installation and distribution](docs/DISTRIBUTION.md) for package discovery,
-updates and removal. Installation does not start a service, publish a deck or
-create a hosted account.
+[Tiziano AI plugin catalog](https://github.com/Tiziano-AI/plugins) with
+[Codex](docs/DISTRIBUTION.md#codex) or [Claude Code](docs/DISTRIBUTION.md#claude-code).
+Installing the plugin does not start a service, publish a deck or create a
+hosted account. Before [updating](docs/DISTRIBUTION.md#update-or-remove-one-installation),
+check the other installations: a Codex marketplace refresh can reinstall other
+plugins and discard Deck Studio's prepared runtime even at the same version.
 
 Local production requires a local executor, Node.js 24.x (24.24.0+) or 26.x
 (26.15.0+), npm and Python 3.9+. Producer qualification ran with Node 24.24.0
@@ -58,18 +45,17 @@ and 26.15.0 on macOS arm64; setup rejects unpatched releases on either admitted
 line. Windows is not a qualified producer platform. Rendering uses exact package-owned Chrome for Testing
 160.0.8195.19, acquired explicitly with reviewed official metadata rather than
 Playwright's older bundled browser.
-Resolve the installed package from the host, then run from its
-`skills/deck-studio` directory, or the same directory in a source checkout:
+Run from the selected installation's `skills/deck-studio` directory. Preparing
+a source checkout instead works only for production from that checkout.
 
 ```bash
 node scripts/setup_runtime.mjs --check
-# Only when the check's reason is runtime_missing or runtime_outdated (downloads
-# the locked npm packages and Chromium):
-node scripts/setup_runtime.mjs --install
 ```
 
-Dependencies and Chromium stay inside the selected package. Setup neither
-copies global skills nor changes other installations.
+Only for `runtime_missing` or `runtime_outdated`, run
+`node scripts/setup_runtime.mjs --install` to download the locked npm packages
+and Chrome into that installation. For other results, see
+[runtime checks and recovery](docs/DISTRIBUTION.md#prepare-the-selected-package).
 
 Native PPTX generation uses the same package's locked PptxGenJS dependency.
 Rendering its output also requires an available LibreOffice and Poppler
@@ -77,7 +63,8 @@ Rendering its output also requires an available LibreOffice and Poppler
 Follow the [native PowerPoint guide](skills/deck-studio/references/native-pptx.md)
 for authoring, font requirements and inspection.
 
-Refresh the host's plugin discovery and start a new chat. Invoke
+Refresh the host's plugin discovery and start a new chat. Recheck the selected
+package with `--check` after the host initializes. Invoke
 `$deck-studio:deck-studio` in Codex or `/deck-studio:deck-studio` in Claude Code,
 then describe the audience, the result you want and the material you have.
 

@@ -2,9 +2,8 @@
 
 Planned work only. Current behavior is owned by [README.md](README.md),
 [ARCH.md](ARCH.md) and [docs/](docs/). Every item below is **not started** and
-waits for the maintainer's go. A change to anything under `skills/` is a
-changed plugin payload, so it ships as a new version under the shared release
-convention, and each public push, tag and catalog pin needs its own approval.
+waits for the maintainer's go. For publication and installation, check
+[what the approval covers](AGENTS.md#changes-and-validation).
 
 **Proposed order:** gateway runtime upkeep; the catalog waits for its own
 decision and Windows for a user who needs it. The upstream watches act when
