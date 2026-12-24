@@ -5,9 +5,9 @@ Planned work only. Current behavior is owned by [README.md](README.md),
 waits for the maintainer's go. For publication and installation, check
 [what the approval covers](AGENTS.md#changes-and-validation).
 
-**Proposed order:** what a deck says, then gateway runtime upkeep; the catalog
-waits for its own decision and Windows for a user who needs it. The upstream
-watches act when their release appears.
+**Proposed order:** gateway runtime upkeep first; the catalog waits for its own
+decision and Windows for a user who needs it. The upstream watches act when
+their release appears.
 
 ## Catalog after the visual-direction change
 
@@ -34,17 +34,6 @@ change is a release that touches `README.md`, `ARCH.md`, `plugin.json`,
 render of a bold recipe exists yet). Recipes also name fonts that are neither
 bundled nor loaded; the catalog tells an adaptation to acquire or localize
 them, so each one does that or replaces them before its first render.
-
-## What a deck says, and where
-
-In blind comparisons the new visual guidance mainly improved how decks look.
-Where a judge still preferred the other deck, the reason was mostly what it said
-and in what order: every decision asked for on the first page, both sides of a
-disagreement argued with their costs, a place to record each decision, a price
-beside its margin. Judges also found conditions lost where a slide squeezed a
-qualified fact into a short line. Decide whether
-[communication.md](skills/deck-studio/references/communication.md) should say
-more about either, and test the change the same way before shipping it.
 
 ## Windows producer
 
