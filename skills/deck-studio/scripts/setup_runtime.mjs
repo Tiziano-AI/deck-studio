@@ -13,7 +13,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const scriptPath = realpathSync(fileURLToPath(import.meta.url));
-const { browserVersion, qualifiedBrowserVersion } = await import(pathToFileURL(join(dirname(scriptPath), "browser_contract.mjs")));
+const { browserStartTimeout, browserVersion, qualifiedBrowserVersion } = await import(pathToFileURL(join(dirname(scriptPath), "browser_contract.mjs")));
 const skillRoot = resolve(dirname(scriptPath), "..");
 const npmArgs = ["ci", "--ignore-scripts", "--omit=dev", "--workspaces=false", "--no-audit", "--no-fund"];
 const lockName = ".runtime-install.lock";
@@ -596,7 +596,7 @@ function verifyStaging(staging, lock, installerOutput) {
         !inside(join(staging, "node_modules", "playwright-core", ".local-browsers"), realpathSync(executable))) {
       throw new Error("Chrome for Testing is not inside the prepared runtime");
     }
-    const version = spawnSync(executable, ["--version"], { encoding: "utf8", timeout: 10000 });
+    const version = spawnSync(executable, ["--version"], { encoding: "utf8", timeout: browserStartTimeout });
     if (version.error || version.status !== 0) {
       // Complete packages whose browser this host cannot run (missing system
       // libraries, noexec) are still swapped in: their check then reports

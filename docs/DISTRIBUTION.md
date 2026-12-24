@@ -119,7 +119,9 @@ in adapters for AWS Lambda that Deck Studio does not use. The 1.65.2 locked by
 0.2.10 raises the Node 26 floor to 26.15.1 and has the gateway and its access CLI
 enforce it when they start. It moves Playwright to 1.66.1 and
 `@puppeteer/browsers` to 3.3.3; the browser and the other direct dependencies
-are those of 0.2.9. Source qualification on 24 December 2026 ran in a macOS
+are those of 0.2.9. The browser's first start may now take a minute instead of
+ten seconds: a new copy waits for the operating system's scan, and on a loaded
+Mac setup reported that wait as `launch_failed`. Source qualification on 24 December 2026 ran in a macOS
 arm64 source checkout, once on each official Node.js build at the floors,
 24.24.0 and 26.15.1. On both, explicit setup prepared the runtime from nothing
 in a copy of the package: it launched Chrome for Testing 160.0.8195.19 with its
@@ -129,7 +131,7 @@ on both: 8 template-index tests, 51 setup regressions, 23 proof-identity tests,
 16 native PowerPoint tests with the producer integration and LibreOffice
 rendering enabled, 17 runtime tests including the actual QA/PDF CLIs and their
 refusal paths, and 6 delivery and viewer-gateway tests. The product validator
-and 95 Python unit tests, which do not run the producer, passed once. The 118
+and 96 Python unit tests, which do not run the producer, passed once. The 118
 gateway server tests passed on 26.15.1, the gateway's only line. A native arm64
 image build accepted the current `node:26-bookworm-slim` base and refused
 `node:26.15.0-bookworm-slim`. Four existing decks rendered through the runtimes

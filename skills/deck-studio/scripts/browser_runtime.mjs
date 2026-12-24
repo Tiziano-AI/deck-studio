@@ -4,7 +4,7 @@ import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Browser, computeExecutablePath } from "@puppeteer/browsers";
 import { chromium } from "playwright";
-import { browserVersion, qualifiedBrowserVersion } from "./browser_contract.mjs";
+import { browserStartTimeout, browserVersion, qualifiedBrowserVersion } from "./browser_contract.mjs";
 
 // setup_runtime.mjs acquires exact official CfT inside this package. Do not use
 // Playwright's own bundled build, a personal Chrome or a shared browser cache.
@@ -32,7 +32,7 @@ export function browserExecutable() {
   }
   const place = relative(browserRoot, executable);
   if (place === ".." || place.startsWith(`..${sep}`) || isAbsolute(place)) throw failure("package_invalid", "Chrome for Testing is not package-local");
-  const version = spawnSync(executable, ["--version"], { encoding: "utf8", timeout: 10000 });
+  const version = spawnSync(executable, ["--version"], { encoding: "utf8", timeout: browserStartTimeout });
   if (version.error || version.status !== 0) {
     const cause = version.error?.message ?? (version.signal ? `signal ${version.signal}` : `exit ${version.status}`);
     const stderr = version.stderr?.trim();
