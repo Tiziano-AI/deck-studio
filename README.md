@@ -44,7 +44,7 @@ Local production requires a local executor, Node.js 24.x (24.24.0+) or 26.x
 and 26.15.1 on macOS arm64; setup rejects unpatched releases on either admitted
 line. Windows is not a qualified producer platform. Rendering uses exact package-owned Chrome for Testing
 160.0.8195.19, acquired explicitly with reviewed official metadata rather than
-Playwright's older bundled browser.
+Playwright's own bundled browser.
 Run from the selected installation's `skills/deck-studio` directory. Preparing
 a source checkout instead works only for production from that checkout.
 

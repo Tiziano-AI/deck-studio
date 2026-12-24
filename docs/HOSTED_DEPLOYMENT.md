@@ -14,7 +14,8 @@ render or perform visual review. There is no npm dependency installation,
 Playwright, Chromium, template collection, Git checkout, policy or artifact
 library in the image. The process runs as `node`, UID/GID 1000.
 `server.mjs`, the access CLI and the image build all refuse a Node outside the
-26.x line or older than 26.15.1, with the error code `unsupported_node`. Check
+26.x line or older than 26.15.1. The error code is `unsupported_node`, except on
+releases too old to have Node's SQLite module, where loading fails first. Check
 what the moving `node:26-bookworm-slim` tag carries now with
 `docker run --rm --pull=always node:26-bookworm-slim node --version`.
 

@@ -7,7 +7,7 @@ import { chromium } from "playwright";
 import { browserVersion, qualifiedBrowserVersion } from "./browser_contract.mjs";
 
 // setup_runtime.mjs acquires exact official CfT inside this package. Do not use
-// Playwright's older bundled build, a personal Chrome or a shared browser cache.
+// Playwright's own bundled build, a personal Chrome or a shared browser cache.
 export const browserRoot = resolve(dirname(realpathSync(fileURLToPath(import.meta.url))), "../node_modules/playwright-core/.local-browsers");
 
 // Chromium's own sandbox refusals and Playwright's rewrite of them. An

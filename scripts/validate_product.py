@@ -207,6 +207,10 @@ def validate_distribution_metadata() -> dict[str, object]:
     for name, package in packages.items():
         if package.get("version") != version or package.get("private") is not True:
             fail(f"{name} must share the plugin version and remain npm-private")
+    # The plugin description is what a user reads before choosing a Node to install.
+    floors = set(re.findall(r"\d+\.\d+\.\d+", packages["skills/deck-studio/package.json"].get("engines", {}).get("node", "")))
+    if not floors or set(re.findall(r"\b\d+\.\d+\.\d+\b", interface.get("longDescription", ""))) != floors:
+        fail("plugin description must name exactly the Node.js versions the producer's engines field requires")
     dependency_fields = ("workspaces", "dependencies", "devDependencies", "optionalDependencies", "peerDependencies")
     if any(packages["package.json"].get(field) for field in dependency_fields):
         fail("plugin root must remain dependency-free; producer dependencies belong to skills/deck-studio")

@@ -51,6 +51,10 @@ class DistributionMetadataTests(unittest.TestCase):
         self.edit(".claude-plugin/plugin.json", lambda value: value.update(version="0.0.0"))
         self.assert_rejected()
 
+    def test_plugin_description_names_the_required_node_versions(self):
+        self.edit("skills/deck-studio/package.json", lambda value: value["engines"].update(node="^24.24.0 || ^26.99.0"))
+        self.assert_rejected()
+
     def test_skill_lock_version_is_checked(self):
         self.edit("skills/deck-studio/package-lock.json", lambda value: value["packages"][""].update(version="0.0.0"))
         self.assert_rejected()

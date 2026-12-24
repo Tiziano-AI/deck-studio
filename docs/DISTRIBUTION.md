@@ -32,7 +32,7 @@ and product repositories. Explicit runtime preparation downloads the locked npm
 dependencies and Chrome for Testing 160.0.8195.19. No API key, hosted account or
 gateway is required. The locked `@puppeteer/browsers` downloader acquires that
 exact official CfT version into the package-owned browser directory, not
-Playwright's older bundled build or a personal Chrome installation. Acquisition
+Playwright's own bundled build or a personal Chrome installation. Acquisition
 requires `unzip` on Linux/macOS or `tar.exe` on Windows; it does not install OS
 packages.
 Windows is not a qualified producer platform. No release has run there, and a
