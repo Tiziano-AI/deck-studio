@@ -65,37 +65,39 @@ template, keep that look unless a concrete conflict needs discussion. Of the
 steps below, only step 4 then applies: build the hardest slide in that look
 first, to test it.
 
-1. Note the subject's own world: the occasion and the room, screen or printed
-   page the deck serves; the objects, documents and instruments its people
-   handle; their vocabulary and units; the form their evidence already takes;
-   and its rhythm (what repeats, what is dense, what stands alone).
-2. State at least two directions that differ in kind (in type, structure or
-   how the evidence is drawn, not two palettes of one layout), each as
-   decisions traced to that world: the type and what each face is for; each
-   color and its job; the grid and any recurring element the material needs;
-   how each kind of evidence is drawn, in that world's forms but filled only
-   with facts the source gives (a calendar claims dates); and how a light
-   slide, such as a lone statement, a short list or the ask, is set. A form
-   borrowed from that world must encode something on the slide; dressing
-   slides as the subject's objects is decoration. "Modern" by itself is not a
-   design decision, nor is "clean" or a genre name.
-3. Compare each with a model's first answers, which come before looking at the
-   subject and are each right somewhere: cream paper, a serif and tracked mono
-   labels for an editorial long read; a black stage with one beam of color for
-   a reveal in a dark room; neobrutalist outlines and hard shadows for material
-   that is itself loud and poster-like; corporate navy, cyan and Arial for a
-   required house template; equal numbered cards or 2×2 tiles for items that
-   really are parallel and equal; a row of big numbers when the numbers alone
-   are the point; a plain bar chart for one simple series. Name what in the
-   subject put any of these in a direction, or return to step 1. Avoiding
-   them does not make a direction either: the opposite of a first answer is
-   still chosen without the subject.
+1. Enter the subject's own world: the occasion, its stakes and the room, screen
+   or printed page the deck serves; the objects, documents and instruments its
+   people handle, with their colors, surfaces and lettering; their vocabulary
+   and units; the forms their evidence already takes; and its rhythm, what is
+   dense and what stands alone.
+2. Conceive two directions you would gladly ship, each drawn from that world
+   and decided whole: background, lettering, color roles, page structure, how
+   evidence is drawn, and how a sparse slide (a lone statement, a short list,
+   the ask) holds the stage. Say what each would show on the hardest slide that
+   the other cannot; a flip or recolor of one layout is not a second direction.
+   Turn that world into graphic craft, not props: a borrowed form encodes
+   something and claims only what the source gives (a calendar claims dates).
+   It sets the look, not every figure: comparisons, mechanisms, places and
+   dense slides keep the form that reads fastest. "Clean", "modern" or a genre
+   name decides nothing.
+3. Check both against a model's first answers, each right somewhere: a white
+   page, a neutral sans and one accent for a working paper its readers will
+   mark up; cream paper, a serif and tracked mono labels for an editorial long
+   read; a black stage or dark interface with bright accents for a reveal in a
+   dark room; neobrutalist outlines and hard shadows for loud poster material;
+   corporate navy, cyan and Arial for a required house template; equal numbered
+   cards or 2×2 tiles for truly parallel items; big numbers, or a mark per
+   unit, when the count alone is the point; a plain bar chart for one simple
+   series. Keep one only where you can name what in the subject calls for it.
+   Dodging them is no better: an opposite, or anything unlisted, can ignore the
+   subject too.
 4. Build the hardest content-bearing slide, usually evidence, a comparison, a
-   diagram or a dense reading page rather than the cover, in each direction as
-   a real contender. Author and render them as described below, after the
-   runtime setup check, and keep the one the renders show serves this audience
-   and evidence better; [visual acceptance](references/visual-acceptance.md)
-   records what it was tested against.
+   diagram or a dense reading page rather than the cover, in each direction.
+   Author and render them as described below, after the runtime setup check,
+   and keep the one the renders show serves this audience and evidence better;
+   [visual acceptance](references/visual-acceptance.md) records what it was
+   tested against. If a new look would suit an unrelated subject just as well,
+   push it further before building the rest.
 5. Only then may [the catalog](templates/README.md) or `templates/index.json`
    speed the rest: use a system that already fits the direction and the hard
    slide, adapt one, or continue with a custom system

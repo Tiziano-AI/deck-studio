@@ -125,9 +125,10 @@ Pass requires all of the following:
   not comment on the deck itself, reassure the audience about a doubt they did
   not raise, state the negation of a backstage guardrail, or re-explain one
   limitation on slide after slide;
-- the visual direction is traced to the subject, or is the look the deck
-  keeps, and its typography, palette, density and chrome serve the audience
-  and communication job;
+- the rendered slides themselves, not only the thesis, show a look drawn from
+  the subject, or the look the deck keeps, rather than one an unrelated deck
+  could wear, and its typography, palette, density and chrome serve the
+  audience and communication job;
 - the review names one real weakness or tradeoff instead of pretending the deck
   is perfect;
 - residual risk states any unproven layer, such as phone letterbox proof versus

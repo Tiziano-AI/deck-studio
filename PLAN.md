@@ -5,9 +5,9 @@ Planned work only. Current behavior is owned by [README.md](README.md),
 waits for the maintainer's go. For publication and installation, check
 [what the approval covers](AGENTS.md#changes-and-validation).
 
-**Proposed order:** gateway runtime upkeep; the catalog waits for its own
-decision and Windows for a user who needs it. The upstream watches act when
-their release appears.
+**Proposed order:** what a deck says, then gateway runtime upkeep; the catalog
+waits for its own decision and Windows for a user who needs it. The upstream
+watches act when their release appears.
 
 ## Catalog after the visual-direction change
 
@@ -34,6 +34,17 @@ change is a release that touches `README.md`, `ARCH.md`, `plugin.json`,
 render of a bold recipe exists yet). Recipes also name fonts that are neither
 bundled nor loaded; the catalog tells an adaptation to acquire or localize
 them, so each one does that or replaces them before its first render.
+
+## What a deck says, and where
+
+In blind comparisons the new visual guidance mainly improved how decks look.
+Where a judge still preferred the other deck, the reason was mostly what it said
+and in what order: every decision asked for on the first page, both sides of a
+disagreement argued with their costs, a place to record each decision, a price
+beside its margin. Judges also found conditions lost where a slide squeezed a
+qualified fact into a short line. Decide whether
+[communication.md](skills/deck-studio/references/communication.md) should say
+more about either, and test the change the same way before shipping it.
 
 ## Windows producer
 
@@ -71,6 +82,9 @@ The gateway runs on the Node 26 line only. Two follow-ups are owed:
   next stable release that bundles hono 4.13.26 or later.
 - *PptxGenJS `image-size` override.* The scoped npm override stays until
   PptxGenJS updates its own dependency declaration; reassess it then.
+- *PptxGenJS output repairs.* `build_pptx.mjs` removes the paragraph settings
+  that PptxGenJS 4.0.1 repeats and corrects its `folderCorner`. The producer
+  test fails once upstream stops repeating them; drop the repairs then.
 - *PowerPoint speaker-note language.* PptxGenJS tags speaker notes as US
   English whatever the deck's calls name. The native PowerPoint guide states
   the limit; drop that sentence when upstream lets an author set it.

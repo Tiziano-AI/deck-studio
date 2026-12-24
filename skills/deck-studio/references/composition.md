@@ -18,6 +18,12 @@ arbitrary card grids can erase the argument. Proximity implies grouping and
 arrows imply a relationship, often a cause or flow. Do not draw those claims
 unless the source supports them.
 
+The form that gives a deck its look rarely suits every figure in it. A
+surveyor's staff reads depths across a water company's deck and is a poor axis
+for its budget. Where the audience compares amounts, follows a mechanism or
+needs to recognize a real thing, draw that directly, in the deck's own colors
+and lettering, and let the slide be plainer.
+
 ## Density depends on use
 
 A speaker-led slide can reveal one idea at a time and leave explanation to
@@ -44,7 +50,15 @@ boards already do, while a festival's sponsor pitch might set stage times in the
 running-order grid the festival prints and give each light slide one act at
 poster scale. Restrained typography and high information density can carry
 authority; a cinematic crop and generous silence can make a reveal memorable.
-Neither is universally better.
+Neither is universally better. A sparse slide is a few elements at full
+strength, held by scale, proportion, framing or an area of color, not small copy
+left on an empty page.
+
+Lettering carries a subject as much as color does, and a safe system sans is a
+choice too. HTML can ship a licensed font file beside the deck. PowerPoint shows
+a face only where it is installed, so choose among those its recipients have for
+the one nearest the direction, and name it on delivery
+([native PowerPoint](native-pptx.md#inspect-what-the-recipient-gets)).
 
 Let rhythm follow the argument: a section change may need a pause; a comparison
 needs stable structure; a sequence may reuse a layout so the changing element
