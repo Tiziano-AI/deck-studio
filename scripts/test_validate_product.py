@@ -55,6 +55,16 @@ class DistributionMetadataTests(unittest.TestCase):
         self.edit("skills/deck-studio/package.json", lambda value: value["engines"].update(node="^24.24.0 || ^26.99.0"))
         self.assert_rejected()
 
+    def test_plugin_description_requires_those_versions_and_not_only_mentions_them(self):
+        def loosen(value):
+            interface = value["extensions"]["com.openai"]["interface"]
+            before = interface["longDescription"]
+            interface["longDescription"] = before.replace("24.x (24.24.0+) or 26.x (26.15.1+)", "25.x")
+            self.assertNotEqual(interface["longDescription"], before)
+
+        self.edit("plugin.json", loosen)
+        self.assert_rejected()
+
     def test_skill_lock_version_is_checked(self):
         self.edit("skills/deck-studio/package-lock.json", lambda value: value["packages"][""].update(version="0.0.0"))
         self.assert_rejected()

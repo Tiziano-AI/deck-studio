@@ -12,11 +12,13 @@ import struct
 import subprocess
 import sys
 import tempfile
+import xml.etree.ElementTree as ET
+import zipfile
 from pathlib import Path
 from xml.sax.saxutils import escape
 
 sys.dont_write_bytecode = True  # Keep the installed package identical to its source.
-from pptx_inspection import inspect_pptx
+from pptx_inspection import NS, inspect_pptx
 
 
 def identity(path: Path, root: Path) -> dict:
@@ -108,19 +110,51 @@ def font_environment(work: Path) -> dict:
     return environment
 
 
-def fonts_not_found(authored: list[str], rendered: list[str]) -> list[str]:
-    """Name the authored families for which the render shows no face.
+def fonts_used(path: Path) -> set[str]:
+    """Latin families the deck's text uses: those it names, and the theme's where it names none.
 
-    PDF names join family and style after an optional subset tag: Arial Narrow
-    in bold is ABCDEF+ArialNarrow-Bold. A family whose PDF name differs from its
-    own is listed too, so an entry asks for a look and proves nothing alone.
+    Unlike native.fonts, which releases compare and which lists slides only, this
+    reads charts, layouts and masters too.
     """
-    def key(name: str) -> str:
-        return re.sub(r"[\W_]", "", name).casefold()
+    drawing, slide = f"{{{NS['a']}}}", f"{{{NS['p']}}}"
+    with zipfile.ZipFile(path) as archive:
+        parts = {name: ET.fromstring(archive.read(name)) for name in archive.namelist()
+                 if re.fullmatch(r"ppt/(?:slides|slideLayouts|slideMasters|charts|theme)/[^/]+\.xml", name)}
+    used = set()
+    for name, part in parts.items():
+        folder = name.split("/")[1]
+        # A master's text styles name theme fonts that no text need use.
+        body = part.find("p:cSld", NS) if folder == "slideMasters" else part
+        if folder == "theme" or body is None:
+            continue
+        used.update(face.get("typeface", "") for face in body.iter(f"{drawing}latin"))
+        if any(legend.find(".//a:latin", NS) is None for legend in body.iter(f"{{{NS['c']}}}legend")):
+            used.add("+mn-lt")
+        placeholders = {}
+        for shape in body.iter(f"{slide}sp"):
+            holder = shape.find("p:nvSpPr/p:nvPr/p:ph", NS)
+            if holder is not None:
+                placeholders.update(dict.fromkeys(shape.iter(f"{drawing}r"), holder.get("type")))
+        for run in (*body.iter(f"{drawing}r"), *body.iter(f"{drawing}fld")):
+            prompt = run in placeholders and folder != "slides"  # A layout's prompt text never shows.
+            if not prompt and run.find("a:rPr/a:latin", NS) is None and run.findtext("a:t", "", NS).strip():
+                used.add("+mj-lt" if placeholders.get(run) in {"title", "ctrTitle"} else "+mn-lt")
+    theme = parts.get("ppt/theme/theme1.xml")
+    for slot, font in (("+mj-lt", "majorFont"), ("+mn-lt", "minorFont")):
+        if slot in used and theme is not None:
+            face = theme.find(f".//a:{font}/a:latin", NS)
+            used.add("" if face is None else face.get("typeface", ""))
+    return {name for name in used if name and not name.startswith("+")}
 
-    faces = [key(re.sub(r"\A[A-Z]{6}\+", "", name)) for name in rendered]
-    return [name for name in authored if not name.startswith("+")  # "+mn-lt" names a theme slot, not a family.
-            and not any(face.startswith(key(name)) for face in faces)]
+
+def fonts_not_found(path: Path, environment: dict) -> list[str] | None:
+    """Families the deck uses and this renderer lacks, or None when Fontconfig's fc-list cannot say."""
+    lister = shutil.which("fc-list")
+    if lister is None:
+        return None
+    listed = run([lister, "--format", "%{family}\n"], environment=environment)
+    available = {name.strip().casefold() for name in re.split(r"[,\n]", listed)}
+    return sorted(name for name in fonts_used(path) if name.casefold() not in available)
 
 
 def render_pptx(path: Path, out: Path | None = None, *, expected_slides: int | None = None, dpi: int = 144) -> dict:
@@ -176,7 +210,7 @@ def render_pptx(path: Path, out: Path | None = None, *, expected_slides: int | N
             "source": {"files": [artifact], "external_resources": []},
             "artifact": artifact, "slideCount": native["slideCount"], "native": native,
             "renderer": {"name": "LibreOffice", "version": version, "dpi": dpi, "pdfFonts": pdf_fonts,
-                         "fontsNotFound": fonts_not_found(native["fonts"], pdf_fonts)},
+                         "fontsNotFound": fonts_not_found(local, environment)},
             "slides": slides,
         }
         out.mkdir(parents=True, exist_ok=True)

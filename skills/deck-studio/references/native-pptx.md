@@ -80,9 +80,11 @@ render does not prove editability.
 
 Fonts can change line breaks and fit. Use the requested/reference families,
 verify which faces the renderer actually used, and leave room for reasonable
-editing. `renderer.fontsNotFound` in the report lists the families the deck
-names and the render shows no face for. Usually another face stood in, so line
-breaks and fit there are not the recipient's. On a Mac with PowerPoint in
+editing. `renderer.fontsNotFound` in the report lists the Latin families the
+deck uses, in its charts, masters and theme too, that the renderer does not
+have: another face stood in, so line breaks and fit there are not the
+recipient's. It is `null` without Fontconfig's `fc-list`; compare
+`renderer.pdfFonts` with the families you chose. On a Mac with PowerPoint in
 Applications, the render also uses the typefaces inside that app. Font names in
 the PPTX are not proof that those fonts are installed or embedded. Unless
 embedding has actually been established, tell recipients which fonts they need

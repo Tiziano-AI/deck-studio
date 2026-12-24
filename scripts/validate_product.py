@@ -208,9 +208,11 @@ def validate_distribution_metadata() -> dict[str, object]:
         if package.get("version") != version or package.get("private") is not True:
             fail(f"{name} must share the plugin version and remain npm-private")
     # The plugin description is what a user reads before choosing a Node to install.
-    floors = set(re.findall(r"\d+\.\d+\.\d+", packages["skills/deck-studio/package.json"].get("engines", {}).get("node", "")))
-    if not floors or set(re.findall(r"\b\d+\.\d+\.\d+\b", interface.get("longDescription", ""))) != floors:
-        fail("plugin description must name exactly the Node.js versions the producer's engines field requires")
+    floors = re.findall(r"\^(\d+\.\d+\.\d+)", packages["skills/deck-studio/package.json"].get("engines", {}).get("node", ""))
+    description = interface.get("longDescription", "")
+    requirement = "Node.js " + " or ".join(f"{floor.split('.')[0]}.x ({floor}+)" for floor in floors) + ","
+    if not floors or requirement not in description or set(re.findall(r"\b\d+\.\d+\.\d+\b", description)) != set(floors):
+        fail(f'plugin description must require "{requirement[:-1]}", as the producer\'s engines field does, and name no other version')
     dependency_fields = ("workspaces", "dependencies", "devDependencies", "optionalDependencies", "peerDependencies")
     if any(packages["package.json"].get(field) for field in dependency_fields):
         fail("plugin root must remain dependency-free; producer dependencies belong to skills/deck-studio")

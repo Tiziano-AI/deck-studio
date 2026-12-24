@@ -151,18 +151,25 @@ class NativeRenderOutputTests(unittest.TestCase):
             self.assertEqual(original.read_bytes(), b"untouched")
 
 
-class RenderedFontTests(unittest.TestCase):
-    def test_families_the_render_shows_no_face_for_are_named(self):
-        # Names as pdffonts printed them for real decks.
-        cases = [
-            (["Arial", "Arial Narrow"], ["BAAAAA+ArialNarrow-Bold", "CAAAAA+ArialMT"], []),
-            (["Trebuchet MS"], ["BAAAAA+TrebuchetMS-Bold"], []),
-            (["Calibri"], ["BAAAAA+Carlito", "CAAAAA+Carlito-Bold"], ["Calibri"]),
-            (["+mn-lt", "Rockwell"], [], ["Rockwell"]),
-        ]
-        for authored, rendered, expected in cases:
-            with self.subTest(authored=authored):
-                self.assertEqual(renderer.fonts_not_found(authored, rendered), expected)
+class RenderFontTests(unittest.TestCase):
+    def test_powerpoint_for_mac_typefaces_reach_the_renderer(self):
+        with tempfile.TemporaryDirectory(prefix="deck-studio-fonts-") as temporary, \
+                patch.dict(os.environ), patch.object(renderer.Path, "is_dir", return_value=True):
+            os.environ.pop("FONTCONFIG_FILE", None)
+            environment = renderer.font_environment(Path(temporary))
+            self.assertIn("<dir>/Applications/Microsoft PowerPoint.app/Contents/Resources/DFonts</dir>",
+                          Path(environment["FONTCONFIG_FILE"]).read_text(encoding="utf-8"))
+
+    def test_a_family_is_found_only_under_its_own_name(self):
+        # Arial Narrow installed without Arial must not hide that Arial was replaced.
+        listed = "Arial Narrow\nAvenir Next,Avenir Next Demi Bold\n"
+        used = {"Arial", "Arial Narrow", "avenir next demi bold", "Calibri"}
+        with patch.object(renderer, "fonts_used", return_value=used), \
+                patch.object(renderer, "run", return_value=listed), \
+                patch.object(renderer.shutil, "which", return_value="/usr/bin/fc-list"):
+            self.assertEqual(renderer.fonts_not_found(Path("deck.pptx"), {}), ["Arial", "Calibri"])
+        with patch.object(renderer.shutil, "which", return_value=None):
+            self.assertIsNone(renderer.fonts_not_found(Path("deck.pptx"), {}))
 
 
 class InstalledPackageTests(unittest.TestCase):
@@ -290,18 +297,24 @@ class NativeProducerIntegrationTests(unittest.TestCase):
                 for part in archive.namelist():
                     if re.fullmatch(r"ppt/slides/[^/]+\.xml", part):
                         root = ET.fromstring(archive.read(part))
-                        found += [[child.tag.rpartition("}")[2] for child in row] for row in root.iter(f"{{{inspection.NS['a']}}}p")]
+                        found += [[ET.tostring(child, encoding="unicode") for child in row] for row in root.iter(f"{{{inspection.NS['a']}}}p")]
             return found
 
+        def settings(child):
+            return re.match(r"<\w+:pPr\b", child) is not None
+
         def misplaced(rows):
-            return [row for row in rows if "pPr" in row[1:]]
+            return [row for row in rows if any(map(settings, row[1:]))]
 
         # When this fails, PptxGenJS no longer repeats the settings and the builder's repair can go.
         self.assertEqual(len(misplaced(paragraphs("raw.pptx"))), 2)
         built = paragraphs("deck.pptx")
         self.assertEqual(misplaced(built), [])
-        self.assertEqual(built, [[tag for place, tag in enumerate(row) if tag != "pPr" or place == 0]
+        self.assertEqual(built, [[child for place, child in enumerate(row) if place == 0 or not settings(child)]
                                  for row in paragraphs("raw.pptx")])
+        self.assertIn('algn="ctr"', built[0][0])
+        with zipfile.ZipFile(self.root / "deck.pptx") as archive:
+            self.assertEqual({row.compress_type for row in archive.infolist() if row.file_size}, {zipfile.ZIP_DEFLATED})
 
     def test_shape_names_are_the_ones_office_defines(self):
         author = self.root / "shapes.mjs"
@@ -336,6 +349,27 @@ class NativeProducerIntegrationTests(unittest.TestCase):
         self.assertTrue(all((self.root / row["screenshot"]["path"]).is_file() for row in report["slides"]))
         self.assertTrue(report["renderer"]["pdfFonts"])
         self.assertFalse((self.root / "proof/pptx-visual-review.json").exists())
+
+    @unittest.skipUnless(os.environ.get("DECKS_TEST_NATIVE_RENDER") == "1", "set DECKS_TEST_NATIVE_RENDER=1 for actual LibreOffice/Poppler rendering")
+    def test_report_names_missing_families_wherever_the_deck_uses_them(self):
+        author = self.root / "faces.mjs"
+        author.write_text("export default function build(pptx) {\n"
+                          "  pptx.theme = {headFontFace: 'Absent Unused', bodyFontFace: 'Absent Theme'};\n"
+                          "  pptx.defineSlideMaster({title: 'M', objects: [{text: {text: 'Running head', options: {x: 1, y: 6.5, w: 5, h: 0.5, fontFace: 'Absent Master'}}}]});\n"
+                          "  const slide = pptx.addSlide({masterName: 'M'});\n"
+                          "  slide.addText('Named', {x: 1, y: 0.5, w: 5, h: 0.5, fontFace: 'Absent Slide'});\n"
+                          "  if (process.env.UNSTYLED) slide.addText('Unnamed', {x: 1, y: 1, w: 5, h: 0.5});\n"
+                          "  slide.addChart(pptx.ChartType.bar, [{name: 'V', labels: ['A'], values: [1]}], {x: 1, y: 2, w: 5, h: 3,\n"
+                          "    catAxisLabelFontFace: 'Absent Chart', valAxisLabelFontFace: 'Absent Chart', dataLabelFontFace: 'Absent Chart'});\n"
+                          "}\n")
+        output = self.root / "faces.pptx"
+        named = ["Absent Chart", "Absent Master", "Absent Slide"]
+        for unstyled, expected in (("", named), ("1", [*named, "Absent Theme"])):
+            with self.subTest(unstyled=unstyled), patch.dict(os.environ, {"UNSTYLED": unstyled}):
+                self.command(shutil.which("node") or "node", str(SCRIPTS / "build_pptx.mjs"), str(author), str(output))
+                report = self.command(shutil.which("python3") or "python3", str(SCRIPTS / "render_pptx.py"), str(output))
+                self.assertEqual(report["renderer"]["fontsNotFound"], expected)
+                self.assertEqual(report["native"], inspection.inspect_pptx(output))
 
     @unittest.skipUnless(os.environ.get("DECKS_TEST_NATIVE_RENDER") == "1", "set DECKS_TEST_NATIVE_RENDER=1 for actual LibreOffice/Poppler rendering")
     def test_render_frames_match_the_slide_size_at_the_requested_dpi(self):

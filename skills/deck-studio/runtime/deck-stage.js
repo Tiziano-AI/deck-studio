@@ -202,7 +202,9 @@
   window.addEventListener("popstate", () => goTo(parseHashIndex(), "history"));
   controls.addEventListener("click", handlePointerAction);
   // A pressed button would keep the focus, and with it the keys that a keyboard
-  // or a presenter's clicker sends. Tabbing to it still focuses it.
+  // or a presenter's clicker sends, so a press hands the focus to the stage.
+  // Tabbing to a button still focuses it, and activating it there keeps it.
+  controls.addEventListener("pointerdown", () => stage.focus({ preventScroll: true }));
   controls.addEventListener("mousedown", (event) => event.preventDefault());
   controls.addEventListener("focusin", showControls);
   controls.addEventListener("focusout", showControls);

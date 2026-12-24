@@ -102,7 +102,7 @@ day as an
 to a small share of Windows and macOS users, while its Linux stable channel
 still served 159: the pin follows Chrome for Testing's Stable label, which can
 run ahead of Chrome's full rollout. By 12 December the label had returned to
-159, and on 24 December it named 159.0.8154.112, so 0.2.10 keeps 160.0.8195.19,
+159, and on 24 December it named 159.0.8154.112, so 0.2.11 keeps 160.0.8195.19,
 still the newest build of 160. Playwright's own bundled Chromium
 (161.0.8219.4 in Playwright 1.66.1) is not used.
 
@@ -116,36 +116,58 @@ hono 4.13.16
 in adapters for AWS Lambda that Deck Studio does not use. The 1.65.2 locked by
 0.2.9 bundles six such packages, two of them with high-severity advisories.
 
-0.2.10 raises the Node 26 floor to 26.15.1 and has the gateway and its access CLI
-enforce it when they start. It moves Playwright to 1.66.1 and
-`@puppeteer/browsers` to 3.3.3; the browser and the other direct dependencies
-are those of 0.2.9. The browser's first start may now take a minute instead of
-ten seconds: a new copy waits for the operating system's scan, and on a loaded
-Mac setup reported that wait as `launch_failed`. In new decks, clicking an
-on-screen arrow no longer stops the keyboard and presenters' clickers. Source qualification on 24 December 2026 ran in a macOS
-arm64 source checkout, once on each official Node.js build at the floors,
-24.24.0 and 26.15.1. On both, explicit setup prepared the runtime from nothing
-in a copy of the package: it launched Chrome for Testing 160.0.8195.19 with its
-sandbox on, rendered a screenshot and created PDF and native PPTX files in
-memory. These Development gates in the [README](../README.md#development) passed
-on both: 8 template-index tests, 51 setup regressions, 23 proof-identity tests,
-16 native PowerPoint tests with the producer integration and LibreOffice
-rendering enabled, 18 runtime tests including the actual QA/PDF CLIs and their
-refusal paths, and 6 delivery and viewer-gateway tests. The product validator
-and 96 Python unit tests, which do not run the producer, passed once. The 118
-gateway server tests passed on 26.15.1, the gateway's only line. A native arm64
-image build accepted the current `node:26-bookworm-slim` base and refused
-`node:26.15.0-bookworm-slim`. Four existing decks rendered through the runtimes
-of 0.2.9 and 0.2.10 gave 80 desktop and phone screenshots, identical byte for
-byte.
-Two checks were made for earlier releases and not repeated. For 0.2.9, the
-package was placed in the plugin cache of an isolated Codex CLI 0.177.3 without
-network access, where a local stub recorded the request and stood in for the
-model. When a message named the skill, the entry file arrived whole with all its
-links; 0.2.8's lost its last 4,684 bytes, including runtime setup, QA, PDF export
-and publishing. This shows what the model is given, not how it acts on it. For
-0.2.8, a ten-slide deck was rendered, exported and rebuilt in HTML, PDF and
-native PowerPoint, and one slide was inspected in each format.
+0.2.11 asks for a look drawn further from the deck's own subject, while each
+figure keeps the form that reads fastest. Before adopting it, judges from
+another model family compared four decks made with the new guidance against four
+made with the old, each pair in both orders and without knowing which was which.
+They preferred the new look for all four requests; for usefulness they preferred
+the new deck for two and were split on the other two. That is one deck per
+guidance and request, on requests chosen because an earlier wording had lost or
+only tied on them, so it supports this change and measures nothing wider.
+
+The native PowerPoint builder now writes a paragraph's settings once, where the
+file format allows them, and refuses a shape name PowerPoint does not know:
+PowerPoint for Mac offers to repair a file that has one. Its files are now
+compressed. The render also uses the typefaces inside PowerPoint for Mac where
+the app is installed, and its report names the families it did not have.
+Three existing decks, 22 slides, rebuilt with this version rendered exactly as
+before, and PowerPoint for Mac 16.118.1 opened two of them without offering a
+repair. PowerPoint for Windows and on the web were not tried.
+
+0.2.10, which was not published on its own, raised the Node 26 floor to 26.15.1
+and had the gateway and its access CLI enforce it when they start. It moved
+Playwright to 1.66.1 and `@puppeteer/browsers` to 3.3.3 and kept 0.2.9's browser.
+The browser's first start may take a minute instead of ten seconds: a new copy
+waits for the operating system's scan, and on a loaded Mac setup reported that
+wait as `launch_failed`. In decks made from 0.2.11 on, clicking an on-screen
+control no longer stops the keyboard and presenters' clickers.
+
+Source qualification of 0.2.11 on 24 December 2026 ran in a macOS arm64 source
+checkout, once on each official Node.js build at the floors, 24.24.0 and 26.15.1.
+On both, explicit setup prepared the runtime from nothing in a copy of the
+package: it launched Chrome for Testing 160.0.8195.19 with its sandbox on,
+rendered a screenshot and created PDF and native PPTX files in memory. These
+Development gates in the [README](../README.md#development) passed on both,
+against that copy: 51 setup regressions, 23 proof-identity tests, 21 native
+PowerPoint tests with the producer integration and LibreOffice rendering
+enabled, 18 runtime tests including the actual QA/PDF CLIs and their refusal
+paths, and 6 delivery and viewer-gateway tests. The product validator, 8
+template-index tests and 97 Python unit tests, which do not run the producer,
+passed once. The 118 gateway server tests passed on 26.15.1, the gateway's only
+line.
+
+Some checks were made for earlier releases and not repeated. For 0.2.10, a
+native arm64 image build accepted the current `node:26-bookworm-slim` base and
+refused `node:26.15.0-bookworm-slim`, and four existing decks rendered through
+the runtimes of 0.2.9 and 0.2.10 gave 80 desktop and phone screenshots,
+identical byte for byte. For 0.2.9, the package was placed in the plugin cache
+of an isolated Codex CLI 0.177.3 without network access, where a local stub
+recorded the request and stood in for the model. When a message named the skill,
+the entry file arrived whole with all its links; 0.2.8's lost its last 4,684
+bytes, including runtime setup, QA, PDF export and publishing. This shows what
+the model is given, not how it acts on it. For 0.2.8, a ten-slide deck was
+rendered, exported and rebuilt in HTML, PDF and native PowerPoint, and one slide
+was inspected in each format.
 These are source and synthetic checks, not a plugin refresh, installation
 activation or hosted gateway deployment.
 
@@ -285,12 +307,13 @@ Setup does not install or copy global skills, change native plugin
 configuration, remove predecessors, start services or publish anything. Native
 hosts, not this setup script, own installation.
 
-The producer locks Playwright, pdf-lib and PptxGenJS. Its scoped npm override
-keeps PptxGenJS 4.0.1 while replacing that release's `image-size` 1.x dependency
-with 2.3.0, which includes the fixes for GHSA-5p2g-fcmc-qvqq and
-GHSA-w3rx-r6r6-pgpr. PptxGenJS's published JavaScript does not call that helper;
-native image embedding is nevertheless covered by the producer integration test.
-Reassess the override when PptxGenJS updates its own dependency declaration.
+The producer locks Playwright, pdf-lib, PptxGenJS and JSZip, the library
+PptxGenJS writes its files with. Its scoped npm override keeps PptxGenJS 4.0.1
+while replacing that release's `image-size` 1.x dependency with 2.3.0, which
+includes the fixes for GHSA-5p2g-fcmc-qvqq and GHSA-w3rx-r6r6-pgpr. PptxGenJS's
+published JavaScript does not call that helper; native image embedding is
+nevertheless covered by the producer integration test. Reassess the override
+when PptxGenJS updates its own dependency declaration.
 
 A first request can be:
 

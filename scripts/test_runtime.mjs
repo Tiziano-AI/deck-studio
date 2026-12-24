@@ -119,6 +119,16 @@ test("a mouse click on the pill leaves the keyboard and a presenter's clicker wo
   await click("reset");
   await page.keyboard.press("ArrowRight");
   assert.equal(await current(), 1);
+  // A button reached with Tab keeps its own keys until the mouse takes over.
+  await page.locator('.deck-button[data-action="reset"]').focus();
+  await click("next");
+  await page.keyboard.press("PageDown");
+  await page.keyboard.press("Space");
+  assert.equal(await current(), 4);
+  await page.locator('.deck-button[data-action="prev"]').focus();
+  await page.keyboard.press("Space");
+  await page.keyboard.press("Space");
+  assert.equal(await current(), 2);
 });
 
 test("duplicate history notifications preserve new number entry; real navigation still cancels it", async (t) => {

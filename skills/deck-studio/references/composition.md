@@ -55,9 +55,10 @@ strength, held by scale, proportion, framing or an area of color, not small copy
 left on an empty page.
 
 Lettering carries a subject as much as color does, and a safe system sans is a
-choice too. HTML can ship a licensed font file beside the deck. PowerPoint shows
-a face only where it is installed, so choose among those its recipients have for
-the one nearest the direction, and name it on delivery
+choice too. HTML can ship a licensed font file beside the deck. The PowerPoint
+file does not embed its faces and shows each only where it is installed, so
+choose among those its recipients have for the one nearest the direction, and
+name it on delivery
 ([native PowerPoint](native-pptx.md#inspect-what-the-recipient-gets)).
 
 Let rhythm follow the argument: a section change may need a pause; a comparison
