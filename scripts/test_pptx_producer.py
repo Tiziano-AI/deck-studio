@@ -11,6 +11,7 @@ import sys
 import tempfile
 import unittest
 import warnings
+import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
 from unittest.mock import patch
@@ -150,6 +151,20 @@ class NativeRenderOutputTests(unittest.TestCase):
             self.assertEqual(original.read_bytes(), b"untouched")
 
 
+class RenderedFontTests(unittest.TestCase):
+    def test_families_the_render_shows_no_face_for_are_named(self):
+        # Names as pdffonts printed them for real decks.
+        cases = [
+            (["Arial", "Arial Narrow"], ["BAAAAA+ArialNarrow-Bold", "CAAAAA+ArialMT"], []),
+            (["Trebuchet MS"], ["BAAAAA+TrebuchetMS-Bold"], []),
+            (["Calibri"], ["BAAAAA+Carlito", "CAAAAA+Carlito-Bold"], ["Calibri"]),
+            (["+mn-lt", "Rockwell"], [], ["Rockwell"]),
+        ]
+        for authored, rendered, expected in cases:
+            with self.subTest(authored=authored):
+                self.assertEqual(renderer.fonts_not_found(authored, rendered), expected)
+
+
 class InstalledPackageTests(unittest.TestCase):
     def test_entry_scripts_write_no_bytecode_into_the_package(self):
         # A host may replace an installed package that no longer matches its source.
@@ -252,6 +267,62 @@ class NativeProducerIntegrationTests(unittest.TestCase):
                     for name in ("ppt/slides/slide1.xml", "ppt/charts/chart1.xml", "ppt/slides/slide2.xml")}
         self.assertEqual(tags, {"ppt/slides/slide1.xml": {"it-IT"}, "ppt/charts/chart1.xml": {"it-IT"},
                                 "ppt/slides/slide2.xml": {"en-US"}})
+
+    def test_built_paragraphs_carry_their_settings_once_and_first(self):
+        author = self.root / "runs.mjs"
+        author.write_text("export default function build(pptx) {\n"
+                          "  const slide = pptx.addSlide();\n"
+                          "  const runs = () => [{text: 'One ', options: {bold: true}}, {text: 'two '}, {text: 'three', options: {softBreakBefore: true, breakLine: true}}, {text: 'Next'}];\n"
+                          "  slide.addText(runs(), {x: 1, y: 1, w: 8, h: 1, align: 'center', paraSpaceAfter: 6});\n"
+                          "  slide.addTable([[{text: runs()}]], {x: 1, y: 3, w: 8});\n"
+                          "}\n")
+        raw = self.root / "raw.mjs"
+        raw.write_text(f"import pptxgen from {json.dumps(str(SKILL / 'node_modules/pptxgenjs/dist/pptxgen.cjs.js'))};\n"
+                       f"import build from {json.dumps(str(author))};\n"
+                       "const pptx = new pptxgen(); build(pptx); await pptx.writeFile({fileName: process.argv[2]});\n")
+        node = shutil.which("node") or "node"
+        subprocess.run([node, str(raw), str(self.root / "raw.pptx")], check=True, capture_output=True, text=True, timeout=180)
+        self.command(node, str(SCRIPTS / "build_pptx.mjs"), str(author), str(self.root / "deck.pptx"))
+
+        def paragraphs(name):
+            found = []
+            with zipfile.ZipFile(self.root / name) as archive:
+                for part in archive.namelist():
+                    if re.fullmatch(r"ppt/slides/[^/]+\.xml", part):
+                        root = ET.fromstring(archive.read(part))
+                        found += [[child.tag.rpartition("}")[2] for child in row] for row in root.iter(f"{{{inspection.NS['a']}}}p")]
+            return found
+
+        def misplaced(rows):
+            return [row for row in rows if "pPr" in row[1:]]
+
+        # When this fails, PptxGenJS no longer repeats the settings and the builder's repair can go.
+        self.assertEqual(len(misplaced(paragraphs("raw.pptx"))), 2)
+        built = paragraphs("deck.pptx")
+        self.assertEqual(misplaced(built), [])
+        self.assertEqual(built, [[tag for place, tag in enumerate(row) if tag != "pPr" or place == 0]
+                                 for row in paragraphs("raw.pptx")])
+
+    def test_shape_names_are_the_ones_office_defines(self):
+        author = self.root / "shapes.mjs"
+        output = self.root / "shapes.pptx"
+        command = [shutil.which("node") or "node", str(SCRIPTS / "build_pptx.mjs"), str(author), str(output)]
+
+        def write(*names):
+            shapes = "".join(f"  slide.addShape({name}, {{x: 1, y: 1, w: 1, h: 1}});\n" for name in names)
+            author.write_text(f"export default function build(pptx) {{\n  const slide = pptx.addSlide();\n{shapes}}}\n")
+
+        write("pptx.ShapeType.ellipse", "pptx.ShapeType.folderCorner", "'straightConnector1'")
+        self.command(*command)
+        with zipfile.ZipFile(output) as archive:
+            names = re.findall(r'prst="([^"]+)"', archive.read("ppt/slides/slide1.xml").decode("utf-8"))
+        self.assertEqual(names, ["ellipse", "foldedCorner", "straightConnector1"])
+        before = output.read_bytes()
+        write("'oval'")
+        refused = subprocess.run(command, capture_output=True, text=True, cwd=self.root, timeout=180)
+        self.assertEqual(refused.returncode, 1)
+        self.assertRegex(json.loads(refused.stderr)["error"], r'slide1\.xml: PowerPoint has no shape named "oval"')
+        self.assertEqual(output.read_bytes(), before)
 
     @unittest.skipUnless(os.environ.get("DECKS_TEST_NATIVE_RENDER") == "1", "set DECKS_TEST_NATIVE_RENDER=1 for actual LibreOffice/Poppler rendering")
     def test_real_render_binds_artifact_and_every_native_slide(self):

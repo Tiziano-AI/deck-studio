@@ -21,8 +21,8 @@ PptxGenJS presentation, not a second Deck Studio slide language. Use the
 standard API for text runs, shapes, images, tables, charts, masters and notes.
 Keep tables and chart data native where the recipient needs to edit them,
 rather than rebuilding them from unrelated text boxes. Use appropriate slide
-dimensions, and take the theme, faces, colors, grid and evidence forms from the
-deck's visual direction, as the HTML does.
+dimensions, and take the background, faces, colors, grid and evidence forms from
+the deck's visual direction, as the HTML does.
 
 Give text the deck's language through the upstream `lang` option, so the
 recipient's spelling and reading tools use it. PptxGenJS has no deck-wide
@@ -48,20 +48,22 @@ python3 "$S/render_pptx.py" deck.pptx --out proof --expect-slides 11
 ```
 
 Use the real slide count, not the example's eleven. Build preserves upstream
-editable structures; the bounded OOXML inspector checks the actual exported
-package. Render capture converts that exact file through LibreOffice in an
-isolated profile, then rasterizes its pages with Poppler. Required tools are
-`soffice`, `pdftoppm` and `pdffonts`; this package does not install system applications or
-change global Office settings. A missing renderer is a render blocker, not
-permission to invent acceptance or replace the deck with images.
+editable structures and refuses a shape name PowerPoint does not know, which
+would make it offer to repair the file. A paragraph takes its alignment, spacing
+and bullet from its first text run. The bounded OOXML inspector checks the
+actual exported package. Render capture converts that exact file through
+LibreOffice in an isolated profile, then rasterizes its pages with Poppler.
+Required tools are `soffice`, `pdftoppm` and `pdffonts`; this package does not
+install system applications or change global Office settings. A missing renderer
+is a render blocker, not permission to invent acceptance or replace the deck
+with images.
 
-For working four-slide mechanics, copy
-[`examples/native-pptx/`](../examples/native-pptx/) into the deck's own source
-folder. It demonstrates native text, connectors, a table and an editable chart
-with an embedded workbook. Build its `deck.mjs` and use `--expect-slides 4`.
-Its Arial on white with navy and cyan, the rule under each title and the
-tracked footer label are placeholder styling; the deck's direction replaces
-its faces, colors, chrome and layout.
+For working mechanics, read
+[`examples/native-pptx/`](../examples/native-pptx/): four slides with native
+text, connectors, a table and an editable chart with an embedded workbook. Build
+a scratch copy of its `deck.mjs` with `--expect-slides 4` to see them run. Do not
+start a deck's source from it: its Arial on white with navy and cyan, the rule
+under each title and the tracked footer label are placeholder styling.
 The example's chart values are explicitly invented, not product evidence.
 The [upstream API documentation](https://gitbrent.github.io/PptxGenJS/docs/quick-start/)
 owns the authoring methods.
@@ -78,10 +80,14 @@ render does not prove editability.
 
 Fonts can change line breaks and fit. Use the requested/reference families,
 verify which faces the renderer actually used, and leave room for reasonable
-editing. Font names in the PPTX are not proof that those fonts are installed
-or embedded. Unless embedding has actually been established, tell recipients
-which fonts they need or choose an agreed portable substitute. Do not alter
-the machine's font or Office settings to hide a rendering problem.
+editing. `renderer.fontsNotFound` in the report lists the families the deck
+names and the render shows no face for. Usually another face stood in, so line
+breaks and fit there are not the recipient's. On a Mac with PowerPoint in
+Applications, the render also uses the typefaces inside that app. Font names in
+the PPTX are not proof that those fonts are installed or embedded. Unless
+embedding has actually been established, tell recipients which fonts they need
+or choose an agreed portable substitute. Do not alter the machine's font or
+Office settings to hide a rendering problem.
 
 The native report and visual review are separate. A renderer can produce a
 successful capture; only an actual inspection can accept its appearance.

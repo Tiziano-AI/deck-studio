@@ -2,13 +2,44 @@
 /** Execute a trusted local authoring module through PptxGenJS's native API. */
 import { spawnSync } from "node:child_process";
 import { realpathSync } from "node:fs";
-import { lstat, mkdir, mkdtemp, readFile, rename, rm } from "node:fs/promises";
+import { lstat, mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import JSZip from "jszip";
 import pptxgen from "pptxgenjs";
 
 const scriptPath = realpathSync(fileURLToPath(import.meta.url));
 const scripts = dirname(scriptPath);
+// Shape names Office defines and PptxGenJS's own list lacks.
+const UNLISTED_SHAPES = ["foldedCorner", "straightConnector1", ...["bent", "curved"].flatMap(kind =>
+  [2, 3, 4, 5].map(corners => `${kind}Connector${corners}`))];
+
+/** Export the presentation without two PptxGenJS 4.0.1 mistakes, and refuse unknown shapes.
+ *
+ * It writes a paragraph's settings again before every later run, where Office
+ * allows them once, first; and it spells foldedCorner "folderCorner".
+ */
+async function exportPackage(presentation) {
+  const shapes = new Set([...Object.values(presentation.ShapeType), ...UNLISTED_SHAPES]);
+  const archive = await JSZip.loadAsync(await presentation.write({ outputType: "nodebuffer" }));
+  for (const part of archive.file(/^ppt\/(?:slides|slideLayouts|slideMasters)\/[^/]+\.xml$/)) {
+    const xml = (await part.async("string"))
+      .replaceAll('prst="folderCorner"', 'prst="foldedCorner"')
+      .replace(/<a:p>.*?<\/a:p>/gs, paragraph => {
+        let written = false;
+        return paragraph.replace(/<a:pPr\b(?:[^>]*\/>|.*?<\/a:pPr>)/gs, settings => {
+          const kept = written ? "" : settings;
+          written = true;
+          return kept;
+        });
+      });
+    for (const [, shape] of xml.matchAll(/<a:prstGeom prst="([^"]*)"/g)) {
+      if (!shapes.has(shape)) throw new Error(`${part.name}: PowerPoint has no shape named "${shape}"; use a name from presentation.ShapeType, such as "ellipse" or "rect"`);
+    }
+    archive.file(part.name, xml);
+  }
+  return archive.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
+}
 
 export async function buildPptx(source, output, { python = process.env.DECK_STUDIO_PYTHON || "python3" } = {}) {
   source = resolve(source);
@@ -31,7 +62,7 @@ export async function buildPptx(source, output, { python = process.env.DECK_STUD
   const temporary = await mkdtemp(join(dirname(output), ".deck-studio-pptx-"));
   try {
     const candidate = join(temporary, "candidate.pptx");
-    await presentation.writeFile({ fileName: candidate, compression: true });
+    await writeFile(candidate, await exportPackage(presentation));
     const probe = spawnSync(python, [join(scripts, "pptx_inspection.py"), candidate], {
       encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 4 * 1024 * 1024,
     });

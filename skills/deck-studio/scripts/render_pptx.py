@@ -94,7 +94,10 @@ def font_environment(work: Path) -> dict:
     environment["SAL_USE_VCLPLUGIN"] = "svp"
     if not environment.get("FONTCONFIG_FILE"):
         directories = [Path.home() / "Library/Fonts", Path("/System/Library/Fonts"),
-                       Path("/Library/Fonts"), Path("/Applications/LibreOffice.app/Contents/Resources/fonts/truetype"),
+                       Path("/Library/Fonts"),
+                       # PowerPoint for Mac keeps its own typefaces, such as Calibri, inside the app.
+                       Path("/Applications/Microsoft PowerPoint.app/Contents/Resources/DFonts"),
+                       Path("/Applications/LibreOffice.app/Contents/Resources/fonts/truetype"),
                        Path("/usr/share/fonts"), Path("/usr/local/share/fonts"),
                        Path.home() / ".local/share/fonts", Path.home() / ".fonts"]
         fontconfig = work / "fontconfig.xml"
@@ -103,6 +106,21 @@ def font_environment(work: Path) -> dict:
             + f"<cachedir>{escape(str(work / 'fontcache'))}</cachedir>\n</fontconfig>\n", encoding="utf-8")
         environment["FONTCONFIG_FILE"] = str(fontconfig)
     return environment
+
+
+def fonts_not_found(authored: list[str], rendered: list[str]) -> list[str]:
+    """Name the authored families for which the render shows no face.
+
+    PDF names join family and style after an optional subset tag: Arial Narrow
+    in bold is ABCDEF+ArialNarrow-Bold. A family whose PDF name differs from its
+    own is listed too, so an entry asks for a look and proves nothing alone.
+    """
+    def key(name: str) -> str:
+        return re.sub(r"[\W_]", "", name).casefold()
+
+    faces = [key(re.sub(r"\A[A-Z]{6}\+", "", name)) for name in rendered]
+    return [name for name in authored if not name.startswith("+")  # "+mn-lt" names a theme slot, not a family.
+            and not any(face.startswith(key(name)) for face in faces)]
 
 
 def render_pptx(path: Path, out: Path | None = None, *, expected_slides: int | None = None, dpi: int = 144) -> dict:
@@ -131,7 +149,7 @@ def render_pptx(path: Path, out: Path | None = None, *, expected_slides: int | N
             raise ValueError("LibreOffice did not produce a PDF render")
         font_output = run([tools["pdffonts"], str(pdf)], environment=environment)
         # These are the actual PDF font names, not proof that every authored font
-        # was available. The reviewer compares them with native.fonts.
+        # was available.
         pdf_fonts = sorted({row.split()[0] for row in font_output.splitlines()[2:] if row.strip()})
         # LibreOffice rounds the page to hundredths of a millimetre (960.009 pt
         # for a 13.333-inch slide), which rasterizes one pixel too wide. Scale
@@ -157,7 +175,8 @@ def render_pptx(path: Path, out: Path | None = None, *, expected_slides: int | N
             "schema_version": 1, "kind": "native-pptx", "ok": True, "errors": [],
             "source": {"files": [artifact], "external_resources": []},
             "artifact": artifact, "slideCount": native["slideCount"], "native": native,
-            "renderer": {"name": "LibreOffice", "version": version, "dpi": dpi, "pdfFonts": pdf_fonts},
+            "renderer": {"name": "LibreOffice", "version": version, "dpi": dpi, "pdfFonts": pdf_fonts,
+                         "fontsNotFound": fonts_not_found(native["fonts"], pdf_fonts)},
             "slides": slides,
         }
         out.mkdir(parents=True, exist_ok=True)
