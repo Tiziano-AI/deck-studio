@@ -7,17 +7,16 @@ is complete without this deployment. Building or pushing source deploys nothing.
 
 ## Image and build context
 
-The Dockerfile contains Node 26 (at least 26.15.0), Python 3 with its standard
+The Dockerfile contains Node 26 (at least 26.15.1), Python 3 with its standard
 library, gateway/UI source, the canonical admission modules and the shared
 delivery profile. Python verifies proof produced elsewhere; the server does not
 render or perform visual review. There is no npm dependency installation,
 Playwright, Chromium, template collection, Git checkout, policy or artifact
 library in the image. The process runs as `node`, UID/GID 1000.
-The build refuses a base image outside the 26.x line or older than Node
-26.15.0; check what the moving `node:26-bookworm-slim` tag carries now with
-`docker run --rm --pull=always node:26-bookworm-slim node --version`. Only
-this build check enforces the floor: `server.mjs` and the access CLI started
-directly with another Node are not refused.
+`server.mjs`, the access CLI and the image build all refuse a Node outside the
+26.x line or older than 26.15.1, with the error code `unsupported_node`. Check
+what the moving `node:26-bookworm-slim` tag carries now with
+`docker run --rm --pull=always node:26-bookworm-slim node --version`.
 
 Build from a reviewed source commit. The source exporter creates a clean build
 context without Git metadata, installed dependencies or runtime data. It reads

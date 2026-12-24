@@ -101,19 +101,19 @@ function fixture(t) {
   t.after(() => rmSync(parent, { recursive: true, force: true }));
   const root = join(parent, "skill");
   mkdirSync(join(root, "scripts"), { recursive: true });
-  const dependencies = { "@puppeteer/browsers": "3.3.2", "pdf-lib": "1.17.1", playwright: "1.65.2", pptxgenjs: "4.0.1" };
+  const dependencies = { "@puppeteer/browsers": "3.3.3", "pdf-lib": "1.17.1", playwright: "1.66.1", pptxgenjs: "4.0.1" };
   const manifest = { name: "@tiziano-ai/deck-studio", version: "0.1.0", dependencies };
   const lock = { name: manifest.name, version: manifest.version, lockfileVersion: 3, packages: {
     "": manifest,
-    "node_modules/@puppeteer/browsers": { version: "3.3.2" },
+    "node_modules/@puppeteer/browsers": { version: "3.3.3" },
     "node_modules/cliui": { version: "9.0.1" },
     "node_modules/cliui/node_modules/string-width": { version: "7.2.0" },
     "node_modules/fsevents": { version: "2.3.3", optional: true },
     "node_modules/left-pad": { version: "1.3.0", dev: true },
     "node_modules/yauzl": { version: "3.4.0", devOptional: true },
     "node_modules/pdf-lib": { version: "1.17.1" },
-    "node_modules/playwright": { version: "1.65.2" },
-    "node_modules/playwright-core": { version: "1.65.2" },
+    "node_modules/playwright": { version: "1.66.1" },
+    "node_modules/playwright-core": { version: "1.66.1" },
     "node_modules/pptxgenjs": { version: "4.0.1" },
   } };
   writeFileSync(join(root, "package.json"), JSON.stringify(manifest));
@@ -339,10 +339,10 @@ async function gone(pid, ms = 5000) {
 }
 
 test("the security runtime floor is specific to each supported release line", () => {
-  for (const version of ["20.20.2", "22.24.0", "24.22.3", "24.23.0", "24.24.0-rc.1", "25.0.0", "26.0.0", "26.13.1", "26.14.0", "26.15.0-rc.1", "27.0.0"]) {
-    assert.throws(() => requireSupportedNode(version), { reason: "unsupported_node", message: /Node.js >=24\.24\.0 <25 or >=26\.15\.0 <27 is required/ });
+  for (const version of ["20.20.2", "22.24.0", "24.22.3", "24.23.0", "24.24.0-rc.1", "25.0.0", "26.0.0", "26.13.1", "26.14.0", "26.15.0", "26.15.1-rc.1", "27.0.0"]) {
+    assert.throws(() => requireSupportedNode(version), { reason: "unsupported_node", message: /Node.js >=24\.24\.0 <25 or >=26\.15\.1 <27 is required/ });
   }
-  for (const version of ["24.24.0", "24.24.1", "24.25.0", "26.15.0", "26.15.1", "26.16.0"]) {
+  for (const version of ["24.24.0", "24.24.1", "24.25.0", "26.15.1", "26.16.0"]) {
     // Security admission is not an exact patch pin or producer qualification.
     assert.doesNotThrow(() => requireSupportedNode(version));
   }
@@ -376,7 +376,7 @@ test("check reports ready with all three probes for a complete package", async (
   assert.equal(result.package, realpathSync(root));
   assert.equal(result.chromium, realpathSync(chromePath(root)));
   assert.deepEqual(result.probes, { chromium: "rendered", pdf: "created", nativePptx: "created" });
-  assert.deepEqual(result.versions, { "@puppeteer/browsers": "3.3.2", "pdf-lib": "1.17.1", playwright: "1.65.2", pptxgenjs: "4.0.1", "playwright-core": "1.65.2" });
+  assert.deepEqual(result.versions, { "@puppeteer/browsers": "3.3.3", "pdf-lib": "1.17.1", playwright: "1.66.1", pptxgenjs: "4.0.1", "playwright-core": "1.66.1" });
   // The fixture's optional package is absent and its dev-and-optional one installed; either may be the other way.
   assert.equal(existsSync(join(root, "node_modules/fsevents")), false);
   rmSync(join(root, "node_modules/yauzl"), { recursive: true });
@@ -1234,7 +1234,7 @@ test("npm's JavaScript entry is found beside, under or on PATH from the admitted
 test("browser acquisition refuses a downloader resolved outside its target package", (t) => {
   const { parent } = fixture(t);
   // Node would resolve upward from a target without its own copy.
-  writeFiles(parent, { "node_modules/@puppeteer/browsers/package.json": JSON.stringify({ name: "@puppeteer/browsers", version: "3.3.2", type: "module", main: "main.js" }),
+  writeFiles(parent, { "node_modules/@puppeteer/browsers/package.json": JSON.stringify({ name: "@puppeteer/browsers", version: "3.3.3", type: "module", main: "main.js" }),
     "node_modules/@puppeteer/browsers/main.js": "throw new Error('outside downloader loaded');\n", "target/package.json": "{}" });
   const outside = spawnSync(process.execPath, [join(scripts, "install_browser.mjs"), join(parent, "target")], { encoding: "utf8" });
   assert.equal(outside.status, 1);
@@ -1252,7 +1252,7 @@ test("browser acquisition refuses, before any download, a browser directory reac
 globalThis.fetch = async (url) => { appendFileSync(${JSON.stringify(network)}, url + "\\n"); return new Response("", { status: 404 }); };`)}`;
   const downloader = {
     "package.json": "{}",
-    "node_modules/@puppeteer/browsers/package.json": JSON.stringify({ name: "@puppeteer/browsers", version: "3.3.2", type: "module", main: "main.js" }),
+    "node_modules/@puppeteer/browsers/package.json": JSON.stringify({ name: "@puppeteer/browsers", version: "3.3.3", type: "module", main: "main.js" }),
     "node_modules/@puppeteer/browsers/main.js": `import { mkdirSync, writeFileSync } from "node:fs";
 export const Browser = { CHROME: "chrome" };
 export async function install({ cacheDir }) { mkdirSync(cacheDir, { recursive: true }); writeFileSync(cacheDir + "/downloaded", ""); return { executablePath: cacheDir + "/chrome" }; }

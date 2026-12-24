@@ -52,11 +52,8 @@ gates there; until a user needs it, the docs' statement stands.
 
 ## Gateway runtime upkeep
 
-The gateway runs on the Node 26 line only. Three follow-ups are owed:
+The gateway runs on the Node 26 line only. Two follow-ups are owed:
 
-- *Refuse a Node below the floor at startup.* Only the image build checks
-  `>=26.15.0 <27`. Give `server.mjs` and the access CLI one shared check in
-  their direct-start blocks, tested, and have the Dockerfile call it.
 - *SQLite class name.* Node 26.11 renamed `DatabaseSync` to `Database` and
   keeps the old name as a documented, warning-free alias. Node 24 has only the
   old name, and the producer's delivery and viewer tests import the gateway on
@@ -68,12 +65,10 @@ The gateway runs on the Node 26 line only. Three follow-ups are owed:
 
 ## Upstream watches
 
-- *Playwright's bundled packages.* The locked Playwright 1.65.2 bundles six
-  packages that published advisories cover
-  ([distribution](docs/DISTRIBUTION.md) gives the check and two of them).
-  Playwright 1.66.0, released on 10 December 2026, is the first stable release
-  whose bundle has none (checked on 12 December), so this watch is due: move the
-  lock to it and requalify the runtime.
+- *Playwright's bundled packages.* The locked Playwright 1.66.1 bundles one
+  package that a published advisory covers, a low-severity one that Deck Studio
+  does not reach ([distribution](docs/DISTRIBUTION.md) gives the check). Take the
+  next stable release that bundles hono 4.13.26 or later.
 - *PptxGenJS `image-size` override.* The scoped npm override stays until
   PptxGenJS updates its own dependency declaration; reassess it then.
 - *PowerPoint speaker-note language.* PptxGenJS tags speaker notes as US

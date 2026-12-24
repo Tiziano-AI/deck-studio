@@ -21,7 +21,7 @@ const workName = /^\.runtime-(staging|lock-prep)-[A-Za-z0-9_-]+$/;
 const lockWaitMs = 15 * 60 * 1000;
 const pollMs = 500;
 const nextSteps = {
-  unsupported_node: "Stop: run setup with Node.js 24.x (24.24.0 or later) or 26.x (26.15.0 or later).",
+  unsupported_node: "Stop: run setup with Node.js 24.x (24.24.0 or later) or 26.x (26.15.1 or later).",
   package_invalid: "Stop for diagnosis of the reported package error.",
   runtime_missing: "Run setup_runtime.mjs --install; it downloads the locked packages and Chrome for Testing into this package.",
   runtime_outdated: "Run setup_runtime.mjs --install; it downloads the locked packages and Chrome for Testing into this package.",
@@ -88,9 +88,9 @@ export function requireSupportedNode(version = process.versions.node) {
   const parts = /^(\d+)\.(\d+)\.(\d+)$/.exec(version)?.slice(1).map(Number);
   // Security fixes have a separate floor on each supported release line.
   // A numerically newer major (for example 26.0.0) can still be vulnerable.
-  const floor = parts && { 24: [24, 0], 26: [15, 0] }[parts[0]];
+  const floor = parts && { 24: [24, 0], 26: [15, 1] }[parts[0]];
   if (!floor || parts[1] < floor[0] || (parts[1] === floor[0] && parts[2] < floor[1])) {
-    throw failure("unsupported_node", `Node.js >=24.24.0 <25 or >=26.15.0 <27 is required (found ${version})`);
+    throw failure("unsupported_node", `Node.js >=24.24.0 <25 or >=26.15.1 <27 is required (found ${version})`);
   }
 }
 

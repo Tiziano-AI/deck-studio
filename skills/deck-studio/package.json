@@ -1,13 +1,13 @@
 {
   "name": "@tiziano-ai/deck-studio",
-  "version": "0.2.9",
+  "version": "0.2.10",
   "private": true,
   "type": "module",
-  "engines": { "node": "^24.24.0 || ^26.15.0" },
+  "engines": { "node": "^24.24.0 || ^26.15.1" },
   "dependencies": {
-    "@puppeteer/browsers": "3.3.2",
+    "@puppeteer/browsers": "3.3.3",
     "pdf-lib": "1.17.1",
-    "playwright": "1.65.2",
+    "playwright": "1.66.1",
     "pptxgenjs": "4.0.1"
   },
   "overrides": {

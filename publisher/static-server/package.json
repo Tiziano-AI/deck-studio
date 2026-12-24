@@ -1,6 +1,6 @@
 {
   "name": "@tiziano-ai/decks-static",
-  "version": "0.2.9",
+  "version": "0.2.10",
   "private": true,
   "type": "module",
   "description": "Decks audience gateway and agent access CLI, with explicit per-deck policy.",
@@ -11,6 +11,6 @@
     "test": "node --test test/*.test.mjs src/gallery.test.mjs"
   },
   "engines": {
-    "node": ">=26.15.0 <27"
+    "node": ">=26.15.1 <27"
   }
 }

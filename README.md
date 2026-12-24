@@ -40,8 +40,8 @@ check the other installations: a Codex marketplace refresh can reinstall other
 plugins and discard Deck Studio's prepared runtime even at the same version.
 
 Local production requires a local executor, Node.js 24.x (24.24.0+) or 26.x
-(26.15.0+), npm and Python 3.9+. Producer qualification ran with Node 24.24.0
-and 26.15.0 on macOS arm64; setup rejects unpatched releases on either admitted
+(26.15.1+), npm and Python 3.9+. Producer qualification ran with Node 24.24.0
+and 26.15.1 on macOS arm64; setup rejects unpatched releases on either admitted
 line. Windows is not a qualified producer platform. Rendering uses exact package-owned Chrome for Testing
 160.0.8195.19, acquired explicitly with reviewed official metadata rather than
 Playwright's older bundled browser.
@@ -122,7 +122,7 @@ selected decks but cannot administer them. Viewer keys are bearer secrets, not
 verified identities: recipients can forward them, and revocation cannot recall
 downloaded copies.
 
-Self-hosting requires **Node.js 26.x, at least 26.15.0, and Python 3.9+**, an
+Self-hosting requires **Node.js 26.x, at least 26.15.1, and Python 3.9+**, an
 external artifact library, a separate SQLite policy file and an independent
 management bearer. Production also needs HTTPS, durable storage and a single
 gateway writer. Only trusted operators may publish: deck HTML is active
@@ -138,7 +138,7 @@ release and access boundaries.
 ## Development
 
 Every gate below runs on either supported Node line except the gateway suite,
-`npm test --prefix publisher/static-server`, which needs Node.js 26.x, 26.15.0
+`npm test --prefix publisher/static-server`, which needs Node.js 26.x, 26.15.1
 or later.
 
 ```bash

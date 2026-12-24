@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 import { readFileSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { requireSupportedNode } from "./node-floor.mjs";
 import { GatewayError, identifier, initializePolicy } from "./policy.mjs";
 
 const HELP = `Decks access CLI — publish existing admitted releases and manage viewing access.
 
-Run with Node.js 26.x, at least 26.15.0. All operations output one
+Run with Node.js 26.x, at least 26.15.1. All operations output one
 schema_version:1 JSON object.
 The gateway alone owns live policy; only policy init writes a local store.
 
@@ -162,6 +163,7 @@ function invokedDirectly() {
 
 if (invokedDirectly()) {
   try {
+    requireSupportedNode();
     const result = await runCli(process.argv.slice(2));
     process.stdout.write(result.help ?? `${JSON.stringify(result)}\n`);
     if (!result.help && !result.ok) process.exitCode = 1;

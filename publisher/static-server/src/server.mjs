@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { timingSafeEqual } from "node:crypto";
 import { ArtifactLibrary } from "./library.mjs";
 import { artifactPath, DECK_CSP } from "../../../skills/deck-studio/scripts/delivery_profile.mjs";
+import { requireSupportedNode } from "./node-floor.mjs";
 import { GatewayError, PolicyStore, verifier } from "./policy.mjs";
 import { renderGallery, renderLogin } from "./gallery.mjs";
 import { renderViewer } from "./viewer.mjs";
@@ -344,6 +345,7 @@ function invokedDirectly() {
 
 if (invokedDirectly()) {
   try {
+    requireSupportedNode();
     const port = Number(process.env.PORT ?? "3000");
     if (!Number.isInteger(port) || port < 1 || port > 65535) throw new GatewayError("configuration", "PORT must be a valid TCP port.", 503);
     const production = process.env.NODE_ENV === "production";

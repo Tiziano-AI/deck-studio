@@ -30,7 +30,7 @@ ENV NODE_ENV=production \
     PYTHONDONTWRITEBYTECODE=1
 
 # No dependency install, browser, producer, library, policy or secret enters here.
-RUN node --input-type=module -e 'const release = /^26\.(\d+)\.\d+$/.exec(process.versions.node); if (!release || Number(release[1]) < 15) throw new Error("Node >=26.15.0 <27 required"); await import("./publisher/static-server/src/server.mjs");' \
+RUN node --input-type=module -e 'const { requireSupportedNode } = await import("./publisher/static-server/src/node-floor.mjs"); requireSupportedNode(); await import("./publisher/static-server/src/server.mjs");' \
     && python3 -c 'import sys; sys.path.insert(0, "/app/skills/deck-studio/scripts"); import release_admission, release_store'
 
 USER node

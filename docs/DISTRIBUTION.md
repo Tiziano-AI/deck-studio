@@ -25,7 +25,7 @@ does not require npm publication.
 ## Requirements
 
 Local authoring needs a host with native plugin support and a local executor,
-Node.js 24.x (24.24.0+) or 26.x (26.15.0+), npm, Python 3.9+ and write access to
+Node.js 24.x (24.24.0+) or 26.x (26.15.1+), npm, Python 3.9+ and write access to
 the selected plugin package.
 Git-based installation also needs Git and access to the catalog
 and product repositories. Explicit runtime preparation downloads the locked npm
@@ -41,10 +41,17 @@ JavaScript entry only where Unix installations place it and stops its child
 processes by process group, and the browser check reads a version line that
 `chrome.exe` does not print.
 Setup refuses unsupported release lines, prereleases and versions below their
-line's security floor before installing. The floors, 24.24.0 and 26.15.0,
-follow the [Node.js December 2026 security releases](https://nodejs.org/en/blog/vulnerability/december-2026-security-releases).
-For the producer, the reason is the bundled undici that setup's metadata fetch
-uses. These releases fix a client crash when a server closes the connection
+line's security floor before installing. The floors are 24.24.0 and 26.15.1.
+Node 26.15.1 fixes memory corruption when `JSON.parse()` rejects certain
+malformed input
+([CVE-2026-143945](https://nodejs.org/en/blog/vulnerability/december-2026-json-parse-vulnerability),
+critical), which affects every earlier 26.x release and not the 24.x line. Node's
+release index does not flag 26.15.1 as a security release, so check the
+vulnerability posts as well as that index when reviewing a floor.
+Both floors also include the
+[Node.js December 2026 security releases](https://nodejs.org/en/blog/vulnerability/december-2026-security-releases).
+For the producer, their relevant part is the bundled undici that setup's metadata
+fetch uses. They fix a client crash when a server closes the connection
 while a large response is held back under backpressure (24.x,
 [CVE-2026-141997](https://github.com/nodejs/undici/security/advisories/GHSA-h5rf-4xrf-76mc))
 and unbounded reconnection to a hostile HTTP/2 server (26.x, whose undici
@@ -56,7 +63,9 @@ A higher major number alone does not establish that those fixes are present.
 Node 25 is [end of life](https://nodejs.org/en/about/previous-releases).
 New release lines need an explicit security-floor review rather than inheriting
 the floor of an older major. The self-hosted gateway runs on the 26.x line
-only, with the same 26.15.0 floor: its HTTP server takes the llhttp
+only, with the same 26.15.1 floor. It parses JSON request bodies only after
+accepting the management credential, so an audience cannot send it the input
+CVE-2026-143945 needs. Its HTTP server also takes the llhttp
 9.5.0 update and the fix for CVE-2026-144283, which stops a server from
 handling requests on a socket the application has destroyed, and its access
 CLI uses the same undici.
@@ -93,51 +102,47 @@ day as an
 to a small share of Windows and macOS users, while its Linux stable channel
 still served 159: the pin follows Chrome for Testing's Stable label, which can
 run ahead of Chrome's full rollout. By 12 December the label had returned to
-159.0.8154.59, so 0.2.9 keeps 160.0.8195.19. Playwright's own bundled Chromium
-(159.0.8154.6 in Playwright 1.65.2) is not used.
+159, and on 24 December it named 159.0.8154.112, so 0.2.10 keeps 160.0.8195.19,
+still the newest build of 160. Playwright's own bundled Chromium
+(161.0.8219.4 in Playwright 1.66.1) is not used.
 
 npm audit reads only the lockfile, so it sees neither these browser bytes nor
 the packages that Playwright bundles inside `playwright-core`. Check both at
 each refresh; for the bundle, compare the packages named in `playwright-core`'s
-license files with the published advisories. Playwright 1.65.2, the latest
-stable release on 9 December 2026, bundles six packages that advisories cover,
-among them cross-spawn 7.1.0
-([GHSA-w3gc-668g-rf8f](https://github.com/advisories/GHSA-w3gc-668g-rf8f),
-Windows only) and ws 8.21.0
-([GHSA-37g9-w4hg-h9qr](https://github.com/advisories/GHSA-37g9-w4hg-h9qr)).
-Playwright 1.66.0, released the next day, bundles fixed versions of all six;
-0.2.9 changes no dependency and stays on 1.65.2.
+license files with the published advisories. Playwright 1.66.1, the latest
+stable release on 24 December 2026, bundles one package that an advisory covers:
+hono 4.13.16
+([GHSA-fchq-xxfc-3c5m](https://github.com/advisories/GHSA-fchq-xxfc-3c5m), low),
+in adapters for AWS Lambda that Deck Studio does not use. The 1.65.2 locked by
+0.2.9 bundles six such packages, two of them with high-severity advisories.
 
-0.2.9 shortens the skill's entry file so that Codex delivers it whole, keeps the
-detail in the linked guides, and has the product validator enforce the limit;
-its producer and gateway code are those of 0.2.8. Source qualification on 12
-December 2026 ran in a macOS arm64 source checkout, once on each official
-Node.js build at the floors, 24.24.0 and 26.15.0. On both, the setup check found
-the runtime prepared for 0.2.8 ready for 0.2.9: it launched Chrome for Testing
-160.0.8195.19 with its sandbox on, rendered a screenshot and created PDF and
-native PPTX files in memory. These Development gates in the
-[README](../README.md#development) passed: the product validator, 94 Python unit
-tests, 8 template-index tests, 51 setup regressions, 23 proof-identity tests, 16
-native PowerPoint tests with the producer integration and LibreOffice rendering
-enabled, 17 runtime tests including the actual QA/PDF CLIs and their refusal
-paths, and 6 delivery and viewer-gateway tests. The 116 gateway server tests
-passed on 26.15.0, the gateway's only line.
-The entry file was shortened after that run, on 13 December, with no change to
-the producer, gateway or dependencies. The product validator, 95 Python unit
-tests, 8 template-index tests and the setup check then passed on 26.15.0. Each
-package was also placed in the plugin cache of an isolated Codex CLI 0.177.3
-without network access, where a local stub recorded the request and stood in for
-the model. When a message named the skill, 0.2.9's entry file arrived whole with
-all its links; 0.2.8's lost its last 4,684 bytes, including runtime setup, QA,
-PDF export and publishing. This shows what the model is given, not how it acts
-on it.
-Two checks were made for 0.2.8 on 10 December and not repeated. Explicit setup
-prepared the runtime in a copy of the package, from nothing on 26.15.0 and on
-24.24.0 over a runtime holding a package the lockfile does not name. A ten-slide
-deck was rendered, exported and rebuilt in HTML, PDF and native PowerPoint; its
-20 HTML screenshots matched those from 159.0.8154.59 byte for byte, one slide
-was inspected in each format, and render QA reported no failure and no warning
-on that deck and eight other existing decks.
+0.2.10 raises the Node 26 floor to 26.15.1 and has the gateway and its access CLI
+enforce it when they start. It moves Playwright to 1.66.1 and
+`@puppeteer/browsers` to 3.3.3; the browser and the other direct dependencies
+are those of 0.2.9. Source qualification on 24 December 2026 ran in a macOS
+arm64 source checkout, once on each official Node.js build at the floors,
+24.24.0 and 26.15.1. On both, explicit setup prepared the runtime from nothing
+in a copy of the package: it launched Chrome for Testing 160.0.8195.19 with its
+sandbox on, rendered a screenshot and created PDF and native PPTX files in
+memory. These Development gates in the [README](../README.md#development) passed
+on both: 8 template-index tests, 51 setup regressions, 23 proof-identity tests,
+16 native PowerPoint tests with the producer integration and LibreOffice
+rendering enabled, 17 runtime tests including the actual QA/PDF CLIs and their
+refusal paths, and 6 delivery and viewer-gateway tests. The product validator
+and 95 Python unit tests, which do not run the producer, passed once. The 118
+gateway server tests passed on 26.15.1, the gateway's only line. A native arm64
+image build accepted the current `node:26-bookworm-slim` base and refused
+`node:26.15.0-bookworm-slim`. Four existing decks rendered through the runtimes
+of 0.2.9 and 0.2.10 gave 80 desktop and phone screenshots, identical byte for
+byte.
+Two checks were made for earlier releases and not repeated. For 0.2.9, the
+package was placed in the plugin cache of an isolated Codex CLI 0.177.3 without
+network access, where a local stub recorded the request and stood in for the
+model. When a message named the skill, the entry file arrived whole with all its
+links; 0.2.8's lost its last 4,684 bytes, including runtime setup, QA, PDF export
+and publishing. This shows what the model is given, not how it acts on it. For
+0.2.8, a ten-slide deck was rendered, exported and rebuilt in HTML, PDF and
+native PowerPoint, and one slide was inspected in each format.
 These are source and synthetic checks, not a plugin refresh, installation
 activation or hosted gateway deployment.
 
@@ -362,7 +367,7 @@ then check discovery in a new chat. Already-open chats may retain older guidance
 
 ## Optional gateway
 
-Self-hosting additionally requires Node.js 26.x at least 26.15.0, Python 3.9+, an
+Self-hosting additionally requires Node.js 26.x at least 26.15.1, Python 3.9+, an
 explicit external artifact library, a separate SQLite policy path and an
 independent management bearer. Production needs HTTPS, durable storage and one
 gateway writer. Plugin setup does not prepare these destinations or grant audience
