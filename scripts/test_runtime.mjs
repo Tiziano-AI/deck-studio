@@ -104,6 +104,23 @@ test("public navigation: numeric timers, native controls, hash and history stay 
   assert.equal(await current(), 1);
 });
 
+test("a mouse click on the pill leaves the keyboard and a presenter's clicker working", async (t) => {
+  const { browser, url } = await fixture(t);
+  const page = await browser.newPage();
+  await page.goto(url);
+  const current = () => page.evaluate(() => WebSlidesStudio.current());
+  const click = async (action) => { await page.mouse.move(400, 300); await page.locator(`.deck-button[data-action="${action}"]`).click(); };
+  await click("next");
+  await page.keyboard.press("PageDown");
+  assert.equal(await current(), 2);
+  await click("prev");
+  await page.keyboard.press("Space");
+  assert.equal(await current(), 2);
+  await click("reset");
+  await page.keyboard.press("ArrowRight");
+  assert.equal(await current(), 1);
+});
+
 test("duplicate history notifications preserve new number entry; real navigation still cancels it", async (t) => {
   const { browser, url } = await fixture(t);
   const page = await browser.newPage();

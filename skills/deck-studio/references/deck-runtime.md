@@ -52,6 +52,8 @@ remain intentional runtime interfaces; the public skill is Deck Studio.
   ([publishing](publishing.md#share-the-hosted-viewer)); do not author one.
 - Keyboard shortcuts leave interactive elements, composition and modified key
   combinations alone, so links, forms and embedded controls retain their keys.
+  A mouse press on the pill does not take the focus, so the keyboard and a
+  presenter's clicker keep working after it.
 - Touch taps on noninteractive slide areas navigate in the left/right thirds;
   the middle third reveals controls. The runtime observes taps without adding
   an overlay, skips interactive targets, and rejects movement beyond its tap

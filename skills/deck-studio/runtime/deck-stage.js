@@ -201,6 +201,9 @@
   window.addEventListener("hashchange", () => goTo(parseHashIndex(), "history"));
   window.addEventListener("popstate", () => goTo(parseHashIndex(), "history"));
   controls.addEventListener("click", handlePointerAction);
+  // A pressed button would keep the focus, and with it the keys that a keyboard
+  // or a presenter's clicker sends. Tabbing to it still focuses it.
+  controls.addEventListener("mousedown", (event) => event.preventDefault());
   controls.addEventListener("focusin", showControls);
   controls.addEventListener("focusout", showControls);
   // Observe taps without adding an overlay above audience links or controls.
