@@ -26,9 +26,10 @@ const execute = promisify(execFile);
 async function files(t, { extra = "", script = "", local = false, count = 8, assets = {}, title = "Runtime fixture", slides } = {}) {
   const root = await mkdtemp(join(tmpdir(), "decks-runtime-"));
   t.after(() => rm(root, { recursive: true, force: true }));
-  await writeFile(join(root, "runtime.css"), css);
-  await writeFile(join(root, "runtime.js"), js);
-  await writeFile(join(root, "image.svg"), '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect id="square" width="100" height="100" fill="red"/></svg>');
+  if (local) {
+    await writeFile(join(root, "runtime.css"), css);
+    await writeFile(join(root, "runtime.js"), js);
+  }
   for (const [path, bytes] of Object.entries(assets)) {
     await mkdir(resolve(root, path, ".."), { recursive: true });
     await writeFile(join(root, path), bytes);
@@ -47,12 +48,14 @@ async function files(t, { extra = "", script = "", local = false, count = 8, ass
 async function serve(t, options = {}) {
   const root = await files(t, options);
   const capture = sourceCapture(root);
-  const original = capture.read.bind(capture);
-  capture.read = async (file) => {
-    if (options.slow && file.endsWith("image.svg")) await new Promise((done) => setTimeout(done, 900));
-    return original(file);
-  };
-  const { server, url } = await createStaticServer(root, "deck.html", capture, options);
+  if (options.slow) {
+    const read = capture.read;
+    capture.read = async file => {
+      if (file.endsWith("image.svg")) await new Promise(done => setTimeout(done, 900));
+      return read(file);
+    };
+  }
+  const { server, url } = await createStaticServer(root, "deck.html", capture);
   t.after(() => new Promise((done) => server.close(done)));
   return { url, capture, root };
 }
@@ -194,7 +197,7 @@ test("duplicate history notifications preserve new number entry; real navigation
 });
 
 test("library capture uses nested audience MIME, CSP and backstage exclusions", async (t) => {
-  const { url, root } = await serve(t, { delivery: "library", assets: {
+  const { url, root } = await serve(t, { local: true, assets: {
     "chart.json": "{}", "untyped.bin": "private", "proof/page.html": "backstage", "deck-manifest.json": "{}", "clip.mp4": "media", "font.ttf": "font",
   } });
   assert.equal(new URL(url).pathname, "/decks/qa/candidate/");
@@ -212,41 +215,21 @@ test("library capture uses nested audience MIME, CSP and backstage exclusions", 
     assert.equal(response.headers.get("content-type"), presentationType(path));
     assert.equal(response.headers.get("content-security-policy"), DECK_CSP);
   }
-  await symlink(join(root, "image.svg"), join(root, "linked.svg"));
+  await symlink(join(root, "runtime.js"), join(root, "linked.js"));
   await symlink(join(root, "proof"), join(root, "linked-proof"));
-  for (const path of ["linked.svg", "linked-proof/page.html"]) assert.equal((await fetch(new URL(path, url))).status, 404, path);
+  for (const path of ["linked.js", "linked-proof/page.html"]) assert.equal((await fetch(new URL(path, url))).status, 404, path);
 });
 
-test("caught fetch succeeds locally but fails library capture without leaking its URL", async (t) => {
-  for (const delivery of ["local", "library"]) {
-    const { browser, url } = await fixture(t, { delivery, count: 2, assets: { "chart.json": '{"value":42}' },
-      script: 'fetch("./chart.json?token=sensitive-test").then(r=>r.json()).then(data=>document.body.dataset.chart=String(data.value)).catch(()=>document.body.dataset.chart="fallback")',
-    });
-    const page = await browser.newPage();
-    const check = observeErrors(page);
-    if (delivery === "local") {
-      await prepareDeck(page, url, check);
-      await captureSlide(page, 0, "qa", check);
-      assert.equal(await page.locator("body").getAttribute("data-chart"), "42");
-    } else {
-      await assert.rejects(async () => {
-        await prepareDeck(page, url, check);
-        await captureSlide(page, 0, "qa", check);
-      });
-      await page.waitForFunction(() => document.body.dataset.chart === "fallback");
-      assert.throws(check, error => /csp_connect-src/.test(error.message) && !error.message.includes("sensitive-test"));
-    }
-  }
-});
+const image = '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect id="square" width="100" height="100" fill="red"/></svg>';
 
 test("library capture binds nested modules and lazy slide resources and observes control-triggered failures", async (t) => {
-  const { browser, url, capture } = await fixture(t, { delivery: "library", local: true, count: 2,
+  const { browser, url, capture } = await fixture(t, { local: true, count: 2,
     extra: '<script type="module" src="assets/chart.mjs"></script>',
-    assets: { "assets/chart.mjs": 'import {value} from "./data.mjs";document.body.dataset.chart=String(value)', "assets/data.mjs": 'export const value=42' },
+    assets: { "image.svg": image, "assets/chart.mjs": 'import {value} from "./data.mjs";document.body.dataset.chart=String(value)', "assets/data.mjs": 'export const value=42' },
     script: 'document.querySelector(".deck-stage").addEventListener("webslides:slidechange", e => {if(e.detail.index===1){const image=new Image();image.src="image.svg";image.loading="lazy";e.detail.slide.append(image)}})',
   });
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
-  capture.observe(page, new URL(url).origin);
+  await capture.observe(page, new URL(url).origin);
   const check = observeErrors(page);
   await prepareDeck(page, url, check);
   await captureSlide(page, 0, "qa", check);
@@ -254,25 +237,36 @@ test("library capture binds nested modules and lazy slide resources and observes
   assert.equal(await page.locator("body").getAttribute("data-chart"), "42");
   const source = await capture.finish();
   assert.deepEqual(source.files.map(row => row.path), ["assets/chart.mjs", "assets/data.mjs", "deck.html", "image.svg", "runtime.css", "runtime.js"]);
-  await page.locator(".slide.active button").evaluate(button => { button.onclick = () => fetch("./chart.json").catch(() => undefined); });
+  await page.locator(".slide.active button").evaluate(button => {
+    document.addEventListener("securitypolicyviolation", () => { button.textContent = "Blocked"; }, { once: true });
+    button.onclick = () => fetch("./chart.json").catch(() => undefined);
+  });
   await page.locator(".slide.active button").click();
-  await page.waitForTimeout(50);
+  await page.getByText("Blocked").waitFor();
   assert.throws(check, /csp_connect-src/);
 });
 
-test("library capture rejects root-relative resources and forbidden late slide fetch", async (t) => {
-  for (const options of [
-    { extra: '<script src="/runtime.js"></script>' },
-    { script: 'document.querySelector(".deck-stage").addEventListener("webslides:slidechange", e => {if(e.detail.index===1)fetch("chart.json").catch(()=>{})})' },
-  ]) {
-    const { browser, url } = await fixture(t, { delivery: "library", count: 2, ...options });
-    const page = await browser.newPage();
+test("blocked and broken slides name the cause without retaining browser logs or URLs", async t => {
+  const cases = [
+    [{ extra: '<script src="/runtime.js"></script>' }, /http_404_script/],
+    [{ extra: '<img src="https://example.invalid/a.png?private=no-echo">' }, /csp_img-src/],
+    [{ extra: '<iframe src="https://example.invalid/private"></iframe>' }, /csp_frame-src/],
+    [{ extra: '<img src="missing.png">' }, /http_404_image/],
+    [{ script: 'setTimeout(() => { throw new Error("no-echo"); }, 100)' }, /page_javascript_error/],
+    [{ script: 'document.querySelector(".deck-stage").addEventListener("webslides:slidechange", e => {if(e.detail.index===1)fetch("chart.json?private=no-echo").catch(()=>{})})' }, /csp_connect-src/],
+    [{ count: 0 }, /no_slides/],
+    [{ script: "WebSlidesStudio.total = () => 1" }, /slide_count_mismatch/],
+    [{ script: "WebSlidesStudio.goTo = index => { WebSlidesStudio.current = () => index }" }, /capture_slide_state_mismatch/],
+  ];
+  await using browser = await launchBrowser();
+  for (const [options, cause] of cases) {
+    const { url } = await serve(t, { count: 2, ...options });
+    await using page = await browser.newPage();
     const check = observeErrors(page);
     await assert.rejects(async () => {
-      await prepareDeck(page, url, check);
-      await captureSlide(page, 0, "qa", check);
-      await captureSlide(page, 1, "qa", check);
-    });
+      const count = await prepareDeck(page, url, check);
+      await captureSlide(page, 1, "qa", check, count);
+    }, error => cause.test(error.message) && !error.message.includes("no-echo"), String(cause));
   }
 });
 
@@ -293,10 +287,11 @@ test("touch links remain reachable; unobstructed background taps navigate; reduc
 });
 
 test("shared capture waits for slow images and final transition frames; binds inline/local resources", async (t) => {
+  await using browser = await launchBrowser();
   for (const local of [false, true]) {
-    const { browser, url, capture } = await fixture(t, { extra: '<img src="image.svg" loading="lazy">', slow: true, local });
-    const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
-    capture.observe(page, new URL(url).origin);
+    const { url, capture } = await serve(t, { extra: '<img src="image.svg" loading="lazy">', assets: { "image.svg": image }, slow: true, local });
+    await using page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+    await capture.observe(page, new URL(url).origin);
     const check = observeErrors(page);
     await prepareDeck(page, url, check);
     const frame = await captureSlide(page, 0, "qa", check);
@@ -309,69 +304,35 @@ test("shared capture waits for slow images and final transition frames; binds in
   }
 });
 
-test("missing images and JavaScript errors cannot produce accepted frames", async (t) => {
-  for (const options of [{ extra: '<img src="missing.png">' }, { script: 'setTimeout(() => { throw new Error("broken deck"); }, 100)' }]) {
-    const { browser, url } = await fixture(t, options);
-    const page = await browser.newPage();
-    const check = observeErrors(page);
-    await assert.rejects(async () => {
-      await prepareDeck(page, url, check);
-      await captureSlide(page, 0, "qa", check);
-    });
-  }
-});
-
-test("QA and PDF producers agree on source bytes and invalidate previous success on failure", async (t) => {
+test("one capture contract binds QA and PDF; caught fetch invalidates both without exposing URLs", async t => {
   const root = await files(t, { local: true, count: 2 });
   const proof = join(root, "proof");
-  await mkdir(proof);
-  const renderArgs = [join(producer, "scripts/render_qa.mjs"), join(root, "deck.html"), "--out", proof];
-  const pdfArgs = [join(producer, "scripts/export_pdf.mjs"), join(root, "deck.html"), join(root, "deck.pdf"), "--proof", join(proof, "pdf-report.json")];
-  try { await execute(process.execPath, renderArgs); }
-  catch (error) { throw new Error(`QA failed: ${await readFile(join(proof, "report.json"), "utf8")}`, { cause: error }); }
-  await execute(process.execPath, pdfArgs);
-  const render = JSON.parse(await readFile(join(proof, "report.json")));
-  const pdf = JSON.parse(await readFile(join(proof, "pdf-report.json")));
-  assert.equal(render.ok, true);
-  assert.equal(pdf.ok, true);
-  assert.deepEqual(render.source, pdf.source);
-  assert.equal(render.schema_version, 3);
-  assert.equal(pdf.schema_version, 2);
-  assert.equal(render.delivery_profile, undefined, "local capture must not claim library delivery");
-  assert.equal(pdf.delivery_profile, undefined);
-  const original = await readFile(join(root, "deck.html"), "utf8");
-  await writeFile(join(root, "deck.html"), original.replace("<h1", '<img src="missing.png"><h1'));
-  for (const args of [renderArgs, pdfArgs]) await assert.rejects(execute(process.execPath, args));
-  for (const name of ["report.json", "pdf-report.json"]) {
-    const failed = JSON.parse(await readFile(join(proof, name)));
-    assert.equal(failed.ok, false);
-    assert.ok(failed.errors.length > 0);
-  }
-});
-
-test("QA and PDF library CLI bind the actual delivery contract and fail caught fetch", async (t) => {
-  const root = await files(t, { local: true, count: 2 });
-  const proof = join(root, "proof");
-  const renderArgs = [join(producer, "scripts/render_qa.mjs"), join(root, "deck.html"), "--out", proof, "--delivery", "library"];
-  const pdfArgs = [join(producer, "scripts/export_pdf.mjs"), join(root, "deck.html"), join(root, "deck.pdf"), "--proof", join(proof, "pdf-report.json"), "--delivery", "library"];
-  for (const args of [renderArgs, pdfArgs]) await execute(process.execPath, args);
-  const reports = await Promise.all(["report.json", "pdf-report.json"].map(async name => JSON.parse(await readFile(join(proof, name)))));
-  for (const report of reports) {
-    assert.equal(report.ok, true);
-    assert.deepEqual(report.delivery_profile, LIBRARY_DELIVERY);
-  }
-  assert.deepEqual(reports[0].source, reports[1].source);
-  const original = await readFile(join(root, "deck.html"), "utf8");
-  await writeFile(join(root, "deck.html"), original.replace("</body>", '<script>fetch("chart.json?secret=never-log-this").catch(()=>document.body.dataset.fallback="true")</script></body>'));
-  for (const args of [renderArgs, pdfArgs]) await assert.rejects(execute(process.execPath, args));
-  for (const name of ["report.json", "pdf-report.json"]) {
-    const bytes = await readFile(join(proof, name), "utf8");
-    const report = JSON.parse(bytes);
+  const deck = join(root, "deck.html");
+  const pdf = join(root, "deck.pdf");
+  const commands = [
+    [join(producer, "scripts/render_qa.mjs"), deck, "--out", proof],
+    [join(producer, "scripts/export_pdf.mjs"), deck, pdf, "--compact", "--proof", join(proof, "pdf-report.json")],
+  ];
+  const reports = () => Promise.all(["report.json", "pdf-report.json"].map(async name => JSON.parse(await readFile(join(proof, name)))));
+  for (const args of commands) await execute(process.execPath, args);
+  const [render, exported] = await reports();
+  assert.deepEqual(render.viewports.map(v => v.name), ["desktop"]);
+  assert.deepEqual(exported.viewport, { width: 1280, height: 720 });
+  assert.deepEqual(render.source, exported.source);
+  assert.deepEqual(render.delivery_profile, LIBRARY_DELIVERY);
+  assert.deepEqual(exported.delivery_profile, LIBRARY_DELIVERY);
+  const previous = await readFile(pdf);
+  assert.deepEqual((await PDFDocument.load(previous)).getPage(0).getSize(), exported.viewport);
+  const original = await readFile(deck, "utf8");
+  await writeFile(deck, original.replace("</body>", '<script>fetch("chart.json?secret=never-log-this").catch(()=>{})</script></body>'));
+  for (const args of commands) await assert.rejects(execute(process.execPath, args));
+  for (const report of await reports()) {
     assert.equal(report.ok, false);
     assert.deepEqual(report.delivery_profile, LIBRARY_DELIVERY);
-    assert.ok(report.errors.some(error => error.includes("csp_connect-src")));
-    assert.ok(!bytes.includes("never-log-this"));
+    assert.match(report.errors.join(), /csp_connect-src.*fetch/);
+    assert.ok(!JSON.stringify(report).includes("never-log-this"));
   }
+  assert.deepEqual(await readFile(pdf), previous);
 });
 
 const srOnly = "position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0";
@@ -383,9 +344,38 @@ async function renderQa(t, slides, assets = {}) {
   const report = JSON.parse(await readFile(join(proof, "report.json"), "utf8"));
   assert.deepEqual(report.errors, [], "the capture itself completes");
   assert.equal(passed, report.ok);
-  assert.deepEqual(report.viewports.map(viewport => viewport.slides.length), [slides.length, slides.length]);
+  assert.deepEqual(report.viewports.map(viewport => viewport.slides.length), [slides.length]);
   return { report, sheet: await readFile(join(proof, "contact-sheet.html"), "utf8") };
 }
+
+test("QA checks bare slide text, visible labels and the fitted stage", async t => {
+  const { report } = await renderQa(t, [
+    '<style>.slide:has(.bare){font-size:15px}</style>Bare text<i class="bare"></i>',
+    '<p style="font-size:16px">First warning</p><p style="font-size:23px">Last warning</p><p style="font-size:24px">Clear</p>' +
+      `<span style="${srOnly};font-size:8px">Clipped <b>label</b></span><p style="display:none;font-size:8px">Hidden</p>` +
+      '<div aria-hidden="true"><span style="font-size:10px">Decoration</span></div><b data-decorative style="font-size:8px">•</b>',
+    '<style>.deck-stage:has(.active .narrow){width:1800px}</style><i class="narrow"></i>',
+    '<style>.slide:has(.shift){left:10px}</style><i class="shift"></i>',
+    '<script>document.querySelector(".deck-stage").addEventListener("webslides:slidechange",e=>{if(e.detail.index===4)e.target.dataset.scale="Infinity"})</script>',
+  ]);
+  const [bare, labels, narrow, shift, infinite] = report.viewports[0].slides.map(slide => slide.probe);
+  assert.deepEqual(bare.hardFailures, ["hard_microtype"]);
+  assert.equal(bare.smallFontElements[0].tag, "section");
+  assert.equal(labels.minFontPx, 16);
+  assert.deepEqual(labels.hardFailures, []);
+  assert.deepEqual(labels.smallFontWarnings.map(row => row.text), ["First warning", "Last warning"]);
+  for (const probe of [narrow, shift, infinite]) assert.deepEqual(probe.hardFailures, ["stage_not_fitted"]);
+});
+
+test("a runtime loaded before its slides explains where the script belongs", async t => {
+  const root = await files(t, { local: true, count: 1 });
+  const deck = join(root, "deck.html");
+  const script = '<script src="runtime.js"></script>';
+  await writeFile(deck, (await readFile(deck, "utf8")).replace(script, "").replace("</head>", script + "</head>"));
+  const proof = join(root, "proof");
+  await assert.rejects(execute(process.execPath, [join(producer, "scripts/render_qa.mjs"), deck, "--out", proof]));
+  assert.match(JSON.parse(await readFile(join(proof, "report.json"))).errors.join(), /runtime_not_ready.*after the stage/);
+});
 
 test("QA counts each visible text once and reports only real text overlaps", async (t) => {
   const words = Array.from({ length: 60 }, (_, index) => `word${index + 1}`);
@@ -407,25 +397,24 @@ test("QA counts each visible text once and reports only real text overlaps", asy
       + `<span style="${srOnly};font-size:40px">An accessible label for the chart</span><p style="margin:0 120px;font-size:40px">The chart follows this line</p>`,
   ]);
   const counted = [...words, "Alpha", "beta", "gamma", "unbelievable", "one", "two"].join(" ");
-  for (const viewport of report.viewports) {
-    const [nested, wrapped, padded, overlapping, tight, verticalTight, vertical, rotated, dense, scaledTight, scaledOverlapping, rotatedShort, unseen] = viewport.slides.map(slide => slide.probe);
-    assert.equal(nested.textWords, 66, viewport.name);
-    assert.equal(nested.textChars, counted.length, viewport.name);
-    assert.deepEqual(nested.densityWarnings, [], viewport.name);
-    assert.equal(dense.textWords, 200, viewport.name);
-    assert.equal(dense.densityWarnings.length, 1, "a truly dense slide still warns");
-    assert.deepEqual(wrapped.overlapWarnings, [], `${viewport.name}: inline runs of one wrapped sentence`);
-    assert.deepEqual(padded.overlapWarnings, [], `${viewport.name}: boxes that share only line-height padding`);
-    assert.deepEqual(overlapping.overlapWarnings.map(row => [row.a.text, row.b.text]), [["Overlapping headline", "Second block on top"]], viewport.name);
-    assert.deepEqual(tight.overlapWarnings, [], `${viewport.name}: lines of one paragraph set with tight leading`);
-    assert.deepEqual(verticalTight.overlapWarnings, [], `${viewport.name}: columns of one vertical paragraph set with tight leading`);
-    assert.deepEqual(vertical.overlapWarnings.map(row => [row.a.text, row.b.text]), [["縦書きの見出しです", "Hi"]], `${viewport.name}: vertical text`);
-    assert.deepEqual(rotated.overlapWarnings.map(row => [row.a.text, row.b.text]), [["Rotated axis label text", "Hi"]], `${viewport.name}: rotated text`);
-    assert.deepEqual(scaledTight.overlapWarnings, [], `${viewport.name}: tight leading inside a wrapper scaled down`);
-    assert.deepEqual(scaledOverlapping.overlapWarnings.map(row => [row.a.text, row.b.text]), [["Upper scaled label", "Lower scaled label"]], `${viewport.name}: lines overlapping inside a wrapper scaled up`);
-    assert.deepEqual(rotatedShort.overlapWarnings.map(row => [row.a.text, row.b.text]), [["Q1", "Q2"]], `${viewport.name}: short tight labels colliding inside a rotated wrapper`);
-    assert.deepEqual([unseen.overlapWarnings, unseen.hardFailures], [[], []], `${viewport.name}: a kicker and title under text-box-trim, the content of a closed details and a visually hidden label`);
-  }
+  const { slides } = report.viewports[0];
+  const [nested, wrapped, padded, overlapping, tight, verticalTight, vertical, rotated, dense, scaledTight, scaledOverlapping, rotatedShort, unseen] = slides.map(slide => slide.probe);
+  assert.equal(nested.textWords, 66);
+  assert.equal(nested.textChars, counted.length);
+  assert.deepEqual(nested.densityWarnings, []);
+  assert.equal(dense.textWords, 200);
+  assert.equal(dense.densityWarnings.length, 1, "a truly dense slide still warns");
+  assert.deepEqual(wrapped.overlapWarnings, [], `inline runs of one wrapped sentence`);
+  assert.deepEqual(padded.overlapWarnings, [], `boxes that share only line-height padding`);
+  assert.deepEqual(overlapping.overlapWarnings.map(row => [row.a.text, row.b.text]), [["Overlapping headline", "Second block on top"]]);
+  assert.deepEqual(tight.overlapWarnings, [], `lines of one paragraph set with tight leading`);
+  assert.deepEqual(verticalTight.overlapWarnings, [], `columns of one vertical paragraph set with tight leading`);
+  assert.deepEqual(vertical.overlapWarnings.map(row => [row.a.text, row.b.text]), [["縦書きの見出しです", "Hi"]], `vertical text`);
+  assert.deepEqual(rotated.overlapWarnings.map(row => [row.a.text, row.b.text]), [["Rotated axis label text", "Hi"]], `rotated text`);
+  assert.deepEqual(scaledTight.overlapWarnings, [], `tight leading inside a wrapper scaled down`);
+  assert.deepEqual(scaledOverlapping.overlapWarnings.map(row => [row.a.text, row.b.text]), [["Upper scaled label", "Lower scaled label"]], `lines overlapping inside a wrapper scaled up`);
+  assert.deepEqual(rotatedShort.overlapWarnings.map(row => [row.a.text, row.b.text]), [["Q1", "Q2"]], `short tight labels colliding inside a rotated wrapper`);
+  assert.deepEqual([unseen.overlapWarnings, unseen.hardFailures], [[], []], `a kicker and title under text-box-trim, the content of a closed details and a visually hidden label`);
 });
 
 test("QA warns about text an opaque element drawn above it hides, and not about text a viewer still sees", async (t) => {
@@ -461,18 +450,17 @@ test("QA warns about text an opaque element drawn above it hides, and not about 
     `<p style="${text(100)}">Text under a faint panel</p><div style="position:absolute;inset:0;opacity:.2"><div style="${cover(100)};background:#000"></div></div>`
       + `<p style="${text(500)}">Text under a faint shape</p><svg width="1000" height="300" style="position:absolute;left:0;top:400px"><g opacity=".2"><rect x="60" y="60" width="900" height="120" fill="#000"/></g></svg>`
       + `<p style="${text(900)};color:#fff">Caption on the vignette</p><svg width="1920" height="1080" style="position:absolute;left:0;top:0"><defs><linearGradient id="vig" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></linearGradient></defs><rect width="1920" height="1080" fill="url(#vig)"/></svg>`,
-  ], { "grain.svg": '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><circle cx="3" cy="3" r="1"/></svg>' });
-  for (const viewport of report.viewports) {
-    const [card, layers, seen, unjudged, unpainted, overlaid, faint] = viewport.slides.map(slide => slide.probe.coveredTextWarnings.map(row => [row.element.text, row.coveredBy.tag, row.coveredBy.text]));
-    assert.deepEqual(card, [["Body text hidden behind the card", "div", "Card title"]], `${viewport.name}: text behind another element's opaque card`);
-    assert.deepEqual(layers, [["Caption under a photo", "img", ""], ["Label under a decorative circle", "circle", ""], ["Caption under an SVG image", "image", ""]], `${viewport.name}: an image, a filled SVG shape and an SVG image drawn above text`);
-    assert.deepEqual(seen, [], `${viewport.name}: own card, image below, transparent, pointer-events:none and translucent layers`);
-    assert.deepEqual(unjudged, [], `${viewport.name}: a translucent pseudo-element strip outside an opaque card, a line's stroke and a ring's stroke outside its fill`);
-    assert.deepEqual(unpainted, [], `${viewport.name}: a cover a mask fades out or a filter makes faint, a background image, a background colour not painted to the border box`);
-    assert.deepEqual(overlaid, [], `${viewport.name}: a pseudo-element drawn above text by an element whose opaque background lies below it`);
-    assert.deepEqual(faint, [], `${viewport.name}: covers inside a translucent wrapper and a shape filled with a gradient`);
-    assert.deepEqual(viewport.slides.map(slide => slide.probe.hardFailures), [[], [], [], [], [], [], []], `${viewport.name}: covered text warns without failing the slide`);
-  }
+  ], { "image.svg": image, "grain.svg": '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><circle cx="3" cy="3" r="1"/></svg>' });
+  const { slides } = report.viewports[0];
+  const [card, layers, seen, unjudged, unpainted, overlaid, faint] = slides.map(slide => slide.probe.coveredTextWarnings.map(row => [row.element.text, row.coveredBy.tag, row.coveredBy.text]));
+  assert.deepEqual(card, [["Body text hidden behind the card", "div", "Card title"]], `text behind another element's opaque card`);
+  assert.deepEqual(layers, [["Caption under a photo", "img", ""], ["Label under a decorative circle", "circle", ""], ["Caption under an SVG image", "image", ""]], `an image, a filled SVG shape and an SVG image drawn above text`);
+  assert.deepEqual(seen, [], `own card, image below, transparent, pointer-events:none and translucent layers`);
+  assert.deepEqual(unjudged, [], `a translucent pseudo-element strip outside an opaque card, a line's stroke and a ring's stroke outside its fill`);
+  assert.deepEqual(unpainted, [], `a cover a mask fades out or a filter makes faint, a background image, a background colour not painted to the border box`);
+  assert.deepEqual(overlaid, [], `a pseudo-element drawn above text by an element whose opaque background lies below it`);
+  assert.deepEqual(faint, [], `covers inside a translucent wrapper and a shape filled with a gradient`);
+  assert.deepEqual(slides.map(slide => slide.probe.hardFailures), [[], [], [], [], [], [], []], `covered text warns without failing the slide`);
 });
 
 test("QA exempts a declared graphic bleed and still fails text or undeclared overflow", async (t) => {
@@ -499,25 +487,23 @@ test("QA exempts a declared graphic bleed and still fails text or undeclared ove
     '<svg data-bleed width="600" height="200" style="position:absolute;left:1600px;top:400px"><rect width="600" height="200" fill="url(image.svg#square)"/></svg>',
     `<div data-bleed style="position:absolute;left:1500px;top:300px;width:800px;height:100px;font-size:60px;display:list-item;list-style:inside 'Peak revenue in Q3 '"></div>`,
     '<div data-bleed style="position:absolute;left:1700px;top:100px;width:600px;height:200px;background:teal"><input value="Typed value that runs off the slide" style="width:600px;font-size:40px"></div>',
-  ]);
+  ], { "image.svg": image });
   assert.equal(report.ok, false);
   const overflowing = [["div"], ["svg", "text"], ["div"], ["svg", "use"], ["svg"], ["div"], ["div"], ["svg"], ["svg", "rect"], ["div"], ["svg", "rect"], ["div"], ["div", "input"]];
-  for (const viewport of report.viewports) {
-    const [declared, ...failed] = viewport.slides;
-    assert.equal(declared.ok, true, viewport.name);
-    assert.deepEqual(declared.probe.hardFailures, [], viewport.name);
-    assert.deepEqual(declared.probe.overflowElements, [], viewport.name);
-    assert.deepEqual(declared.probe.bleedElements.map(row => [row.tag, row.className]), [["svg", "orb"], ["img", ""], ["div", ""], ["div", "ring"], ["svg", "mark"], ["svg", "arrow"], ["div", "masked"]], `${viewport.name}: every declared bleed is listed`);
-    for (const [index, slide] of failed.entries()) {
-      assert.equal(slide.ok, false, `${viewport.name} slide ${slide.index}`);
-      assert.deepEqual(slide.probe.hardFailures, ["slide_bounds_overflow"], `${viewport.name} slide ${slide.index}`);
-      assert.deepEqual(slide.probe.overflowElements.map(row => row.tag), overflowing[index], `${viewport.name} slide ${slide.index}`);
-      assert.deepEqual(slide.probe.bleedElements, [], `${viewport.name} slide ${slide.index}`);
-    }
+  const { slides } = report.viewports[0];
+  const [declared, ...failed] = slides;
+  assert.equal(declared.ok, true);
+  assert.deepEqual(declared.probe.hardFailures, []);
+  assert.deepEqual(declared.probe.overflowElements, []);
+  assert.deepEqual(declared.probe.bleedElements.map(row => [row.tag, row.className]), [["svg", "orb"], ["img", ""], ["div", ""], ["div", "ring"], ["svg", "mark"], ["svg", "arrow"], ["div", "masked"]], `every declared bleed is listed`);
+  for (const [index, slide] of failed.entries()) {
+    assert.equal(slide.ok, false, `slide ${slide.index}`);
+    assert.deepEqual(slide.probe.hardFailures, ["slide_bounds_overflow"], `slide ${slide.index}`);
+    assert.deepEqual(slide.probe.overflowElements.map(row => row.tag), overflowing[index], `slide ${slide.index}`);
+    assert.deepEqual(slide.probe.bleedElements, [], `slide ${slide.index}`);
   }
   const cards = sheet.match(/<article[\s\S]*?<\/article>/g).map(card => card.match(/<strong>declared bleeds:<\/strong> (\d+)/)?.[1] ?? null);
-  const perViewport = ["7", ...overflowing.map(() => null)];
-  assert.deepEqual(cards, [...perViewport, ...perViewport], "the contact sheet marks each card whose slide declares bleeds, with their count");
+  assert.deepEqual(cards, ["7", ...overflowing.map(() => null)], "the contact sheet marks each card whose slide declares bleeds, with their count");
 });
 
 test("QA fails text that runs past the slide from a box inside it unless something inside the slide may hide it", async (t) => {
@@ -543,15 +529,45 @@ test("QA fails text that runs past the slide from a box inside it unless somethi
     `<p style="${runsOff};left:1500px;top:300px;width:300px;line-height:0">A headline set solid that runs off</p>`,
     '<style>.slide:has(> .own){white-space:nowrap;font-size:60px;padding:120px}</style><i class="own"></i>A sentence typed straight into the slide that runs well past its right edge and keeps on going',
   ]);
-  for (const viewport of report.viewports) {
-    const [nowrap, fixedHeight, declared, anchored, silent, clipped, solid, own] = viewport.slides.map(slide => slide.probe);
-    for (const [name, probe, tag] of [["nowrap", nowrap, "p"], ["fixed height", fixedHeight, "p"], ["data-bleed", declared, "p"], ["zero-width box", anchored, "div"], ["zero line height", solid, "p"], ["the slide's own text", own, "section"]]) {
-      assert.deepEqual(probe.hardFailures, ["slide_bounds_overflow"], `${viewport.name}: ${name}`);
-      assert.deepEqual(probe.overflowElements.map(row => row.tag), [tag], `${viewport.name}: ${name}`);
-    }
-    assert.deepEqual([silent.hardFailures, silent.overflowElements], [[], []], `${viewport.name}: tight leading at an edge, unrotated or rotated, in a square box or under text-box-trim; a clip path, a mask, paint containment; hidden, transparent, unrendered and closed-details text; a visually hidden label`);
-    assert.deepEqual([clipped.hardFailures, clipped.overflowElements], [["internal_clipping"], []], `${viewport.name}: text an overflow clip cuts is internal clipping`);
+  const { slides } = report.viewports[0];
+  const [nowrap, fixedHeight, declared, anchored, silent, clipped, solid, own] = slides.map(slide => slide.probe);
+  for (const [name, probe, tag] of [["nowrap", nowrap, "p"], ["fixed height", fixedHeight, "p"], ["data-bleed", declared, "p"], ["zero-width box", anchored, "div"], ["zero line height", solid, "p"], ["the slide's own text", own, "section"]]) {
+    assert.deepEqual(probe.hardFailures, ["slide_bounds_overflow"], `${name}`);
+    assert.deepEqual(probe.overflowElements.map(row => row.tag), [tag], `${name}`);
   }
+  assert.deepEqual([silent.hardFailures, silent.overflowElements], [[], []], `tight leading at an edge, unrotated or rotated, in a square box or under text-box-trim; a clip path, a mask, paint containment; hidden, transparent, unrendered and closed-details text; a visually hidden label`);
+  assert.deepEqual([clipped.hardFailures, clipped.overflowElements], [["internal_clipping"], []], `text an overflow clip cuts is internal clipping`);
+});
+
+test("the producer rejects retired, unknown and duplicate options before touching disk", async t => {
+  const root = await files(t);
+  const paths = [join(root, "deck.html"), join(root, "deck.pdf")];
+  const proof = join(root, "proof.json");
+  for (const flags of [["--delivery", "library"], ["--typo"], ["--compact", "--compact"], ["--proof", proof, "--proof", proof]]) {
+    await assert.rejects(execute(process.execPath, [join(producer, "scripts/export_pdf.mjs"), ...paths, ...flags]), /usage:/);
+  }
+  await assert.rejects(execute(process.execPath, [join(producer, "scripts/render_qa.mjs"), paths[0], "--out", proof, "--delivery", "local"]), /usage:/);
+  for (const path of [proof, paths[1]]) await assert.rejects(access(path));
+  const sheet = join(root, "contact-sheet.html");
+  await writeFile(sheet, "source");
+  await symlink(root, join(root, "alias"));
+  await assert.rejects(execute(process.execPath, [join(producer, "scripts/render_qa.mjs"), sheet, "--out", join(root, "alias")]), /separate proof folder/);
+  assert.equal(await readFile(sheet, "utf8"), "source");
+});
+
+test("a PDF destination cannot replace the deck or its resources directly or by a link", async t => {
+  const root = await files(t, { local: true, count: 1 });
+  const deck = join(root, "deck.html");
+  const script = join(root, "runtime.js");
+  const sym = join(root, "source.pdf");
+  const hard = join(root, "linked.pdf");
+  await symlink(deck, sym);
+  await link(script, hard);
+  const before = await Promise.all([deck, script].map(path => readFile(path)));
+  for (const output of [deck, script, sym, hard]) {
+    await assert.rejects(execute(process.execPath, [join(producer, "scripts/export_pdf.mjs"), deck, output]), /usage:|symlink, hard link/);
+  }
+  assert.deepEqual(await Promise.all([deck, script, sym, hard].map(path => readFile(path))), [...before, ...before]);
 });
 
 // The report the PDF exporter writes before capture starts, and leaves behind when a run is interrupted.
@@ -577,11 +593,11 @@ test("PDF export carries the deck title and never overwrites another file as its
   for (const [index, value] of unrelated.entries()) await writeFile(join(proof, `other-${index}.json`), `${JSON.stringify(value)}\n`);
   for (const target of [renderReport, join(root, "deck.html"), ...unrelated.map((_, index) => join(proof, `other-${index}.json`))]) {
     const before = await readFile(target, "utf8");
-    await assert.rejects(exportTo(target), error => /not an earlier PDF export report/.test(error.stderr), target);
+    await assert.rejects(exportTo(target), /not an earlier PDF export report|usage:/, target);
     assert.equal(await readFile(target, "utf8"), before, target);
   }
   await assert.rejects(access(pdf), "a refused report target stops the export before it writes");
-  await assert.rejects(exportTo(pdf), error => /cannot be the output PDF/.test(error.stderr));
+  await assert.rejects(exportTo(pdf), /usage:/);
   await assert.rejects(access(pdf), "the PDF cannot be its own report");
   const pdfReport = join(proof, "pdf-report.json");
   await writeFile(pdfReport, `${JSON.stringify(interruptedPdfReport, null, 2)}\n`);
@@ -589,57 +605,47 @@ test("PDF export carries the deck title and never overwrites another file as its
     await exportTo(pdfReport);
     assert.equal(JSON.parse(await readFile(pdfReport, "utf8")).ok, true, "its own earlier report, interrupted or complete, is replaced");
   }
-  assert.equal((await PDFDocument.load(await readFile(pdf))).getTitle(), "R&D — Café review");
+  const before = await readFile(pdf);
+  assert.equal((await PDFDocument.load(before)).getTitle(), "R&D — Café review");
+
+  // A dynamic request, absent from the source markup, turns even our own PDF
+  // into a render input. A directory alias must not hide that collision.
+  await symlink(root, join(root, "alias"));
+  const deck = join(root, "deck.html");
+  await writeFile(deck, (await readFile(deck, "utf8")).replace("</body>", '<script>new Image().src="deck.pdf"</script></body>'));
+  await assert.rejects(execute(process.execPath, [join(producer, "scripts/export_pdf.mjs"), deck, join(root, "alias/deck.pdf")]),
+    error => /pdf_target_is_a_source_file/.test(error.stdout));
+  assert.deepEqual(await readFile(pdf), before);
 });
 
-test("PDF export refuses a report that reaches the output PDF under another spelling", async (t) => {
-  const root = await files(t, { local: true, count: 2 });
+test("unsafe names, links or inaccessible destinations leave the prior report and PDF alone", async t => {
+  const root = await files(t);
   const out = join(root, "out");
   await mkdir(out);
   await symlink(out, join(root, "alias"));
   const pdf = join(out, "deck.pdf");
+  const proof = join(out, "report.json");
   const exportTo = (report, output = pdf) => execute(process.execPath, [join(producer, "scripts/export_pdf.mjs"), join(root, "deck.html"), output, "--proof", report]);
-  const refused = error => /cannot be the output PDF/.test(error.stderr);
-  await assert.rejects(exportTo(join(root, "alias", "deck.pdf")), refused, "a first run through a symlinked directory");
-  assert.deepEqual(await readdir(out), [], "a refused run leaves nothing behind");
-  await assert.rejects(exportTo(join(root, "alias", "new", "deck.pdf"), join(out, "new", "deck.pdf")), refused, "a first run into a directory it would create");
-  assert.deepEqual(await readdir(out), [], "a refused run leaves no directory it created behind");
-  const earlier = `${JSON.stringify(interruptedPdfReport)}\n`;
-  await writeFile(pdf, earlier);
-  await assert.rejects(exportTo(join(root, "alias", "deck.pdf")), refused, "a report already standing where the PDF goes");
-  assert.equal(await readFile(pdf, "utf8"), earlier, "that report is left as it was");
-  await link(pdf, join(root, "linked.json"));
-  await assert.rejects(exportTo(join(root, "linked.json")), refused, "a report that is a hard link to the file where the PDF goes");
-  assert.equal(await readFile(pdf, "utf8"), earlier, "that file is left as it was");
+  for (const name of ["deck.pdf", "DECK.PDF", "new/deck.pdf"]) {
+    await assert.rejects(exportTo(join(root, "alias", name)), /usage:/);
+  }
+  assert.deepEqual(await readdir(out), []);
+  const earlier = JSON.stringify(interruptedPdfReport);
+  await writeFile(proof, earlier);
+  await link(proof, pdf);
+  await assert.rejects(exportTo(proof), /hard link/);
   await rm(pdf);
   await symlink(join(root, "nowhere.json"), join(root, "dangling.json"));
-  await assert.rejects(exportTo(join(root, "dangling.json")), error => /EEXIST/.test(error.stderr), "a report name that is a link to nowhere");
-  await assert.rejects(access(join(root, "nowhere.json")), "nothing is written through that link");
-  // A PDF path that cannot be examined is not known to be another file than the report.
+  await assert.rejects(exportTo(join(root, "dangling.json")), /symlink/);
+  await assert.rejects(access(join(root, "nowhere.json")));
+  await writeFile(pdf, "unrelated");
+  await assert.rejects(exportTo(proof), /new PDF name/);
+  assert.equal(await readFile(pdf, "utf8"), "unrelated");
   if (process.getuid() !== 0) {
     const locked = join(root, "locked");
-    const standing = join(root, "standing.json");
-    await mkdir(locked);
-    await writeFile(standing, earlier);
-    await chmod(locked, 0o000);
-    try {
-      await assert.rejects(exportTo(standing, join(locked, "deck.pdf")), error => /EACCES/.test(error.stderr), "a PDF path behind a directory this user cannot search");
-      await assert.rejects(exportTo(join(root, "fresh", "deep", "report.json"), join(locked, "deck.pdf")), error => /EACCES/.test(error.stderr), "the same with a report it would create");
-      await assert.rejects(access(join(root, "fresh")), "that refused run leaves no report or directory behind");
-    } finally {
-      await chmod(locked, 0o700);
-    }
-    assert.equal(await readFile(standing, "utf8"), earlier, "the standing report is left as it was");
+    await mkdir(locked, { mode: 0o000 });
+    try { await assert.rejects(exportTo(proof, join(locked, "deck.pdf")), /EACCES/); }
+    finally { await chmod(locked, 0o700); }
   }
-  await writeFile(join(out, "probe"), "");
-  const caseInsensitive = await access(join(out, "PROBE")).then(() => true, () => false);
-  await rm(join(out, "probe"));
-  if (caseInsensitive) {
-    await assert.rejects(exportTo(join(out, "DECK.pdf")), refused, "a first run with a case-variant name on a case-insensitive volume");
-    assert.deepEqual(await readdir(out), [], "a refused run leaves nothing behind");
-  } else {
-    await exportTo(join(out, "DECK.pdf"));
-    assert.equal(JSON.parse(await readFile(join(out, "DECK.pdf"), "utf8")).ok, true, "on a case-sensitive volume a case variant is a separate file");
-    assert.equal((await PDFDocument.load(await readFile(pdf))).getPageCount(), 2);
-  }
+  assert.equal(await readFile(proof, "utf8"), earlier);
 });

@@ -1,57 +1,32 @@
 // Shared QA/PDF capture: the same resources, final frames and failure rules.
 import { createServer } from "node:http";
-import { lstat } from "node:fs/promises";
-import { extname, join, resolve, relative, sep } from "node:path";
+import { lstat, stat } from "node:fs/promises";
+import { basename, dirname, join } from "node:path";
+import { launchBrowser } from "./browser_runtime.mjs";
+import { sourceCapture } from "./proof_identity.mjs";
 import { audienceArtifact, DECK_CSP, presentationBase, presentationType } from "./delivery_profile.mjs";
 
-const MIME = new Map(Object.entries({
-  ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
-  ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8",
-  ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg",
-  ".jpeg": "image/jpeg", ".svg": "image/svg+xml", ".webp": "image/webp",
-  ".gif": "image/gif", ".avif": "image/avif", ".woff": "font/woff", ".woff2": "font/woff2",
-}));
+export const DESKTOP = { width: 1920, height: 1080 };
 
-export async function createStaticServer(root, htmlName, capture, { delivery = "local" } = {}) {
-  if (!["local", "library"].includes(delivery)) throw new Error("invalid_delivery_destination");
-  const library = delivery === "library";
-  const base = library ? presentationBase("qa", "candidate") : "/";
+export async function createStaticServer(root, htmlName, capture) {
+  if (basename(htmlName) !== htmlName || !/\.html?$/i.test(htmlName)) throw new Error("expected_html_file");
+  const base = presentationBase("qa", "candidate");
   const server = createServer(async (request, response) => {
     try {
       const pathname = decodeURIComponent(new URL(request.url ?? "/", "http://localhost").pathname);
-      if (library && !["GET", "HEAD"].includes(request.method)) {
-        response.writeHead(405).end("method not allowed");
-        return;
-      }
-      if (!pathname.startsWith(base)) {
-        response.writeHead(404).end("not found");
-        return;
-      }
+      if (!["GET", "HEAD"].includes(request.method)) return response.writeHead(405).end();
+      if (!pathname.startsWith(base)) return response.writeHead(404).end();
       const leaf = pathname.slice(base.length) || "deck.html";
-      if (library && !audienceArtifact(leaf)) {
-        response.writeHead(404).end("not found");
-        return;
-      }
+      if (!audienceArtifact(leaf)) return response.writeHead(404).end();
       const source = leaf === "deck.html" ? htmlName : leaf;
-      const file = resolve(root, source);
-      const rel = relative(root, file);
-      if (!rel || rel === ".." || rel.startsWith(`..${sep}`)) {
-        response.writeHead(403).end("forbidden");
-        return;
-      }
-      if (library) {
-        // The audience gateway refuses symlinks, including in parent segments.
-        let current = root;
-        for (const part of source.split("/")) {
-          current = join(current, part);
-          if ((await lstat(current)).isSymbolicLink()) throw new Error("symlink_resource");
-        }
+      // The audience gateway refuses symlinks, including in parent segments.
+      let file = root;
+      for (const part of source.split("/")) {
+        file = join(file, part);
+        if ((await lstat(file)).isSymbolicLink()) return response.writeHead(404).end();
       }
       const bytes = await capture.read(file);
-      response.writeHead(200, {
-        "content-type": library ? presentationType(leaf) : (MIME.get(extname(file)) ?? "application/octet-stream"),
-        ...(library ? { "content-security-policy": DECK_CSP } : {}),
-      });
+      response.writeHead(200, { "content-type": presentationType(leaf), "content-security-policy": DECK_CSP });
       response.end(request.method === "HEAD" ? undefined : bytes);
     } catch {
       response.writeHead(404).end("not found");
@@ -67,10 +42,7 @@ export async function createStaticServer(root, htmlName, capture, { delivery = "
 // Attach before navigation. Browser favicon discovery is not a deck resource.
 export function observeErrors(page) {
   const errors = new Set();
-  const relevant = (request) => {
-    try { return !new URL(request.url()).pathname.endsWith("/favicon.ico"); }
-    catch { return true; }
-  };
+  const favicon = url => url && URL.parse(url)?.pathname === "/favicon.ico";
   // Install in every document before scripts. Keep only directive names, never
   // blocked URLs (which may contain secrets) or raw browser/provider logs.
   const ready = page.exposeFunction("__decksCaptureCspFailure", (directive) => {
@@ -82,16 +54,13 @@ export function observeErrors(page) {
   }));
   page.on("pageerror", () => errors.add("page_javascript_error"));
   page.on("console", (message) => {
-    const location = message.location().url;
-    let favicon = false;
-    try { favicon = location && new URL(location).pathname.endsWith("/favicon.ico"); } catch { /* no URL */ }
-    if (message.type() === "error" && !favicon) errors.add("browser_console_error");
+    if (message.type() === "error" && !favicon(message.location().url)) errors.add("browser_console_error");
   });
   page.on("requestfailed", (request) => {
-    if (relevant(request)) errors.add(`failed_${request.resourceType()}_request`);
+    if (!favicon(request.url())) errors.add(`failed_${request.resourceType()}_request`);
   });
   page.on("response", (response) => {
-    if (response.status() >= 400 && relevant(response.request())) {
+    if (response.status() >= 400 && !favicon(response.url())) {
       errors.add(`http_${response.status()}_${response.request().resourceType()}`);
     }
   });
@@ -105,18 +74,34 @@ export function observeErrors(page) {
 export async function prepareDeck(page, url, checkErrors) {
   await checkErrors.ready;
   await page.goto(url, { waitUntil: "domcontentloaded" });
-  await page.waitForFunction(() => document.documentElement.dataset.webSlidesReady === "true" &&
-    typeof window.WebSlidesStudio?.goTo === "function", null, { timeout: 5000 });
-  // Eagerly load hidden-slide images too; otherwise a lazy image may never enter
-  // the viewport until after its proof has already been captured.
-  await page.evaluate(() => { for (const image of document.images) image.loading = "eager"; });
+  try {
+    await page.waitForFunction(() => {
+      const state = document.documentElement.dataset;
+      return state.webSlidesError || state.webSlidesReady === "true";
+    }, null, { timeout: 5000 });
+  } catch (error) {
+    checkErrors();
+    if (error.name === "TimeoutError") throw new Error("runtime_not_ready");
+    throw error;
+  }
+  const count = await page.evaluate(() => {
+    // Load lazy images even on initially hidden slides.
+    for (const image of document.images) image.loading = "eager";
+    const slides = document.querySelectorAll(".slide").length;
+    if (!slides) return "no_slides";
+    const api = window.WebSlidesStudio;
+    if (!["goTo", "current", "total"].every(key => typeof api?.[key] === "function")) return "runtime_not_ready";
+    return api.total() === slides ? slides : "slide_count_mismatch";
+  });
+  if (typeof count !== "number") throw new Error(count);
   await page.addStyleTag({ content: ".deck-controls { display: none !important; }" });
-  checkErrors();
+  return count;
 }
 
-export async function captureSlide(page, index, reason, checkErrors) {
+export async function captureSlide(page, index, reason, checkErrors, slideCount) {
   await page.evaluate(({ index, reason }) => window.WebSlidesStudio.goTo(index, reason), { index, reason });
   await page.waitForLoadState("networkidle", { timeout: 10000 });
+  checkErrors();
   await page.evaluate(async () => {
     let timer;
     try {
@@ -148,12 +133,13 @@ export async function captureSlide(page, index, reason, checkErrors) {
     matches = previous?.equals(frame) ? matches + 1 : 0;
     if (matches >= 2) {
       checkErrors();
-      const valid = await page.evaluate((expected) => {
-        const active = [...document.querySelectorAll(".slide")].filter((slide) =>
-          slide.classList.contains("active") || slide.classList.contains("visible"));
-        return window.WebSlidesStudio.current() === expected && active.length === 1 &&
-          Number(getComputedStyle(active[0]).opacity) === 1;
-      }, index);
+      const valid = await page.evaluate(({ index, slideCount }) => {
+        const slides = document.querySelectorAll(".slide");
+        const active = document.querySelectorAll(".slide.active, .slide.visible");
+        return (slideCount === undefined || slides.length === slideCount) && slides.length === window.WebSlidesStudio.total() &&
+          window.WebSlidesStudio.current() === index && active.length === 1 && active[0] === slides[index] &&
+          active[0].checkVisibility({ visibilityProperty: true, opacityProperty: true }) && Number(getComputedStyle(active[0]).opacity) === 1;
+      }, { index, slideCount });
       if (!valid) throw new Error("capture_slide_state_mismatch");
       return frame;
     }
@@ -163,9 +149,42 @@ export async function captureSlide(page, index, reason, checkErrors) {
   throw new Error("render_frame_did_not_stabilize");
 }
 
+export async function captureDeck(deck, viewport, reason, render) {
+  await stat(deck);
+  const root = dirname(deck);
+  const capture = sourceCapture(root);
+  const serving = await createStaticServer(root, basename(deck), capture);
+  await using server = serving.server;
+  await using browser = await launchBrowser();
+  const page = await browser.newPage({ viewport });
+  const check = observeErrors(page);
+  await capture.observe(page, new URL(serving.url).origin);
+  try {
+    const count = await prepareDeck(page, serving.url, check);
+    await render(page, count, index => captureSlide(page, index, reason, check, count));
+    return await capture.finish();
+  } finally {
+    // Report e.g. a blocked image request, not the subsequent decode error.
+    check();
+  }
+}
+
 export function safeError(error) {
   // Proof artifacts carry diagnostics, never local source paths or browser logs.
   const message = String(error?.message ?? error);
+  if (/^[a-z][a-z_]+$/.test(error?.reason ?? "")) return error.reason;
+  if (message === "runtime_not_ready") return "runtime_not_ready: Load deck-stage.js after the stage and slides, or defer the external script.";
+  if (message === "no_slides") return "no_slides: Add at least one .slide inside .deck-stage.";
+  if (message.includes("csp_connect-src")) return "csp_connect-src: Replace fetch or XHR with inline data or a local classic script.";
+  if (message.includes("csp_frame-src")) return "csp_frame-src: Replace the blocked frame with local content.";
+  const blocked = message.match(/\bcsp_[a-z-]+/)?.[0];
+  if (blocked || message === "external_resource") return `${blocked ?? message}: Inline resources or use allowed files relative to the deck.`;
+  const missing = message.match(/\bhttp_404_[a-z]+/)?.[0];
+  if (missing) return `${missing}: Check relative filenames, supported types and symlinks.`;
+  if (message === "pdf_target_is_a_source_file") return "pdf_target_is_a_source_file: Export to a different PDF; the deck loads this one.";
+  if (message === "slide_count_mismatch" || message === "capture_slide_state_mismatch") return `${message}: Keep the same .slide elements in order and activate only the requested one.`;
+  if (error?.name === "TimeoutError") return "capture_timeout: Check for stalled requests or a script that never finishes.";
+  if (["ENOENT", "EACCES", "ENOTDIR", "ENOSPC"].includes(error?.code)) return `${error.code}: Check input and output paths, permissions and free space.`;
   if (/^[a-z][a-z0-9_-]*(?:, [a-z][a-z0-9_-]*)*$/.test(message)) return message.slice(0, 512);
   if (message.startsWith("source changed during rendering:")) return "source_changed_during_rendering";
   if (message.includes("escapes source root")) return "resource_outside_source";

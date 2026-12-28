@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { readFile, writeFile, readdir, rm } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { fixture, writeRelease, fileIdentity } from "../publisher/static-server/test/fixtures.mjs";
 import { PolicyStore } from "../publisher/static-server/src/policy.mjs";
@@ -28,14 +28,12 @@ async function assertValidLocalRelease(release) {
 
 async function refreshManifest(release) {
   const artifacts = [];
-  async function visit(directory, prefix = "") {
-    for (const entry of await readdir(directory, { withFileTypes: true })) {
-      const path = prefix + entry.name;
-      if (entry.isDirectory()) await visit(join(directory, entry.name), `${path}/`);
-      else if (path !== "deck-manifest.json") artifacts.push(fileIdentity(path, await readFile(join(directory, entry.name))));
-    }
+  for (const entry of await readdir(release.directory, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile()) continue;
+    const file = join(entry.parentPath, entry.name);
+    const path = relative(release.directory, file);
+    if (path !== "deck-manifest.json") artifacts.push(fileIdentity(path, await readFile(file)));
   }
-  await visit(release.directory);
   release.manifest.artifacts = artifacts.sort((a, b) => a.path.localeCompare(b.path));
   await writeFile(join(release.directory, "deck-manifest.json"), JSON.stringify(release.manifest));
 }
@@ -44,7 +42,6 @@ async function bindSyntheticReview(release) {
   const reviewPath = join(release.directory, "proof/visual-review.json");
   const review = JSON.parse(await readFile(reviewPath));
   review.render_report_sha256 = fileIdentity("proof/report.json", await readFile(join(release.directory, "proof/report.json"))).sha256;
-  review.inspected_viewports = ["desktop", "phone"];
   // writeRelease already labels this record as synthetic, including every
   // substantive judgment. Real rendering does not turn it into a real review.
   assert.equal(review.synthetic, true);
@@ -52,41 +49,83 @@ async function bindSyntheticReview(release) {
   await refreshManifest(release);
 }
 
-async function actualRelease(f, deckId, { delivery = "library", fetchData = false } = {}) {
+async function actualRelease(f, deckId) {
   const release = writeRelease(f.libraryRoot, deckId);
-  const dataScript = fetchData
-    ? 'fetch("./chart.json?private=never-echo-query").then(r=>r.json()).then(data=>document.querySelector("#result").textContent=String(data.value)).catch(()=>document.querySelector("#result").textContent="BLOCKED")'
-    : 'document.querySelector("#inline").textContent=String(7)';
-  await writeFile(join(release.directory, "deck.html"), `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Delivery contract fixture</title><link rel="icon" href="data:,"><link rel="stylesheet" href="assets/deck.css"><style>.slide{background:#17293e;color:#fff;padding:140px;font:48px system-ui}h1{font-size:96px}p{font-size:48px}a,button{font-size:32px;color:inherit}button{background:transparent}</style></head><body data-web-slides-studio><div class="deck-viewport"><main class="deck-stage"><section class="slide"><h1>Bound delivery</h1><p>Value: <span id="result">PENDING</span></p><p>Inline: <span id="inline">7</span></p><button type="button" onclick="this.textContent='Details shown'">Show details</button></section><section class="slide"><h1>Relative resources</h1><p>The same bytes at a nested audience path.</p><a href="#slide-3">Open conclusion</a></section><section class="slide"><h1>Conclusion</h1><p>Delivery mechanics, not a visual-quality verdict.</p></section></main></div><script src="assets/deck.js"></script>${fetchData ? "" : '<script type="module" src="assets/chart.mjs"></script>'}<script>${dataScript}</script></body></html>`);
-  if (fetchData) await writeFile(join(release.directory, "chart.json"), '{"value":42}');
-  else {
-    await writeFile(join(release.directory, "assets/chart.mjs"), 'import {value} from "./data.mjs";document.querySelector("#result").textContent=String(value)');
-    await writeFile(join(release.directory, "assets/data.mjs"), 'export const value=42;');
+  for (const ext of ["js", "css"]) {
+    await writeFile(join(release.directory, `assets/deck.${ext}`), await readFile(join(producer, `runtime/deck-stage.${ext}`)));
   }
+  await writeFile(join(release.directory, "deck.html"), `<!doctype html><html><head><meta charset="utf-8">
+    <title>Delivery contract fixture</title><link rel="icon" href="data:,"><link rel="stylesheet" href="assets/deck.css">
+    <style>.slide{padding:140px;font:48px system-ui}button{font-size:32px}</style></head>
+    <body data-web-slides-studio><div class="deck-viewport"><main class="deck-stage">
+    <section class="slide"><h1>Bound delivery</h1><p>Value: <span id="result">PENDING</span></p>
+    <button type="button" onclick="this.textContent='Details shown'">Show details</button></section>
+    <section class="slide"><h1>Relative resources</h1><a href="#slide-3">Open conclusion</a></section>
+    <section class="slide"><h1>Conclusion</h1></section></main></div>
+    <script src="assets/deck.js"></script><script type="module" src="assets/chart.mjs"></script></body></html>`);
+  await writeFile(join(release.directory, "assets/chart.mjs"), 'import {value} from "./data.mjs";document.querySelector("#result").textContent=String(value)');
+  await writeFile(join(release.directory, "assets/data.mjs"), 'export const value=42;');
   const proof = join(release.directory, "proof");
-  // The exporter replaces only its own earlier report, which the fixture's synthetic receipt is not.
+  // Synthetic receipts and PDF are not earlier exports.
   await rm(join(proof, "pdf-report.json"));
-  for (const args of [
-    [join(producer, "scripts/render_qa.mjs"), join(release.directory, "deck.html"), "--out", proof, "--delivery", delivery],
-    [join(producer, "scripts/export_pdf.mjs"), join(release.directory, "deck.html"), join(release.directory, "deck.pdf"), "--proof", join(proof, "pdf-report.json"), "--delivery", delivery],
-  ]) {
-    try { await execute(process.execPath, args, { maxBuffer: 1024 * 1024 }); }
-    catch (error) { throw new Error(`Actual ${delivery} producer failed: ${error.stdout ?? ""}`, { cause: error }); }
+  await rm(join(release.directory, "deck.pdf"));
+  const deck = join(release.directory, "deck.html");
+  await execute(process.execPath, [join(producer, "scripts/render_qa.mjs"), deck, "--out", proof]);
+  await execute(process.execPath, [join(producer, "scripts/export_pdf.mjs"), deck, join(release.directory, "deck.pdf"), "--proof", join(proof, "pdf-report.json")]);
+  for (const name of ["report.json", "pdf-report.json"]) {
+    const report = JSON.parse(await readFile(join(proof, name)));
+    assert.equal(report.ok, true);
+    assert.deepEqual(report.delivery_profile, LIBRARY_DELIVERY);
+    if (name === "report.json") assert.match(report.warnings.join(), /from disk/);
   }
-  const report = JSON.parse(await readFile(join(proof, "report.json")));
-  assert.equal(report.ok, true);
-  assert.deepEqual(report.delivery_profile, delivery === "library" ? LIBRARY_DELIVERY : undefined);
   await writeFile(join(release.directory, "cover.png"), await readFile(join(proof, "screenshots/desktop-slide-01.png")));
   await bindSyntheticReview(release);
   return release;
 }
 
-test("actual library capture and audience gateway agree; selection rejects local proof without losing policy", async t => {
-  const f = await fixture(t);
-  const browser = await launchBrowser();
-  t.after(() => browser.close());
+// Historical reports can have a second viewport and no profile. Use the
+// checkout fixture runtime for this synthetic old release only.
+async function historicalRelease(f) {
+  const release = writeRelease(f.libraryRoot, "localfetch");
+  const path = join(release.directory, "deck.html");
+  const html = (await readFile(path, "utf8")).replace("</body>", `
+    <script>fetch("./chart.json?private=never-echo-query").catch(()=>document.body.dataset.result="BLOCKED")</script></body>`);
+  await writeFile(path, html);
+  await writeFile(join(release.directory, "chart.json"), "{}");
+  for (const name of ["report.json", "pdf-report.json"]) {
+    const file = join(release.directory, "proof", name);
+    const report = JSON.parse(await readFile(file));
+    delete report.delivery_profile;
+    report.source.files = report.source.files.map(row => row.path === "deck.html" ? fileIdentity(row.path, html) : row);
+    if (report.viewports) {
+      const phone = structuredClone(report.viewports[0]);
+      phone.name = "phone";
+      for (const slide of phone.slides) {
+        const bytes = await readFile(join(release.directory, "proof", slide.screenshot));
+        slide.screenshot = slide.screenshot.replace("desktop", "phone");
+        await writeFile(join(release.directory, "proof", slide.screenshot), bytes);
+        report.proof_files.push(fileIdentity(slide.screenshot, bytes));
+      }
+      report.viewports.push(phone);
+    }
+    await writeFile(file, JSON.stringify(report));
+  }
+  await bindSyntheticReview(release);
+  return release;
+}
 
+test("ordinary proof qualifies for the gateway; legacy proof still reads but cannot be selected anew", async t => {
+  const f = await fixture(t);
   const good = await actualRelease(f, "relative");
+  const local = await historicalRelease(f);
+  await assertValidLocalRelease(local);
+  const failedProof = join(f.directory, "failed-capture");
+  await assert.rejects(execute(process.execPath, [join(producer, "scripts/render_qa.mjs"), join(local.directory, "deck.html"), "--out", failedProof]));
+  const failed = JSON.parse(await readFile(join(failedProof, "report.json")));
+  assert.match(failed.errors.join(), /csp_connect-src/);
+  assert.ok(!JSON.stringify(failed).includes("never-echo-query"));
+
+  await using browser = await launchBrowser();
   const selected = await f.api("decks/relative/publish", { release_id: "r1" });
   assert.equal(selected.status, 200, selected.text);
   assert.equal(selected.json.data.is_public, false);
@@ -98,7 +137,6 @@ test("actual library capture and audience gateway agree; selection rejects local
   const check = observeErrors(page);
   await prepareDeck(page, `${f.base}/decks/relative/r1/deck.html`, check);
   assert.equal(await page.locator("#result").textContent(), "42");
-  assert.equal(await page.locator("#inline").textContent(), "7");
   assert.ok((await captureSlide(page, 0, "qa", check)).length > 0);
   await page.getByRole("button", { name: "Show details" }).click();
   assert.equal(await page.getByRole("button", { name: "Details shown" }).count(), 1);
@@ -121,41 +159,10 @@ test("actual library capture and audience gateway agree; selection rejects local
   for (const path of ["/assets/chart.mjs", "/decks/relative/r1/proof/report.json", "/decks/relative/r1/deck-manifest.json", "/decks/relative/r1/unknown.bin", "/decks/other/r1/assets/chart.mjs"]) {
     assert.equal((await f.request(path)).status, 404, path);
   }
-  // /ui/ is intentionally a fixed site-resource namespace, not an arbitrary
-  // bundle path. The test must not infer a generic ban on every root URL.
   const before = (await f.api("decks")).json.data;
-  const local = await actualRelease(f, "localfetch", { delivery: "local", fetchData: true });
-  await assertValidLocalRelease(local);
   const rejected = await f.api("decks/localfetch/publish", { release_id: "r1" });
   assert.equal(rejected.status, 409, rejected.text);
   assert.equal(rejected.json.error.code, "release_not_admitted");
-  assert.deepEqual((await f.api("decks")).json.data, before);
-
-  // Both capture and the live serving path must reject the same caught fetch.
-  const failedProof = join(f.directory, "failed-library-capture");
-  await assert.rejects(execute(process.execPath, [join(producer, "scripts/render_qa.mjs"), join(local.directory, "deck.html"), "--out", failedProof, "--delivery", "library"]));
-  const failed = JSON.parse(await readFile(join(failedProof, "report.json")));
-  assert.equal(failed.ok, false);
-  assert.ok(failed.errors.some(error => error.includes("csp_connect-src")));
-  assert.ok(!JSON.stringify(failed.errors).includes("never-echo-query"));
-
-  const wrong = writeRelease(f.libraryRoot, "wrongprofile");
-  for (const name of ["report.json", "pdf-report.json"]) {
-    const path = join(wrong.directory, "proof", name);
-    const report = JSON.parse(await readFile(path));
-    report.delivery_profile = { id: "local", sha256: "0".repeat(64) };
-    await writeFile(path, JSON.stringify(report));
-  }
-  // Keep all hashes coherent: refusal must be about the claimed destination,
-  // not an accidentally stale receipt or artifact checksum.
-  const reviewPath = join(wrong.directory, "proof/visual-review.json");
-  const review = JSON.parse(await readFile(reviewPath));
-  review.render_report_sha256 = fileIdentity("proof/report.json", await readFile(join(wrong.directory, "proof/report.json"))).sha256;
-  await writeFile(reviewPath, JSON.stringify(review));
-  await refreshManifest(wrong);
-  await assertValidLocalRelease(wrong);
-  const wrongRejected = await f.api("decks/wrongprofile/publish", { release_id: "r1" });
-  assert.equal(wrongRejected.status, 409, wrongRejected.text);
   assert.deepEqual((await f.api("decks")).json.data, before);
 
   // Isolated pre-existing selection ONLY: current admission correctly refused
@@ -174,7 +181,7 @@ test("actual library capture and audience gateway agree; selection rejects local
     await prepareDeck(negative, `${f.base}/decks/localfetch/r1/deck.html`, negativeCheck);
     await captureSlide(negative, 0, "qa", negativeCheck);
   });
-  await negative.waitForFunction(() => document.querySelector("#result")?.textContent === "BLOCKED");
+  await negative.waitForFunction(() => document.body.dataset.result === "BLOCKED");
   assert.throws(negativeCheck, /csp_connect-src/);
   assert.deepEqual(negativeAuth, []);
   assert.equal((await f.request("/decks/localfetch/r1/chart.json")).status, 404, "JSON MIME is independently not audience-readable");

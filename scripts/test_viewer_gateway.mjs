@@ -13,25 +13,25 @@ const { launchBrowser } = await import(pathToFileURL(join(producer, "scripts/bro
 
 async function selected(f, id, { legacyReset = false } = {}) {
   const release = writeRelease(f.libraryRoot, id);
+  // Exercise the selected package, with just the old literal-R button in one fixture.
+  const runtime = {};
+  for (const ext of ["css", "js"]) runtime[`assets/deck.${ext}`] = readFileSync(join(producer, `runtime/deck-stage.${ext}`), "utf8");
   if (legacyReset) {
-    // A previously accepted runtime must gain the home and restart icons without
-    // republishing. Rebind this synthetic fixture, never real acceptance proof.
-    const path = "assets/deck.js";
-    const current = readFileSync(join(release.directory, path), "utf8");
-    const legacy = current.replace(/<button\b[^>]*\bdata-action="reset"[^>]*>.*?<\/button>/s,
+    const current = runtime["assets/deck.js"];
+    runtime["assets/deck.js"] = current.replace(/<button\b[^>]*\bdata-action="reset"[^>]*>.*?<\/button>/s,
       '<button class="deck-button" type="button" data-action="reset" aria-label="Reset to first slide">R</button>');
-    assert.notEqual(legacy, current, "the fixture must actually exercise the old literal-R control");
-    rewriteArtifact(release, path, legacy);
-    for (const reportPath of ["proof/report.json", "proof/pdf-report.json"]) {
-      const report = JSON.parse(readFileSync(join(release.directory, reportPath), "utf8"));
-      report.source.files = report.source.files.map(row => row.path === path ? fileIdentity(path, legacy) : row);
-      rewriteArtifact(release, reportPath, JSON.stringify(report));
-    }
-    const reviewPath = "proof/visual-review.json";
-    const review = JSON.parse(readFileSync(join(release.directory, reviewPath), "utf8"));
-    review.render_report_sha256 = fileIdentity("proof/report.json", readFileSync(join(release.directory, "proof/report.json"))).sha256;
-    rewriteArtifact(release, reviewPath, JSON.stringify(review));
+    assert.notEqual(runtime["assets/deck.js"], current);
   }
+  for (const [path, bytes] of Object.entries(runtime)) rewriteArtifact(release, path, bytes);
+  for (const path of ["proof/report.json", "proof/pdf-report.json"]) {
+    const report = JSON.parse(readFileSync(join(release.directory, path), "utf8"));
+    report.source.files = report.source.files.map(row => runtime[row.path] ? fileIdentity(row.path, runtime[row.path]) : row);
+    rewriteArtifact(release, path, JSON.stringify(report));
+  }
+  const reviewPath = "proof/visual-review.json";
+  const review = JSON.parse(readFileSync(join(release.directory, reviewPath), "utf8"));
+  review.render_report_sha256 = fileIdentity("proof/report.json", readFileSync(join(release.directory, "proof/report.json"))).sha256;
+  rewriteArtifact(release, reviewPath, JSON.stringify(review));
   const response = await f.api(`decks/${id}/publish`, { release_id: "r1" });
   assert.equal(response.status, 200, response.text);
   return release;
