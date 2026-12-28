@@ -20,6 +20,7 @@ SCRIPTS = ROOT / "skills/deck-studio/scripts"
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(SCRIPTS))
 import release_admission as admission
+import review_deck
 from native_pptx_test_fixture import add_native_pptx, synthetic_workbook
 import pptx_inspection
 
@@ -35,14 +36,15 @@ def row(root, name):
 
 
 DRAFT = {"reviewer": "Synthetic test fixture", "verdict": "accepted",
+         "inspected": ["html", "pdf", "pptx"],
          "look": "Synthetic mechanics only; no visual acceptance is claimed.",
          "hardest_slide": "Slide 1: a synthetic fixture, not a visual test.",
          "tradeoff": "Exercises binding, not rendering.", "unchecked": "Appearance."}
 
 
-def synthetic_review(root, **fields):
+def synthetic_review(root, *, linked=(), **fields):
     review = {**DRAFT, **fields, "schema_version": 3}
-    review["sha256"] = {name: admission.digest(root / name) for name in (*admission.REPORTS, *review.get("evidence", []))}
+    review["sha256"] = {name: admission.digest(root / name) for name in (*admission.REPORTS, *review.get("evidence", []), *linked)}
     write_json(root / admission.REVIEW, review)
 
 
@@ -116,7 +118,54 @@ class ReviewCommandTests(unittest.TestCase):
                                 cwd="/", capture_output=True, text=True)
         self.assertEqual(result.returncode, 0 if ok else 1, result.stdout + result.stderr)
         self.assertEqual(result.stderr, "")
-        self.assertIs(json.loads(result.stdout)["ok"], ok)
+        receipt = json.loads(result.stdout)
+        self.assertIs(receipt["ok"], ok)
+        return receipt
+
+    def test_refuses_to_bind_a_draft_older_than_any_report(self):
+        original = self.review.read_bytes()
+        written = self.review.stat().st_mtime_ns
+        for name in admission.REPORTS:
+            path = self.root / name
+            with self.subTest(name=name):
+                os.utime(path, ns=(written, written + 1_000_000_000))
+                self.assertIn(f"{name} is newer", self.command("--bind", ok=False)["error"])
+                self.assertEqual(self.review.read_bytes(), original)
+                os.utime(path, ns=(written, written))
+        self.command("--bind")
+
+    def test_bind_preserves_an_edit_made_during_verification(self):
+        edited = {**self.draft, "verdict": "rejected"}
+        def edit(*args, **kwargs):
+            result = admission.reviewed_inputs(*args, **kwargs)
+            write_json(self.review, edited)
+            return result
+        with patch.object(review_deck, "reviewed_inputs", side_effect=edit):
+            with self.assertRaisesRegex(ValueError, "changed during binding"):
+                review_deck.review_deck(self.root, bind=True, expect_slides=1)
+        self.assertEqual(json.loads(self.review.read_bytes()), edited)
+
+    def test_refuses_to_bind_in_a_release(self):
+        write_json(self.root / "deck-manifest.json", {})
+        self.assertIn("not a release", self.command("--bind", ok=False)["error"])
+        self.assertEqual(json.loads(self.review.read_bytes()), self.draft)
+
+    def test_bind_includes_a_linked_appendix_neither_capture_loaded(self):
+        appendix = self.root / "appendix.html"
+        appendix.write_text("<p>Reviewed appendix</p>")
+        html = self.root / "deck.html"
+        html.write_text(html.read_text().replace("</section>", '<a href="appendix.html">More</a></section>'))
+        for name in ("proof/report.json", "proof/pdf-report.json"):
+            path = self.root / name
+            report = json.loads(path.read_bytes())
+            report["source"]["files"] = [row(self.root, "deck.html")]
+            write_json(path, report)
+        write_json(self.review, self.draft)
+        self.command("--bind")
+        self.assertEqual(json.loads(self.review.read_bytes())["sha256"]["appendix.html"], admission.digest(appendix))
+        self.command()
+        appendix.write_text("<p>Different appendix</p>")
+        self.assertIn("stale", self.command(ok=False)["error"])
 
     def test_bind_then_read_only_verify_and_never_automatically_rebind(self):
         self.command(ok=False)
@@ -142,10 +191,12 @@ class ReviewCommandTests(unittest.TestCase):
             path = self.root / name
             before = path.read_bytes()
             write_json(path, {**json.loads(before), **changes})
+            self.review.touch()
             with self.subTest(name=name):
                 self.command("--bind", ok=False)
                 self.assertEqual(self.review.read_bytes(), original)
             path.write_bytes(before)
+        self.review.touch()
         self.command("--bind", "--expect-slides", "2", ok=False)
         self.extra.write_text("DECKS_MANAGEMENT_TOKEN")
         self.command("--bind", ok=False)
@@ -296,6 +347,13 @@ class ReleaseAdmissionTests(unittest.TestCase):
                 with self.subTest(field=field, value=value), self.rebound(admission.REVIEW, lambda r: r.update({field: value})):
                     with self.assertRaises(admission.AdmissionError):
                         admission.admit_release(self.root)
+
+    def test_review_requires_explicit_inspection_of_every_format(self):
+        for formats in (["html", "pdf"], ["pdf", "pptx"], ["html", "pptx"], ["html", "pdf", "pdf"],
+                        ["html", "pdf", "pptx", "other"], ["html", {}, "pptx"]):
+            with self.subTest(formats=formats), self.rebound(admission.REVIEW, lambda r: r.update(inspected=formats)):
+                with self.assertRaisesRegex(admission.AdmissionError, "inspected"):
+                    admission.admit_release(self.root)
 
     def test_rehashing_the_manifest_cannot_rebind_any_reviewed_report(self):
         for name in admission.REPORTS:
@@ -494,8 +552,9 @@ class ReleaseAdmissionTests(unittest.TestCase):
             {**report["viewports"][0], "name": "phone"}))
         self.modify_json("proof/visual-review.json", lambda review: review["inspected_viewports"].append("phone"))
         admission.validate_manifest(self.root, self.manifest, allow_historical=True)
-        with self.assertRaises(admission.AdmissionError):
+        with self.assertRaises(admission.AdmissionError) as raised:
             admission.admit_release(self.root)
+        self.assertEqual(raised.exception.code, "delivery_profile_mismatch")
         for change in (lambda r: r.update(reviewedSlides=[]), lambda r: r.update(verdict="rejected"),
                        lambda r: r["report"].update(sha256="0" * 64)):
             with self.rebound("proof/pptx-visual-review.json", change):

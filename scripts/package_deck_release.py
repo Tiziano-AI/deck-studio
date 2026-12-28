@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -78,6 +79,22 @@ def copy_file(source: Path, target: Path) -> None:
     shutil.copy2(source, target)
 
 
+def check_links(linked: set[str]) -> None:
+    """Ask the gateway's actual delivery profile, not a second list of extensions."""
+    check = """
+        import { readFileSync } from 'node:fs';
+        import { audienceArtifact } from './delivery_profile.mjs';
+        const links = JSON.parse(readFileSync(0, 'utf8'));
+        console.log(JSON.stringify(links.filter(name => !audienceArtifact(name))));
+    """
+    result = subprocess.run(["node", "--input-type=module", "-e", check], cwd=REPO_ROOT / "skills/deck-studio/scripts",
+                            input=json.dumps(sorted(linked)), text=True, capture_output=True)
+    if result.returncode:
+        raise ValueError("could not check deck links against the library delivery profile")
+    if unsupported := json.loads(result.stdout):
+        raise ValueError(f"the library cannot serve these linked files: {unsupported}")
+
+
 def artifact_row(release_dir: Path, relative: str) -> dict[str, object]:
     path = release_dir / relative
     return {"path": relative, "sha256": digest(path), "bytes": path.stat().st_size}
@@ -89,7 +106,9 @@ def package_release(source_dir: Path, deck_id: str, audience: str, desired_actio
     commit = current_commit()
     source_dir = source_dir.resolve()
     check_pdf(source_dir)
-    inputs, cover, _ = reviewed_inputs(source_dir, expected_slides)
+    reviewed = reviewed_inputs(source_dir, expected_slides)
+    check_links(reviewed.linked)
+    inputs, cover = reviewed.files, reviewed.cover
     if "cover.png" in inputs or "deck-manifest.json" in inputs:
         raise ValueError("cover.png and deck-manifest.json are reserved release outputs")
     # A cover is a dedicated public copy, never an arbitrary proof citation.
@@ -141,12 +160,31 @@ def parse_row(row: object) -> dict:
     return {**row, "source_dir": Path(row["source_dir"]).expanduser()}
 
 
+def staging_status(library: Path) -> dict:
+    """Report scratch left by other attempts, including possibly active writers."""
+    try:
+        library = library.expanduser()
+        staging = library / ".staging"
+        if library.is_symlink() or staging.is_symlink():
+            return {"staging_warning": "Cannot list staging through a symlink."}
+        with os.scandir(staging) as entries:
+            folders = sorted(f".staging/{entry.name}" for entry in entries
+                             if entry.name.startswith("package-") and entry.is_dir(follow_symlinks=False))
+    except FileNotFoundError:
+        return {}
+    except (OSError, RuntimeError) as error:
+        return {"staging_warning": str(error)}
+    return {"staging_directories": folders} if folders else {}
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--spec", type=Path, required=True, help="JSON list of deck package specs")
     parser.add_argument("--library-root", type=Path, required=True, help="Destination artifact library")
     args = parser.parse_args()
     completed, specs = [], []
+    receipt = {"ok": True, "completed": completed}
+    exit_code = 0
     index = None
     identity = {}
 
@@ -170,19 +208,28 @@ def main() -> int:
         for index, row in enumerate(rows):
             specs.append(parse_row(row))
         for index, spec in enumerate(specs):
-            identity.clear()
             result = package_release(**spec, library_root=args.library_root, planned=planned)
             completed.append(result)
             progress(result["status"])
+            identity.clear()
+    except KeyboardInterrupt:
+        exit_code = 130
+        receipt.update(ok=False, code="interrupted", error="Packaging interrupted.")
+        if index is not None and index >= len(completed):
+            receipt.update(interrupted_spec_index=index, **identity)
+            if identity:
+                destination = args.library_root / "decks" / identity["deck_id"] / identity["release_id"]
+                receipt["error"] = f"Interrupted during promotion; the release may already be stored. Check {destination} before retrying."
+                progress("interrupted", error=receipt["error"])
     except Exception as error:
         # Even an unexpected producer failure must leave the completed prefix.
+        exit_code = 1
         failure = {"code": getattr(error, "code", "invalid_release"), "error": str(error)}
-        print(json.dumps({"ok": False, "completed": completed, "failed_spec_index": index, **identity, **failure}), flush=True)
+        receipt.update(ok=False, failed_spec_index=index, **identity, **failure)
         if identity:
             progress("failed", **failure)
-        return 1
-    print(json.dumps({"ok": True, "completed": completed}))
-    return 0
+    print(json.dumps({**receipt, **staging_status(args.library_root)}), flush=True)
+    return exit_code
 
 
 if __name__ == "__main__":

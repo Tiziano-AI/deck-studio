@@ -74,7 +74,7 @@ test("gateway fixture independently passes the standalone canonical admission CL
   assert.equal(readJson(release, "proof/visual-review.json").reviewer, "Synthetic fixture");
 });
 
-test("old two-review PowerPoint releases still serve without being readmitted or rewritten", async t => {
+test("a current-profile two-review release still serves and can be reselected without rewriting it", async t => {
   const f = await fixture(t);
   const release = writeRelease(f.libraryRoot, "old", "r1", { historical: true });
   const path = join(release.directory, "deck-manifest.json");
@@ -90,9 +90,18 @@ test("old two-review PowerPoint releases still serve without being readmitted or
   await f.start();
   assert.equal((await f.request("/decks/old/r1/deck.pptx")).status, 200);
   assert.equal((await f.request("/decks/old/r1/proof/pptx-visual-review.json")).status, 404);
-  assert.equal((await f.api("decks/old/publish", { release_id: "r1" })).status, 409);
+  writeRelease(f.libraryRoot, "old", "r2");
+  const publish = release_id => f.api("decks/old/publish", { release_id });
+  assert.equal((await publish("r2")).status, 200);
+  assert.equal((await f.request("/decks/old/r1/")).status, 404);
+  assert.equal((await publish("r1")).status, 200);
   assert.equal((await f.request("/decks/old/r1/")).status, 200);
   assert.deepEqual(readFileSync(path), original);
+  assert.equal((await publish("r2")).status, 200);
+  const nativeReview = release.manifest.pptx.review;
+  rewriteArtifact(release, nativeReview, JSON.stringify({ ...readJson(release, nativeReview), verdict: "rejected" }));
+  assert.equal((await publish("r1")).status, 409);
+  assert.equal((await f.request("/decks/old/r2/")).status, 200);
 });
 
 test("current-profile HTML/PDF history stays readable but cannot be newly selected", async t => {

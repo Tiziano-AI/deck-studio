@@ -114,6 +114,22 @@ class AtomicPackagingTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(json.loads(result.stdout)["status"], "promoted")
         self.assertEqual(result.stderr, "")
+        retry = subprocess.run(result.args, cwd="/", capture_output=True, text=True)
+        self.assertEqual(retry.returncode, 1)
+        receipt = json.loads(retry.stdout)
+        self.assertEqual(receipt["code"], "missing_staging")
+        self.assertIn("may already be stored", receipt["error"])
+        self.assertIn("decks/fixture/r1", receipt["error"])
+        self.assertTrue(admission.admit_release(self.library / "decks/fixture/r1")["ok"])
+
+    def test_selectable_two_review_release_cannot_enter_as_a_new_promotion(self):
+        stage = self.library / ".incoming" / "old"
+        make_release(stage, historical=True)
+        self.assertTrue(admission.admit_release(stage)["ok"])
+        with self.assertRaisesRegex(store.ReleaseStoreError, "one bound review"):
+            store.promote_release(stage, self.library)
+        self.assertTrue(stage.is_dir())
+        self.assertFalse((self.library / "decks").exists())
 
     def test_required_native_pptx_is_packaged_with_exact_proof_and_no_author_source(self):
         (self.source / "author.mjs").write_text("private authoring module, never release material")
@@ -204,12 +220,19 @@ class AtomicPackagingTests(unittest.TestCase):
             report = json.loads(path.read_text())
             report["source"]["files"] = [row(self.source, file) for file in ("deck.html", "style.css", asset)]
             write_json(path, report)
-        synthetic_review(self.source)
+        synthetic_review(self.source, linked=("other.html", "nested/main.mjs", "nested/data.mjs", "nested/theme.css"))
         with patch.object(packager, "copy_file", wraps=packager.copy_file) as copy:
             result = self.package()
         names = {item["path"] for item in result["manifest"]["artifacts"]}
         self.assertEqual(names, {item["path"] for item in self.manifest["artifacts"]} | set(extras) | {"cover.png"})
         self.assertEqual(copy.call_count, len(names))
+        release = self.library / "decks/fixture/r1"
+        (release / "other.html").write_text("<p>Changed appendix</p>")
+        manifest = result["manifest"]
+        next(item for item in manifest["artifacts"] if item["path"] == "other.html").update(row(release, "other.html"))
+        write_json(release / "deck-manifest.json", manifest)
+        with self.assertRaisesRegex(admission.AdmissionError, "stale or unbound visual review"):
+            admission.admit_release(release)
         missing = self.source / "nested/data.mjs"
         missing.unlink()
         for escaped in (False, True):
@@ -218,6 +241,20 @@ class AtomicPackagingTests(unittest.TestCase):
             with self.subTest(escaped=escaped), self.assertRaisesRegex(ValueError, "nested/data.mjs"):
                 self.package(release_id="other")
             self.assertFalse((self.library / "decks/fixture/other").exists())
+
+    def test_packaging_refuses_linked_files_the_gateway_will_not_serve(self):
+        html = self.source / "deck.html"
+        html.write_text(html.read_text().replace("</section>", '<a href="appendix.yaml">More</a></section>'))
+        (self.source / "appendix.yaml").write_text("value: 42")
+        for name in ("proof/report.json", "proof/pdf-report.json"):
+            path = self.source / name
+            report = json.loads(path.read_bytes())
+            report["source"]["files"] = [row(self.source, "deck.html")]
+            write_json(path, report)
+        synthetic_review(self.source, linked=("appendix.yaml",))
+        with self.assertRaisesRegex(ValueError, "cannot serve.*appendix.yaml"):
+            self.package()
+        self.assertFalse((self.library / "decks").exists())
 
     def test_every_copy_failure_leaves_no_final_directory_and_cleans_only_own_staging(self):
         with patch.object(packager, "copy_file", wraps=packager.copy_file) as counter:
@@ -328,6 +365,63 @@ class AtomicPackagingTests(unittest.TestCase):
             self.assertTrue((self.library / "decks/fixture/r1").is_dir())
             self.assertFalse((self.library / "decks/Fixture/r1").exists())
 
+    def test_release_spelling_clash_is_not_reported_as_invalid_bytes(self):
+        original, _ = self.stage("first", release_id="R9")
+        store.promote_release(original, self.library)
+        candidate, _ = self.stage("other", release_id="r9")
+        if (self.library / "decks/fixture/r9").exists():
+            with self.assertRaisesRegex(store.ReleaseStoreError, "spelling.*r9.*R9"):
+                store.promote_release(candidate, self.library)
+            self.assertTrue(candidate.exists())
+        else:
+            self.assertEqual(store.promote_release(candidate, self.library)["status"], "promoted")
+        self.assertTrue(admission.admit_release(self.library / "decks/fixture/R9", release_id="R9")["ok"])
+
+    def test_replacing_lock_or_stage_while_waiting_prevents_promotion(self):
+        flock = store.fcntl.flock
+        candidate, _ = self.stage()
+        for target in (self.library / ".package.lock", candidate):
+            def replace(fd, operation):
+                flock(fd, operation)
+                previous = target.rename(self.root / target.name)
+                if previous.is_dir():
+                    shutil.copytree(previous, target)
+                else:
+                    target.touch()
+            with self.subTest(target=target), patch.object(store.fcntl, "flock", side_effect=replace):
+                with self.assertRaises(store.ReleaseStoreError) as raised:
+                    store.promote_release(candidate, self.library)
+                self.assertEqual(raised.exception.code, "staging_changed" if target == candidate else "unsafe_lock")
+                self.assertFalse((self.library / "decks").exists())
+                self.assertTrue(candidate.exists())
+
+    def test_unreadable_subdirectory_cannot_hide_unlisted_content(self):
+        candidate, _ = self.stage()
+        hidden = candidate / "unreadable"
+        hidden.mkdir()
+        (hidden / "unlisted").touch()
+        scan = os.scandir
+        def guarded(path):
+            if Path(path) == hidden:
+                raise PermissionError("cannot enumerate subtree")
+            return scan(path)
+        with patch.object(os, "scandir", side_effect=guarded):
+            with self.assertRaisesRegex(admission.AdmissionError, "cannot enumerate subtree"):
+                store.promote_release(candidate, self.library)
+        self.assertFalse((self.library / "decks").exists())
+
+    def test_cleanup_leaves_replacement_or_redirected_staging_alone(self):
+        with store.staging_directory(self.library) as owned:
+            owned.rename(self.root / "previous")
+            owned.mkdir()
+            (owned / "foreign").touch()
+        self.assertTrue((owned / "foreign").exists())
+        with store.staging_directory(self.library) as redirected:
+            (redirected / "work").touch()
+            moved = redirected.parent.rename(self.root / "moved")
+            redirected.parent.symlink_to(moved, target_is_directory=True)
+        self.assertTrue((moved / redirected.name / "work").exists())
+
     def test_new_hard_link_to_artifact_or_manifest_while_waiting_prevents_promotion(self):
         original_lock = store.library_write_lock
         for name in ("deck.html", "deck-manifest.json"):
@@ -419,14 +513,29 @@ class AtomicPackagingTests(unittest.TestCase):
                     self.assertEqual(next(row["code"] for row in results if not row["ok"]), "immutable_conflict")
                 self.assertTrue(admission.admit_release(library / "decks/fixture/r1")["ok"])
 
-    def batch(self, text):
+    def batch(self, text, *, exit_code=1):
         spec = self.root / "spec.json"
         spec.write_text(text)
         output, events = StringIO(), StringIO()
         argv = ["package_deck_release.py", "--spec", str(spec), "--library-root", str(self.library)]
         with patch.object(sys, "argv", argv), redirect_stdout(output), redirect_stderr(events):
-            self.assertEqual(packager.main(), 1)
+            self.assertEqual(packager.main(), exit_code)
         return json.loads(output.getvalue()), [json.loads(line) for line in events.getvalue().splitlines()]
+
+    def test_ctrl_c_after_rename_reports_completed_prefix_and_uncertain_identity(self):
+        rename = os.rename
+        def interrupt(source, destination):
+            rename(source, destination)
+            if destination.name == "r2":
+                raise KeyboardInterrupt
+        with patch.object(os, "rename", side_effect=interrupt):
+            result, events = self.batch(json.dumps([self.spec, {**self.spec, "release_id": "r2"}]), exit_code=130)
+        self.assertEqual([row["manifest"]["release_id"] for row in result["completed"]], ["r1"])
+        self.assertEqual((result["interrupted_spec_index"], result["release_id"]), (1, "r2"))
+        self.assertIn("decks/fixture/r2", result["error"])
+        self.assertEqual([row["status"] for row in events], ["planned", "promoted", "planned", "interrupted"])
+        for name in ("r1", "r2"):
+            self.assertTrue(admission.admit_release(self.library / "decks/fixture" / name)["ok"])
 
     def test_malformed_second_spec_stops_before_first_promotion(self):
         for bad in (None, {}, {"release_id": None}, {"release_id": "../r2"}, {"audience": None},
@@ -472,7 +581,11 @@ class AtomicPackagingTests(unittest.TestCase):
                         process.kill()
                     process.wait(timeout=10)
         self.assertFalse((self.library / "decks").exists())
-        self.assertEqual(self.package(release_id=None)["manifest"]["release_id"], plan["release_id"])
+        residue, = (self.library / ".staging").iterdir()
+        receipt, _ = self.batch(path.read_text(), exit_code=0)
+        self.assertEqual(receipt["completed"][0]["manifest"]["release_id"], plan["release_id"])
+        self.assertEqual(receipt["staging_directories"], [f".staging/{residue.name}"])
+        self.assertTrue(residue.is_dir())
 
     def test_multi_spec_failure_reports_exact_completed_prefix_and_keeps_it(self):
         result, events = self.batch(json.dumps([self.spec, {**self.spec, "audience": "changed"}]))

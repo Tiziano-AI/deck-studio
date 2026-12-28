@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { fixture, fileIdentity, rewriteArtifact, writeRelease } from "../publisher/static-server/test/fixtures.mjs";
+import { fixture, fileIdentity, rebindReview, rewriteArtifact, writeRelease } from "../publisher/static-server/test/fixtures.mjs";
 
 if (!process.env.DECKS_TEST_SKILL_ROOT) throw new Error("Set DECKS_TEST_SKILL_ROOT to a complete prepared Deck Studio package");
 const producer = resolve(process.env.DECKS_TEST_SKILL_ROOT);
@@ -28,10 +28,7 @@ async function selected(f, id, { legacyReset = false } = {}) {
     report.source.files = report.source.files.map(row => runtime[row.path] ? fileIdentity(row.path, runtime[row.path]) : row);
     rewriteArtifact(release, path, JSON.stringify(report));
   }
-  const reviewPath = "proof/visual-review.json";
-  const review = JSON.parse(readFileSync(join(release.directory, reviewPath), "utf8"));
-  review.render_report_sha256 = fileIdentity("proof/report.json", readFileSync(join(release.directory, "proof/report.json"))).sha256;
-  rewriteArtifact(release, reviewPath, JSON.stringify(review));
+  rebindReview(release);
   const response = await f.api(`decks/${id}/publish`, { release_id: "r1" });
   assert.equal(response.status, 200, response.text);
   return release;

@@ -18,6 +18,7 @@ import sys
 from collections.abc import Mapping
 from html.parser import HTMLParser
 from pathlib import Path, PurePosixPath
+from typing import NamedTuple
 from urllib.parse import unquote, urlsplit
 import xml.etree.ElementTree as ET
 import zipfile
@@ -187,7 +188,7 @@ def verify_render(root: Path, report: dict, slides: int, *, historical: bool = F
 
 
 def check_review_words(review: dict, *, draft: bool) -> None:
-    fields = REVIEW_FIELDS | {"verdict", "evidence"}
+    fields = REVIEW_FIELDS | {"verdict", "inspected", "evidence"}
     if not draft:
         if type(review.get("schema_version")) is not int or review["schema_version"] != 3:
             fail("visual review is unbound or historical; inspect all three outputs and bind a new review")
@@ -196,20 +197,34 @@ def check_review_words(review: dict, *, draft: bool) -> None:
         fail(f"unexpected review fields: {sorted(extra)}")
     if review.get("verdict") != "accepted":
         fail("visual review must accept the outputs")
+    inspected = review.get("inspected")
+    formats = ("html", "pdf", "pptx")
+    if not isinstance(inspected, list) or len(inspected) != len(formats) or any(name not in inspected for name in formats):
+        fail("inspected must name every delivered format exactly once: html, pdf, pptx")
     for field in sorted(REVIEW_FIELDS):
         require_text(review, field)
     ensure_clean_text(json.dumps(review, ensure_ascii=False), REVIEW)
 
 
+class ReviewedInputs(NamedTuple):
+    files: set[str]
+    cover: str
+    review: dict
+    linked: set[str]
+
+
 def reviewed_inputs(root: Path, slides: int, *, draft: bool = False, historical: bool = False,
-                    native: bool = True) -> tuple[set[str], str, dict]:
+                    native: dict | None = NATIVE_PPTX) -> ReviewedInputs:
     """Bind or check one record against exactly the report bytes we inspect."""
     review = load_object(input_file(root, REVIEW))
-    old = historical and review.get("schema_version") == 2
-    if not old:
+    # Stored v3 releases can have separate reviews. That format choice
+    # never relaxes the delivery profile or other selection checks.
+    old = native != NATIVE_PPTX
+    if old:
+        if review.get("schema_version") != 2:
+            fail("native declaration does not match the review record")
+    else:
         check_review_words(review, draft=draft)
-        if not native:
-            fail("a three-format review requires native PowerPoint proof")
     citations = local_review_evidence(root, review)
     if not old and "evidence" in review:
         if len(citations) != len(review["evidence"]) or citations & {REVIEW, *REPORTS, HISTORICAL_PPTX["review"]}:
@@ -227,6 +242,7 @@ def reviewed_inputs(root: Path, slides: int, *, draft: bool = False, historical:
     inputs |= verify_pdf(root, pdf, input_file(root, "deck.pdf"), slides)
     if native:
         inputs |= native_pptx_artifacts(root, reports[NATIVE_PPTX["report"]], slides)
+    linked = local_assets(root)
     if old:
         if review.get("render_report_sha256") != hashes["proof/report.json"]:
             fail("stale historical visual review")
@@ -235,15 +251,19 @@ def reviewed_inputs(root: Path, slides: int, *, draft: bool = False, historical:
         if native:
             historical_native_review(root, slides)
             inputs.add(HISTORICAL_PPTX["review"])
-    elif draft:
-        review = {**review, "schema_version": 3, "sha256": hashes}
-    elif review.get("sha256") != hashes:
-        fail("stale or unbound visual review: reports or supplemental evidence changed")
-    inputs |= {REVIEW, "deck.pdf", *hashes} | local_assets(root)
+    else:
+        # Links a capture never followed have no identity in its report.
+        for name in sorted(linked - inputs - hashes.keys()):
+            hashes[name] = digest(root / name)
+        if draft:
+            review = {**review, "schema_version": 3, "sha256": hashes}
+        elif review.get("sha256") != hashes:
+            fail("stale or unbound visual review: reports, linked files or evidence changed")
+    inputs |= {REVIEW, "deck.pdf", *hashes} | linked
     for name in inputs:
         if name.startswith("proof/"):
             verify_evidence_file(root / name)
-    return inputs, cover, review
+    return ReviewedInputs(inputs, cover, review, linked)
 
 
 def scan_native_pptx_text(path: Path, *, max_entries: int, max_expanded: int, max_part: int) -> None:
@@ -510,7 +530,7 @@ def validate_manifest(release_dir: Path, manifest: dict, *, allow_historical: bo
     native = manifest.get("pptx")
     has_native = native_paths or set(HISTORICAL_PPTX.values()) & files or any(name.startswith("proof/pptx/") for name in files)
     if has_native or "pptx" in manifest:
-        if schema != 3 or not (native == NATIVE_PPTX or (allow_historical and native == HISTORICAL_PPTX)):
+        if schema != 3 or native not in (NATIVE_PPTX, HISTORICAL_PPTX):
             fail("native PPTX requires the complete declared v3 pptx companion contract")
         if not set(native.values()) <= files:
             fail("native PPTX companion is declared but incomplete")
@@ -526,9 +546,7 @@ def validate_manifest(release_dir: Path, manifest: dict, *, allow_historical: bo
         historical_review_fields(review)
         render_views(load_object(release_dir / "proof/report.json"), slides, legacy_counts=True)
     if schema == 3:
-        inputs, _, review = reviewed_inputs(release_dir, slides, historical=allow_historical, native=bool(native))
-        if native and (native == HISTORICAL_PPTX) != (review["schema_version"] == 2):
-            fail("native declaration does not match the review record")
+        inputs = reviewed_inputs(release_dir, slides, historical=allow_historical, native=native).files
         if native == NATIVE_PPTX and HISTORICAL_PPTX["review"] in files:
             fail("new releases use one review for all three outputs")
         validate_document(release_dir / "deck.html", slides)

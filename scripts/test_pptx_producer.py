@@ -180,9 +180,9 @@ class InstalledPackageTests(unittest.TestCase):
             (root / "library").mkdir()
             runs = {
                 "render_pptx.py": ["--check"],
-                "validate_visual_review.py": ["proof/visual-review.json", "--deck", "deck.html"],
+                "review_deck.py": [str(root)],
                 "release_admission.py": [str(root)],
-                "release_store.py": ["catalog", "--library-root", str(root / "library")],
+                "release_store.py": ["promote", str(root / "library/.incoming/missing"), "--library-root", str(root / "library")],
                 "validate_template_index.py": [str(SKILL / "templates/index.json")],
             }
             for script, args in runs.items():

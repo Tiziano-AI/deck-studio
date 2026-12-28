@@ -35,7 +35,7 @@ export function rebindReview(release) {
     sha256[name] = fileIdentity(name, readFileSync(join(release.directory, name))).sha256;
   }
   rewriteArtifact(release, "proof/visual-review.json", JSON.stringify({
-    schema_version: 3, reviewer: "Synthetic fixture", verdict: "accepted", look: syntheticReview,
+    schema_version: 3, reviewer: "Synthetic fixture", verdict: "accepted", inspected: ["html", "pdf", "pptx"], look: syntheticReview,
     hardest_slide: syntheticReview, tradeoff: syntheticReview, unchecked: "Appearance.", sha256,
   }));
 }

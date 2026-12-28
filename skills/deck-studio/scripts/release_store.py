@@ -21,7 +21,7 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True  # Keep the installed package identical to its source.
 from proof_identity import digest, verify_files
-from release_admission import ID_RE, admit_release, library_delivery_profile, release_files
+from release_admission import ID_RE, NATIVE_PPTX, admit_release, library_delivery_profile, release_files
 
 
 class ReleaseStoreError(ValueError):
@@ -106,16 +106,31 @@ def staging_directory(library_root: Path):
             shutil.rmtree(path)
 
 
-def _check_stage(root: Path, stage: Path) -> os.stat_result:
+def _check_stage(root: Path, stage: Path, deck_id: str | None, release_id: str | None) -> os.stat_result:
     parent = stage.parent
     if (parent.name not in {".staging", ".incoming"} or ".." in stage.parts
             or parent.is_symlink() or parent.resolve() != root / parent.name):
         raise ReleaseStoreError("unsafe_staging", "stage directly inside this library's .staging/ or .incoming/")
-    _directory(stage)
-    info = stage.stat()
+    try:
+        info = stage.lstat()
+    except FileNotFoundError as error:
+        deck = safe_component(deck_id) if deck_id is not None else "<deck_id>"
+        release = safe_component(release_id) if release_id is not None else "<release_id>"
+        raise ReleaseStoreError("missing_staging", f"{stage} is missing; the release may already be stored. "
+                                f"Check {root / 'decks' / deck / release} before retrying.") from error
+    if not stat.S_ISDIR(info.st_mode):
+        raise ReleaseStoreError("unsafe_directory", f"not a real directory: {stage}")
     if info.st_dev != root.stat().st_dev:
         raise ReleaseStoreError("cross_filesystem", "staging must share the library filesystem")
     return info
+
+
+def _check_spelling(path: Path) -> None:
+    # A successful case-insensitive lookup need not match the ID the gateway enumerates.
+    names = os.listdir(path.parent)
+    if path.name not in names:
+        actual = next((name for name in names if name.lower() == path.name.lower()), None)
+        raise ReleaseStoreError("identity_mismatch", f"directory spelling clash: requested {path}, found {actual!r}")
 
 
 def promote_release(staged_dir: Path, library_root: Path, *, deck_id: str | None = None,
@@ -123,12 +138,14 @@ def promote_release(staged_dir: Path, library_root: Path, *, deck_id: str | None
     """Consume staging only on promotion; a conflict or identical retry leaves it intact."""
     root = _library_root(library_root)
     stage = Path(staged_dir).absolute()
-    original = _check_stage(root, stage)
+    original = _check_stage(root, stage, deck_id, release_id)
     admitted = admit_release(stage, deck_id=deck_id, release_id=release_id)
     manifest = admitted["manifest"]
+    if manifest["pptx"] != NATIVE_PPTX:
+        raise ReleaseStoreError("new_review_required", "promotion requires one bound review of HTML, PDF and PowerPoint")
     deck_id, release_id = admitted["deck_id"], admitted["release_id"]
     with library_write_lock(root):
-        if not os.path.samestat(original, _check_stage(root, stage)):
+        if not os.path.samestat(original, _check_stage(root, stage, deck_id, release_id)):
             raise ReleaseStoreError("staging_changed", "staging directory changed after admission")
         files = release_files(stage, immutable=True)
         if digest(stage / "deck-manifest.json") != admitted["manifest_sha256"]:
@@ -140,10 +157,7 @@ def promote_release(staged_dir: Path, library_root: Path, *, deck_id: str | None
         decks, deck = root / "decks", root / "decks" / deck_id
         _directory(decks, create=True)
         _directory(deck, create=True)
-        # On case-insensitive disks a successful lookup need not be the ID
-        # that the gateway discovers when enumerating the directory.
-        if deck_id not in os.listdir(decks):
-            raise ReleaseStoreError("identity_mismatch", f"deck directory spelling differs from {deck_id}")
+        _check_spelling(deck)
         if stage.stat().st_dev != deck.stat().st_dev:
             raise ReleaseStoreError("cross_filesystem", "destination must share the staging filesystem")
         destination = deck / release_id
@@ -156,6 +170,7 @@ def promote_release(staged_dir: Path, library_root: Path, *, deck_id: str | None
             status = "promoted"
         else:
             _directory(destination)
+            _check_spelling(destination)
             try:
                 existing = admit_release(destination, deck_id=deck_id, release_id=release_id)["manifest"]
             except (OSError, ValueError) as error:

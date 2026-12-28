@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Verify proof/visual-review.json, or bind a fresh review after inspection.
 
-The reviewer supplies reviewer, verdict ("accepted"), look, hardest_slide,
+The reviewer supplies reviewer, verdict ("accepted"), inspected (html, pdf, pptx), look, hardest_slide,
 tradeoff and unchecked. Optional evidence lists supplemental proof/ files.
 Binding identifies the outputs, not the quality of anyone's judgment.
 """
@@ -15,7 +15,7 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 from proof_identity import digest
-from release_admission import REVIEW, input_file, reviewed_inputs, validate_document
+from release_admission import REPORTS, REVIEW, input_file, reviewed_inputs, validate_document
 
 
 def review_deck(root: Path, *, bind: bool, expect_slides: int | None) -> dict:
@@ -24,9 +24,13 @@ def review_deck(root: Path, *, bind: bool, expect_slides: int | None) -> dict:
     if bind and ((root / "deck-manifest.json").exists() or path.resolve() != path or path.stat().st_nlink != 1):
         raise ValueError("bind only a real, unlinked draft in the source deck, not a release")
     original = digest(path)
+    written = path.stat().st_mtime_ns
     slides = validate_document(input_file(root, "deck.html"), expect_slides)["slide_count"]
-    _, _, review = reviewed_inputs(root, slides, draft=bind)
+    review = reviewed_inputs(root, slides, draft=bind).review
     if bind:
+        for name in REPORTS:
+            if (root / name).stat().st_mtime_ns > written:
+                raise ValueError(f"{name} is newer than the review; inspect the outputs and write a fresh review")
         with tempfile.TemporaryDirectory(dir=path.parent) as scratch:
             ready = Path(scratch) / path.name
             ready.write_text(json.dumps(review, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

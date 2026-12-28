@@ -6,9 +6,9 @@ import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { readFile, writeFile, readdir, rm } from "node:fs/promises";
-import { join, relative, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { fixture, writeRelease, fileIdentity } from "../publisher/static-server/test/fixtures.mjs";
+import { fixture, writeRelease, fileIdentity, rebindReview } from "../publisher/static-server/test/fixtures.mjs";
 import { PolicyStore } from "../publisher/static-server/src/policy.mjs";
 import { DECK_CSP, LIBRARY_DELIVERY } from "../skills/deck-studio/scripts/delivery_profile.mjs";
 
@@ -21,11 +21,6 @@ assert.deepEqual(producerProfile, LIBRARY_DELIVERY, "prepared producer and gatew
 const execute = promisify(execFile);
 const admission = fileURLToPath(new URL("../skills/deck-studio/scripts/release_admission.py", import.meta.url));
 
-async function assertValidLocalRelease(release) {
-  const result = await execute("python3", ["-B", "-E", "-s", admission, release.directory, "--target", "local"]);
-  assert.equal(JSON.parse(result.stdout).ok, true, "negative library case must otherwise pass complete admission");
-}
-
 async function refreshManifest(release) {
   const artifacts = [];
   for (const entry of await readdir(release.directory, { recursive: true, withFileTypes: true })) {
@@ -36,17 +31,6 @@ async function refreshManifest(release) {
   }
   release.manifest.artifacts = artifacts.sort((a, b) => a.path.localeCompare(b.path));
   await writeFile(join(release.directory, "deck-manifest.json"), JSON.stringify(release.manifest));
-}
-
-async function bindSyntheticReview(release) {
-  const reviewPath = join(release.directory, "proof/visual-review.json");
-  const review = JSON.parse(await readFile(reviewPath));
-  review.render_report_sha256 = fileIdentity("proof/report.json", await readFile(join(release.directory, "proof/report.json"))).sha256;
-  // writeRelease already labels this record as synthetic, including every
-  // substantive judgment. Real rendering does not turn it into a real review.
-  assert.equal(review.synthetic, true);
-  await writeFile(reviewPath, JSON.stringify(review));
-  await refreshManifest(release);
 }
 
 async function actualRelease(f, deckId) {
@@ -79,14 +63,15 @@ async function actualRelease(f, deckId) {
     if (name === "report.json") assert.match(report.warnings.join(), /from disk/);
   }
   await writeFile(join(release.directory, "cover.png"), await readFile(join(proof, "screenshots/desktop-slide-01.png")));
-  await bindSyntheticReview(release);
+  rebindReview(release);
+  await refreshManifest(release);
   return release;
 }
 
 // Historical reports can have a second viewport and no profile. Use the
 // checkout fixture runtime for this synthetic old release only.
 async function historicalRelease(f) {
-  const release = writeRelease(f.libraryRoot, "localfetch");
+  const release = writeRelease(f.libraryRoot, "localfetch", "r1", { historical: true });
   const path = join(release.directory, "deck.html");
   const html = (await readFile(path, "utf8")).replace("</body>", `
     <script>fetch("./chart.json?private=never-echo-query").catch(()=>document.body.dataset.result="BLOCKED")</script></body>`);
@@ -110,7 +95,12 @@ async function historicalRelease(f) {
     }
     await writeFile(file, JSON.stringify(report));
   }
-  await bindSyntheticReview(release);
+  const reviewPath = join(release.directory, "proof/visual-review.json");
+  const review = JSON.parse(await readFile(reviewPath));
+  assert.equal(review.synthetic, true);
+  review.render_report_sha256 = fileIdentity("proof/report.json", await readFile(join(release.directory, "proof/report.json"))).sha256;
+  await writeFile(reviewPath, JSON.stringify(review));
+  await refreshManifest(release);
   return release;
 }
 
@@ -118,7 +108,16 @@ test("ordinary proof qualifies for the gateway; legacy proof still reads but can
   const f = await fixture(t);
   const good = await actualRelease(f, "relative");
   const local = await historicalRelease(f);
-  await assertValidLocalRelease(local);
+  // The missing profile is the distinction: the stored proof itself is consistent.
+  await execute("python3", ["-B", "-E", "-s", "-c", `
+from pathlib import Path
+import sys
+from release_admission import load_object, validate_manifest
+root = Path(sys.argv[1])
+validate_manifest(root, load_object(root / "deck-manifest.json"), allow_historical=True)
+`, local.directory], { cwd: dirname(admission) });
+  await assert.rejects(execute("python3", ["-B", "-E", "-s", admission, local.directory]),
+    error => JSON.parse(error.stdout).code === "delivery_profile_mismatch");
   const failedProof = join(f.directory, "failed-capture");
   await assert.rejects(execute(process.execPath, [join(producer, "scripts/render_qa.mjs"), join(local.directory, "deck.html"), "--out", failedProof]));
   const failed = JSON.parse(await readFile(join(failedProof, "report.json")));
