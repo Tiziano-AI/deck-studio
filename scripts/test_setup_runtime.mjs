@@ -433,9 +433,10 @@ describe("--install and --rebuild", { concurrency: 4 }, () => {
 
   test("installs from read-only scripts and leaves nothing behind", async (t) => {
     const value = fixture(t, { runtime: false });
-    chmodSync(join(value.root, "scripts"), 0o555);
+    writeFiles(value.root, { "scripts/__pycache__/checker.pyc": "" });
+    for (const name of ["scripts/__pycache__", "scripts"]) chmodSync(join(value.root, name), 0o555);
     const result = await install(value);
-    chmodSync(join(value.root, "scripts"), 0o755); // so that the fixture can be removed
+    for (const name of ["scripts", "scripts/__pycache__"]) chmodSync(join(value.root, name), 0o755); // so that the fixture can be removed
     assert.deepEqual([result.ready, result.note], [true, undefined], result.error ?? result.note);
     assert.deepEqual(value.leftovers(), []);
   });
@@ -791,4 +792,7 @@ test("the command line explains itself, refuses other arguments and runs through
     const { result } = await start([...flags, join(parent, path), "--check"], env).done;
     assert.deepEqual([result.ready, result.package], [true, root], result.error);
   }
+  rmSync(join(root, "scripts/browser_runtime.mjs"));
+  const { result } = await start(["--preserve-symlinks", "--preserve-symlinks-main", join(parent, "linked/scripts/setup_runtime.mjs"), "--check"], env).done;
+  assert.equal(result.reason, "package_invalid", result.error);
 });

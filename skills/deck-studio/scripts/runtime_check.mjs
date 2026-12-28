@@ -1,8 +1,7 @@
 /** What a complete runtime of this package is, and the check of it. Reads only. */
 import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync } from "node:fs";
 import { createRequire } from "node:module";
-import { isAbsolute, join, relative, sep } from "node:path";
-import { pathToFileURL } from "node:url";
+import { isAbsolute, join, relative } from "node:path";
 import { packageRoot } from "./browser_contract.mjs";
 
 export const live = join(packageRoot, "node_modules");
@@ -143,7 +142,7 @@ function verifyPackages(lock) {
 /** Missing dependency code is a missing runtime, which an install restores; a missing script of this package is not. */
 function missingModuleReason(error) {
   if (!["MODULE_NOT_FOUND", "ERR_MODULE_NOT_FOUND"].includes(error.code)) return undefined;
-  return String(error.url).startsWith(pathToFileURL(join(packageRoot, "scripts", sep)).href) ? "package_invalid" : "runtime_missing";
+  return String(error.url).startsWith(new URL(".", import.meta.url).href) ? "package_invalid" : "runtime_missing";
 }
 
 /** Starts the package's browser as every render and export does, renders a page, and reads from the browser itself that its sandbox is on. In a `prepared` runtime it only finds the browser. */

@@ -12,7 +12,7 @@
  */
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { copyFileSync, cpSync, existsSync, mkdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, isAbsolute, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { packageRoot } from "./browser_contract.mjs";
@@ -86,8 +86,11 @@ function failed(error) {
 /** Builds the new runtime in the work directory and checks all of it but the start of its browser. */
 async function prepare(stop) {
   for (const name of ["package.json", "package-lock.json"]) copyFileSync(join(packageRoot, name), join(workDirectory, name));
-  mkdirSync(join(workDirectory, "scripts")); // or a read-only original would make one that clear() cannot delete
-  cpSync(join(packageRoot, "scripts"), join(workDirectory, "scripts"), { recursive: true });
+  // File by file: a copy of a read-only directory would be one that clear() cannot delete.
+  mkdirSync(join(workDirectory, "scripts"));
+  for (const name of readdirSync(join(packageRoot, "scripts"))) {
+    if (name.endsWith(".mjs")) copyFileSync(join(packageRoot, "scripts", name), join(workDirectory, "scripts", name));
+  }
   // --prefix: without it, an npm whose directory is gone would search upwards and empty this package's own node_modules.
   await runStep("npm ci", [npmEntry(), "ci", "--prefix", workDirectory, "--ignore-scripts", "--omit=dev", "--no-audit", "--no-fund"], stop);
   packageConfiguration(workDirectory); // refuses a linked node_modules, through which the next line would delete
