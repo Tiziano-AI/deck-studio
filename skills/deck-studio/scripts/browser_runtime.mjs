@@ -1,14 +1,16 @@
 import { spawnSync } from "node:child_process";
-import { lstatSync, realpathSync } from "node:fs";
-import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
-import { fileURLToPath } from "node:url";
+import { realpathSync } from "node:fs";
 import { Browser, computeExecutablePath } from "@puppeteer/browsers";
 import { chromium } from "playwright";
-import { browserStartTimeout, browserVersion, qualifiedBrowserVersion } from "./browser_contract.mjs";
+import { browserRoot, browserVersion, qualifiedBrowserVersion } from "./browser_contract.mjs";
 
 // setup_runtime.mjs acquires exact official CfT inside this package. Do not use
 // Playwright's own bundled build, a personal Chrome or a shared browser cache.
-export const browserRoot = resolve(dirname(realpathSync(fileURLToPath(import.meta.url))), "../node_modules/playwright-core/.local-browsers");
+export const browserPath = computeExecutablePath({ browser: Browser.CHROME, buildId: browserVersion, cacheDir: browserRoot });
+
+// The first launch of a new copy waits for the operating system to scan it: about
+// four seconds when measured, past ten on a loaded Mac. Later ones are instant.
+const startTimeout = 60000;
 
 // Chromium's own sandbox refusals and Playwright's rewrite of them. An
 // operating-system refusal is reported for the host administrator, never retried.
@@ -19,20 +21,14 @@ export const sandboxRefused = (text) => sandboxMarks.some((mark) => String(text)
 // Errors carry the reason that setup_runtime.mjs --check reports.
 const failure = (reason, message) => Object.assign(new Error(message), { reason });
 
-export function browserExecutable() {
-  const expected = computeExecutablePath({ browser: Browser.CHROME, buildId: browserVersion, cacheDir: browserRoot });
-  let executable;
-  try {
-    if (lstatSync(expected).isSymbolicLink()) throw failure("package_invalid", `Chrome for Testing must not be a symlink: ${expected}`);
-    executable = realpathSync(expected);
-  } catch (error) {
-    if (error.reason) throw error;
+function requirePackageBrowser() {
+  let real;
+  try { real = realpathSync(browserPath); } catch (error) {
     if (error.code === "ENOENT") throw failure("runtime_missing", `Chrome for Testing ${browserVersion} is not installed in this package; run setup_runtime.mjs --install`);
     throw failure("package_invalid", `Cannot inspect Chrome for Testing: ${error.message}`);
   }
-  const place = relative(browserRoot, executable);
-  if (place === ".." || place.startsWith(`..${sep}`) || isAbsolute(place)) throw failure("package_invalid", "Chrome for Testing is not package-local");
-  const version = spawnSync(executable, ["--version"], { encoding: "utf8", timeout: browserStartTimeout });
+  if (real !== browserPath) throw failure("package_invalid", `Chrome for Testing must lie in this package, not behind a link: ${browserPath}`);
+  const version = spawnSync(browserPath, ["--version"], { encoding: "utf8", timeout: startTimeout });
   if (version.error || version.status !== 0) {
     const cause = version.error?.message ?? (version.signal ? `signal ${version.signal}` : `exit ${version.status}`);
     const stderr = version.stderr?.trim();
@@ -41,13 +37,12 @@ export function browserExecutable() {
   if (!qualifiedBrowserVersion(version.stdout)) {
     throw failure("runtime_outdated", `Expected package-owned Chrome for Testing ${browserVersion}, found "${version.stdout.trim()}"; run setup_runtime.mjs --install`);
   }
-  return executable;
 }
 
 export async function launchBrowser() {
-  const executablePath = browserExecutable();
+  requirePackageBrowser();
   try {
-    return await chromium.launch({ executablePath, headless: true, chromiumSandbox: true });
+    return await chromium.launch({ executablePath: browserPath, headless: true, chromiumSandbox: true });
   } catch (error) {
     throw Object.assign(error, { reason: sandboxRefused(error.message) ? "sandbox_refused" : "launch_failed" });
   }
