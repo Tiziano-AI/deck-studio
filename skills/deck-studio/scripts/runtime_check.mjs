@@ -224,11 +224,12 @@ function makerState() {
 /**
  * The one text about a work directory that is there: what it means, and what to do. It keeps its
  * conditions even where the answer is known now, because a setup can go on or be cut off between the
- * writing and the reading. It sends nobody back into setup after a refused sandbox.
+ * writing and the reading. The check that it asks for can be trusted, because no setup starts while
+ * the directory is there. It sends nobody back into setup after a refused sandbox.
  */
 export function leftover({ reason } = {}) {
   return {
     state: `A setup is running in this package, or one was cut off: ${workDirectory} (${makerState()}).`,
-    steps: `If one is running, let it finish. If none is running: if ${previousRuntime} exists, delete ${live} and move ${previousRuntime} to ${live}. Then delete ${workDirectory}${reason === "sandbox_refused" ? "" : " and run setup again"}.`,
+    steps: `If one is running, let it finish. If none is running, run setup_runtime.mjs --check. If that says ready, delete ${workDirectory}. If not: if ${previousRuntime} exists, delete ${live} and move ${previousRuntime} to ${live}; then delete ${workDirectory}${reason === "sandbox_refused" ? "" : " and run setup again"}.`,
   };
 }

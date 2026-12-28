@@ -216,8 +216,9 @@ async function assertOldRuntime(value) {
   assert.deepEqual(value.leftovers(), []);
 }
 /** Does to the letter what a result says about the work directory, for a reader who knows that no setup is running. */
-function follow(text) {
-  const [, previous, old, from, to, directory] = /If none is running: if (\S+) exists, delete (\S+) and move (\S+) to (\S+)\. Then delete (\S+?)(?: and run setup again)?\.$/.exec(text);
+async function follow(text, value) {
+  const [, proved, previous, old, from, to, directory] = /If none is running, run setup_runtime\.mjs --check\. If that says ready, delete (\S+)\. If not: if (\S+) exists, delete (\S+) and move (\S+) to (\S+); then delete (\S+?)(?: and run setup again)?\.$/.exec(text);
+  if ((await check(value)).ready) return rmSync(proved, { recursive: true });
   if (existsSync(previous)) {
     rmSync(old, { recursive: true, force: true });
     renameSync(from, to);
@@ -292,7 +293,7 @@ describe("--check", { concurrency: 4 }, () => {
   });
 
   test("says that a setup directory is there, and sends nobody back into setup after a refused sandbox", async (t) => {
-    for (const [chrome, reason, end] of [[{}, undefined, / and run setup again\.$/], [refused, "sandbox_refused", /Then delete \S+\.runtime-setup\.$/]]) {
+    for (const [chrome, reason, end] of [[{}, undefined, / and run setup again\.$/], [refused, "sandbox_refused", /; then delete \S+\.runtime-setup\.$/]]) {
       const value = fixture(t, { chrome });
       writeFiles(value.root, { ".runtime-setup/pid": "" });
       const result = await check(value);
@@ -422,7 +423,7 @@ describe("--install and --rebuild", { concurrency: 4 }, () => {
       const { code, result } = await startSetup(value, mode).done;
       assert.deepEqual([code, result.reason], [1, "setup_running"], result.error);
       assert.ok(result.error.includes(`${join(value.root, ".runtime-setup")} (process ${value.holder.child.pid} is still running)`), result.error);
-      assert.match(result.next, /^If one is running, let it finish\. If none is running: /);
+      assert.match(result.next, /^If one is running, let it finish\. If none is running, run setup_runtime\.mjs --check\. /);
       assert.equal((await check(value)).note, `${result.error} ${result.next}`, "one text everywhere");
     }
     assert.equal(value.npmRuns().length, 1);
@@ -521,7 +522,7 @@ describe("--install and --rebuild", { concurrency: 4 }, () => {
         assert.ok(result.error.endsWith(`could not be moved back (no move). It lies in ${join(value.root, aside)}, and the new one in ${join(value.root, newOne)}.`), result.error);
         assert.equal(existsSync(join(value.root, aside, "cliui/old.js")), true, "the old runtime is lost");
         if (download === refused) assertNoSetupAgain(result);
-        follow(result.note ?? result.next);
+        await follow(result.note ?? result.next, value);
         await assertOldRuntime(value);
       });
     }
@@ -644,12 +645,12 @@ if (existsSync(join(workDirectory, "scripts")) && existsSync(live) && !existsSyn
 
   /**
    * After a rebuild of a working runtime was killed outright: another setup is only told what to do. Doing
-   * that to the letter brings a working runtime back, the old one unless `kept` is false, and frees setup.
+   * that to the letter leaves a working runtime, the old one unless the new one proves itself, and frees setup.
    */
   async function assertWayOut(value, kept = true) {
     const runs = value.npmRuns().length;
     const told = await install(value);
-    follow(told.reason === "setup_running" ? told.next : told.note);
+    await follow(told.reason === "setup_running" ? told.next : told.note, value);
     assert.equal(value.npmRuns().length, runs, "a leftover did not stop the next setup");
     const checked = await check(value);
     assert.deepEqual([checked.ready, checked.note], [true, undefined], checked.error);
@@ -666,7 +667,7 @@ if (existsSync(join(workDirectory, "scripts")) && existsSync(live) && !existsSyn
     ["before the new runtime, which failed, is moved out", broken, "renameSync", `(from, to) => to.endsWith("/.runtime-setup/node_modules")`],
     ["before the old runtime goes back", broken, "renameSync", `(from, to) => from.endsWith("${aside}") && to.endsWith("${place}")`],
     ["after the old runtime went back", broken, "rmSync", '(path) => path.endsWith("/.runtime-setup")'],
-    ["after the new runtime proved itself", {}, "renameSync", `(from, to) => from.endsWith("${aside}") && !to.endsWith("${place}")`],
+    ["after the new runtime proved itself", {}, "renameSync", `(from, to) => from.endsWith("${aside}") && !to.endsWith("${place}")`, false],
     ["while the old runtime is deleted", {}, "rmSync", `(path) => {
       if (!path.endsWith("/.runtime-setup")) return false;
       for (const name of fs.readdirSync(path)) fs.rmSync(path + "/" + name + "/playwright-core", { recursive: true, force: true });
@@ -692,16 +693,18 @@ if (existsSync(join(workDirectory, "scripts")) && existsSync(live) && !existsSyn
     await assertWayOut(value);
   });
 
-  test("a kill during the check in place has a way out, from a new runtime that does not start", async (t) => {
-    const value = fixture(t, { download: { wait: true, ...broken } });
-    const rebuilding = startSetup(value, "--rebuild");
-    await newBrowserStarts(value);
-    rebuilding.child.kill("SIGKILL");
-    value.go(); // the check outlives its installer
-    await rebuilding.done;
-    assert.equal((await check(value)).reason, "launch_failed");
-    await assertWayOut(value);
-  });
+  for (const [label, download, reason] of [["does not start", broken, "launch_failed"], ["works", {}, undefined]]) {
+    test(`a kill during the check in place has a way out, with a new runtime that ${label}`, async (t) => {
+      const value = fixture(t, { download: { wait: true, ...download } });
+      const rebuilding = startSetup(value, "--rebuild");
+      await newBrowserStarts(value);
+      rebuilding.child.kill("SIGKILL");
+      value.go(); // the check outlives its installer
+      await rebuilding.done;
+      assert.equal((await check(value)).reason, reason);
+      await assertWayOut(value, reason !== undefined);
+    });
+  }
 
   test("a deletion that fails halfway changes no result and says what is left", { skip: process.getuid?.() === 0 && "root deletes everything" }, async (t) => {
     const value = fixture(t);
