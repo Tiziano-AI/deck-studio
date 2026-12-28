@@ -15,12 +15,10 @@ import { once } from "node:events";
 import { copyFileSync, cpSync, existsSync, mkdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, isAbsolute, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { asResult, bundledSkillFiles, leftover, live, makerFile, packageConfiguration, packageRoot, previousRuntime, workDirectory } from "./runtime_check.mjs";
+import { packageRoot } from "./browser_contract.mjs";
+import { asResult, bundledSkillFiles, leftover, live, makerFile, packageConfiguration, previousRuntime, repairable, replaceable, workDirectory } from "./runtime_check.mjs";
 
 const newRuntime = join(workDirectory, "node_modules");
-// The check results that --install acts on, and those that --rebuild does.
-const repairable = ["runtime_missing", "runtime_outdated"];
-const replaceable = [...repairable, "launch_failed", "probe_failed", "ready"];
 
 /** npm's JavaScript entry, for the Node.js running setup: its own npm or, failing that, the first one on PATH. */
 export function npmEntry(execPath = process.execPath, searchPath = process.env.PATH ?? "") {
@@ -88,6 +86,7 @@ function failed(error) {
 /** Builds the new runtime in the work directory and checks all of it but the start of its browser. */
 async function prepare(stop) {
   for (const name of ["package.json", "package-lock.json"]) copyFileSync(join(packageRoot, name), join(workDirectory, name));
+  mkdirSync(join(workDirectory, "scripts")); // or a read-only original would make one that clear() cannot delete
   cpSync(join(packageRoot, "scripts"), join(workDirectory, "scripts"), { recursive: true });
   // --prefix: without it, an npm whose directory is gone would search upwards and empty this package's own node_modules.
   await runStep("npm ci", [npmEntry(), "ci", "--prefix", workDirectory, "--ignore-scripts", "--omit=dev", "--no-audit", "--no-fund"], stop);
@@ -98,13 +97,16 @@ async function prepare(stop) {
   if (!prepared) throw new Error(`The new runtime failed its check and was not installed (${reason}: ${error})`);
 }
 
+// What a check says about the work directory while it is our own.
+const ours = { note: undefined, next: undefined };
+
 /** Puts the prepared runtime in place and checks it there. Unless it proves ready, the one that it replaces goes back. */
 async function swap(stop) {
   let result;
   try {
     if (existsSync(live)) renameSync(live, previousRuntime);
     renameSync(newRuntime, live);
-    result = { ...await freshCheck(packageRoot, stop), reinstalled: true, note: undefined };
+    result = { ...await freshCheck(packageRoot, stop), reinstalled: true, ...ours };
   } catch (error) { result = failed(error); }
   if (result.ready) return result;
 
@@ -146,7 +148,7 @@ export async function installRuntime({ rebuild = false } = {}) {
   for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
     process.on(signal, () => stopping.abort(Object.assign(new Error(`Interrupted by ${signal}`), { signal, next: "Run the same command again to start over." })));
   }
-  const nothingToDo = ({ reason = "ready" }) => !(rebuild ? replaceable : repairable).includes(reason);
+  const nothingToDo = ({ ready, reason }) => !(rebuild ? ready || replaceable.includes(reason) : repairable.includes(reason));
   let result, alone = false;
   try {
     result = { ...await freshCheck(packageRoot, stop), reinstalled: false };
@@ -154,8 +156,8 @@ export async function installRuntime({ rebuild = false } = {}) {
     mkdirSync(workDirectory);
     alone = true; // the only setup in this package, from here on
     writeFileSync(makerFile, `${process.pid}`);
-    // Another setup may have finished since the first check. From here on a check's note is about our own directory.
-    result = { ...await freshCheck(packageRoot, stop), reinstalled: false, note: undefined };
+    // Another setup may have finished since the first check.
+    result = { ...await freshCheck(packageRoot, stop), reinstalled: false, ...ours };
     if (!nothingToDo(result)) {
       process.stderr.write(`Preparing a new runtime beside the current one (${result.error ?? "rebuild"}).\n`);
       await prepare(stop);

@@ -2,9 +2,9 @@
 import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync } from "node:fs";
 import { createRequire } from "node:module";
 import { isAbsolute, join, relative, sep } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { pathToFileURL } from "node:url";
+import { packageRoot } from "./browser_contract.mjs";
 
-export const packageRoot = realpathSync(fileURLToPath(new URL("..", import.meta.url)));
 export const live = join(packageRoot, "node_modules");
 
 // The one work directory of runtime_install.mjs, the place in it of a runtime that a new one is
@@ -12,6 +12,10 @@ export const live = join(packageRoot, "node_modules");
 export const workDirectory = join(packageRoot, ".runtime-setup");
 export const previousRuntime = join(workDirectory, "previous_node_modules");
 export const makerFile = join(workDirectory, "pid");
+
+// The reasons that a new runtime can change. The others are the host's, Node's or the package's.
+export const repairable = ["runtime_missing", "runtime_outdated"];
+export const replaceable = [...repairable, "launch_failed", "probe_failed"];
 
 /** An error with the reason that --check reports. */
 const failure = (reason, message) => Object.assign(new Error(message), { reason });
@@ -64,7 +68,10 @@ export function packageConfiguration(root = packageRoot) {
 }
 
 function packageVersion(path) {
-  try { return JSON.parse(readFileSync(path, "utf8"))?.version; } catch (error) {
+  try {
+    const version = JSON.parse(readFileSync(path, "utf8"))?.version;
+    return typeof version === "string" ? version : "no version";
+  } catch (error) {
     // An interrupted extraction can cut a manifest short or leave none. Any other read error is the host's.
     if (error instanceof SyntaxError) return "malformed package.json";
     if (error.code === "ENOENT") return "no package.json";
@@ -78,17 +85,16 @@ function packageVersion(path) {
  */
 function installedPackages() {
   const installed = new Map();
-  const isDirectory = (key) => lstatSync(join(packageRoot, key)).isDirectory();
+  const entry = (key) => lstatSync(join(packageRoot, key), { throwIfNoEntry: false });
   function visit(directory) {
     for (const name of readdirSync(join(packageRoot, directory)).sort()) {
       if (name.startsWith(".")) continue; // npm's own .bin and .package-lock.json
       const key = `${directory}/${name}`;
-      if (!isDirectory(key)) { installed.set(key, null); continue; }
+      if (!entry(key)?.isDirectory()) { installed.set(key, null); continue; }
       if (name.startsWith("@")) { visit(key); continue; }
       installed.set(key, packageVersion(join(packageRoot, key, "package.json")));
-      const nested = `${key}/node_modules`;
-      if (!existsSync(join(packageRoot, nested))) continue;
-      if (isDirectory(nested)) visit(nested); else installed.set(nested, null);
+      const nested = `${key}/node_modules`, inside = entry(nested);
+      if (inside?.isDirectory()) visit(nested); else if (inside) installed.set(nested, null);
     }
   }
   visit("node_modules");
@@ -152,8 +158,10 @@ async function probeBrowser(prepared) {
     await page.screenshot();
     await page.goto("chrome://version");
     // Without such a switch Chromium either runs sandboxed or refuses to start.
-    const disabled = / --[a-z-]*sandbox\b/.exec(await page.locator("#command_line").textContent());
-    if (disabled) throw failure("package_invalid", `This package's launcher started Chrome for Testing with${disabled[0]}`);
+    const switches = (await page.locator("#command_line").textContent())?.match(/ --[a-z-]+/g);
+    if (!switches) throw failure("package_invalid", "Chrome for Testing did not show the switches it was started with");
+    const disabled = switches.find((name) => /sandbox\b/.test(name));
+    if (disabled) throw failure("package_invalid", `This package's launcher started Chrome for Testing with${disabled}`);
   } catch (error) {
     const unstarted = launcher?.sandboxRefused(error.message) ? "sandbox_refused" : "launch_failed";
     throw failure(missingModuleReason(error) ?? error.reason ?? unstarted, `Chrome for Testing could not render the probe: ${error.message}`);
@@ -209,7 +217,12 @@ export async function checkRuntime({ prepared = false } = {}) {
   } catch (error) { result = asResult(error); }
   // Only a refused sandbox outlasts a replacement: it is the host's.
   if (begun && standing() !== begun && result.reason !== "sandbox_refused") result = asResult({ reason: "runtime_missing", message: "node_modules was replaced during the check" });
-  if (existsSync(workDirectory)) result.note = Object.values(leftover(result)).join(" ");
+  if (existsSync(workDirectory)) {
+    const { state, steps } = leftover(result);
+    result.note = `${state} ${steps}`;
+    // The runtime in place may be the unproved one that a cut-off setup left: first its way out, then diagnosis.
+    if (replaceable.includes(result.reason)) result.next = steps;
+  }
   return result;
 }
 
@@ -230,6 +243,6 @@ function makerState() {
 export function leftover({ reason } = {}) {
   return {
     state: `A setup is running in this package, or one was cut off: ${workDirectory} (${makerState()}).`,
-    steps: `If one is running, let it finish. If none is running, run setup_runtime.mjs --check. If that says ready, delete ${workDirectory}. If not: if ${previousRuntime} exists, delete ${live} and move ${previousRuntime} to ${live}; then delete ${workDirectory}${reason === "sandbox_refused" ? "" : " and run setup again"}.`,
+    steps: `If one is running, let it finish. If none is running, run setup_runtime.mjs --check. If that says ready, delete ${workDirectory}. If not: if ${previousRuntime} exists, delete ${live}, if it is there, and move ${previousRuntime} to ${live}; then delete ${workDirectory}${reason === "sandbox_refused" ? "" : " and run setup again"}.`,
   };
 }

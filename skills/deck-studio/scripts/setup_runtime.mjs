@@ -19,6 +19,11 @@ const nextSteps = {
   usage_error: "Run --help for the available modes.",
 };
 
+function nextStep({ reason, reinstalled }) {
+  if (!["launch_failed", "probe_failed"].includes(reason)) return nextSteps[reason];
+  return `${nextSteps[reason]} ${reinstalled ? "Its files are new, so --rebuild would not help." : "Only once diagnosis shows damaged runtime files, --rebuild replaces them."}`;
+}
+
 const help = `Usage: node setup_runtime.mjs --check | --install | --rebuild
 
 --check    Verify every lockfile package in this package's node_modules at its
@@ -38,8 +43,9 @@ const help = `Usage: node setup_runtime.mjs --check | --install | --rebuild
            Only for files that diagnosis has shown to be damaged.
 
 A result that is not ready names its reason and the next step. One setup runs in
-a package at a time: while .runtime-setup is there, --install and --rebuild change
-nothing and report setup_running, with what to do if that setup was cut off.
+a package at a time. While .runtime-setup is there, one that would change the
+runtime ends with setup_running, and every result says what to do if the setup
+that made it was cut off.
 
 JSON results go to stdout; install progress goes to stderr. Exit 0 means ready.
 Run from any working directory. Does not install skills, edit host configuration
@@ -55,10 +61,7 @@ if (args.length === 1 && ["--help", "-h"].includes(args[0])) {
     : asResult({ reason: "usage_error", message: "Exactly one of --check, --install or --rebuild is required" });
   if (!result.ready) {
     process.exitCode = result.signal ? 128 + constants.signals[result.signal] : 1;
-    result.next ??= nextSteps[result.reason];
-  }
-  if (["launch_failed", "probe_failed"].includes(result.reason)) {
-    result.next += result.reinstalled ? " Its files are new, so --rebuild would not help." : " Only once diagnosis shows damaged runtime files, --rebuild replaces them.";
+    result.next ??= nextStep(result);
   }
   console.log(JSON.stringify(result, null, 2));
 }

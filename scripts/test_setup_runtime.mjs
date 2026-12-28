@@ -217,10 +217,10 @@ async function assertOldRuntime(value) {
 }
 /** Does to the letter what a result says about the work directory, for a reader who knows that no setup is running. */
 async function follow(text, value) {
-  const [, proved, previous, old, from, to, directory] = /If none is running, run setup_runtime\.mjs --check\. If that says ready, delete (\S+)\. If not: if (\S+) exists, delete (\S+) and move (\S+) to (\S+); then delete (\S+?)(?: and run setup again)?\.$/.exec(text);
+  const [, proved, previous, old, from, to, directory] = /If none is running, run setup_runtime\.mjs --check\. If that says ready, delete (\S+)\. If not: if (\S+) exists, delete (\S+), if it is there, and move (\S+) to (\S+); then delete (\S+?)(?: and run setup again)?\.$/.exec(text);
   if ((await check(value)).ready) return rmSync(proved, { recursive: true });
   if (existsSync(previous)) {
-    rmSync(old, { recursive: true, force: true });
+    if (existsSync(old)) rmSync(old, { recursive: true });
     renameSync(from, to);
   }
   rmSync(directory, { recursive: true });
@@ -292,14 +292,19 @@ describe("--check", { concurrency: 4 }, () => {
     assert.deepEqual(chromeStarts(value.root), oneStart);
   });
 
-  test("says that a setup directory is there, and sends nobody back into setup after a refused sandbox", async (t) => {
-    for (const [chrome, reason, end] of [[{}, undefined, / and run setup again\.$/], [refused, "sandbox_refused", /; then delete \S+\.runtime-setup\.$/]]) {
+  test("says that a setup directory is there, puts its way out before diagnosis, and sends nobody back into setup after a refused sandbox", async (t) => {
+    for (const [chrome, reason, end, next] of [
+      [{}, undefined, / and run setup again\.$/, /^undefined$/],
+      [broken, "launch_failed", / and run setup again\.$/, /^If one is running, .* and run setup again\.$/],
+      [refused, "sandbox_refused", /; then delete \S+\.runtime-setup\.$/, /^Stop for the host administrator/],
+    ]) {
       const value = fixture(t, { chrome });
       writeFiles(value.root, { ".runtime-setup/pid": "" });
       const result = await check(value);
       assert.equal(result.reason, reason, result.error);
       assert.match(result.note, /or one was cut off: \S+\.runtime-setup \(its process is not known\)\. If one is running, let it finish\./);
       assert.match(result.note, end);
+      assert.match(String(result.next), next);
     }
   });
 
@@ -337,6 +342,8 @@ describe("--check", { concurrency: 4 }, () => {
     ["a transitive package absent", remove(nested), "runtime_missing", /not installed: .*string-width$/],
     ["a transitive package at another version", write(`${nested}/package.json`, '{"version":"7.1.0"}'), "runtime_outdated", /string-width \(7\.1\.0, locked/],
     ["a package.json cut short", write("node_modules/cliui/package.json", '{"vers'), "runtime_outdated", /cliui \(malformed package\.json/],
+    ["a package.json without a version", write("node_modules/cliui/package.json", '{"version":null}'), "runtime_outdated", /cliui \(no version/],
+    ["an optional package without a version", write("node_modules/other-platform/package.json", "{}"), "runtime_outdated", /other-platform \(no version/],
     ["a package.json absent", remove("node_modules/cliui/package.json"), "runtime_outdated", /cliui \(no package\.json/],
     ["a file absent that the browser launcher loads", remove("node_modules/playwright-core/lib/core.js"), "runtime_missing", /core\.js/],
     ["an ES module absent that the browser launcher loads", remove("node_modules/@puppeteer/browsers/lib/browsers.js"), "runtime_missing", /browsers\.js/],
@@ -349,6 +356,7 @@ describe("--check", { concurrency: 4 }, () => {
     ["a dependency's SKILL.md", write(extraSkill, ""), "runtime_outdated", /1 found/],
     ["a linked node_modules", link("node_modules"), "package_invalid", /not a symlink/],
     ["a linked dependency", link("node_modules/cliui"), "package_invalid", /not a symlink: node_modules\/cliui$/],
+    ["a link to nowhere where a package keeps its own", ({ root }) => symlinkSync("/nowhere", join(root, "node_modules/pdf-lib/node_modules")), "runtime_outdated", /pdf-lib\/node_modules$/],
     ["the browser absent", ({ root }) => rmSync(chromePath(root)), "runtime_missing", /is not installed/],
     ["a browser behind a link", ({ root }) => link(dirname(chromePath("")))({ root, parent: dirname(root) }), "package_invalid", /not behind a link/],
     ["a browser that is a directory", ({ root }) => { rmSync(chromePath(root)); mkdirSync(chromePath(root)); }, "launch_failed", /is not a file/],
@@ -372,6 +380,12 @@ describe("--check", { concurrency: 4 }, () => {
       assert.ok(source.includes(", chromiumSandbox: true"));
       writeFileSync(path, source.replace(", chromiumSandbox: true", ""));
     }, "package_invalid", /with --no-sandbox/],
+    ["a browser that doesn't show how it was started", ({ root }) => {
+      const path = join(root, "node_modules/playwright/index.js");
+      const source = readFileSync(path, "utf8"), shown = '[executablePath, ...args].join(" ")';
+      assert.ok(source.includes(shown));
+      writeFileSync(path, source.replace(shown, '""'));
+    }, "package_invalid", /did not show the switches/],
     ["a library that fails", write(pdfLibrary, 'exports.PDFDocument = { create() { throw new Error("broken"); } };'), "probe_failed", /pdf-lib probe failed: broken/],
     ["a manifest and lockfile that disagree", write("package.json", JSON.stringify({ ...manifest, version: "0.0.0" })), "package_invalid", /disagree/],
   ]) {
@@ -417,6 +431,15 @@ describe("--install and --rebuild", { concurrency: 4 }, () => {
     assert.equal(value.npmRuns().length, 1);
   });
 
+  test("installs from read-only scripts and leaves nothing behind", async (t) => {
+    const value = fixture(t, { runtime: false });
+    chmodSync(join(value.root, "scripts"), 0o555);
+    const result = await install(value);
+    chmodSync(join(value.root, "scripts"), 0o755); // so that the fixture can be removed
+    assert.deepEqual([result.ready, result.note], [true, undefined], result.error ?? result.note);
+    assert.deepEqual(value.leftovers(), []);
+  });
+
   test("a second setup changes nothing while one runs, and says whose the directory is", async (t) => {
     const value = await heldInstall(t, { stray: true });
     for (const mode of ["--install", "--rebuild"]) {
@@ -456,7 +479,7 @@ describe("--install and --rebuild", { concurrency: 4 }, () => {
       value.holder.child.kill(signal);
       const { code, result } = await value.holder.done;
       assert.deepEqual([code, result.reason], [128 + constants.signals[signal], "install_failed"]);
-      // It could have ended by itself: a check closes its browser when it is asked to stop, not when it is killed.
+      // It could have ended by itself: Playwright closes its browser when it is asked to stop, not when it is killed.
       if (stubborn) assert.deepEqual(value.signals(), [signal]);
       await until(() => !running(value.npm) && !running(value.npmChild), "npm and its child to end");
       await assertOldRuntime(value);
@@ -650,7 +673,8 @@ if (existsSync(join(workDirectory, "scripts")) && existsSync(live) && !existsSyn
   async function assertWayOut(value, kept = true) {
     const runs = value.npmRuns().length;
     const told = await install(value);
-    await follow(told.reason === "setup_running" ? told.next : told.note, value);
+    assert.ok(told.ready || told.next, "a runtime that is not ready names the next step");
+    await follow(told.ready ? told.note : told.next, value);
     assert.equal(value.npmRuns().length, runs, "a leftover did not stop the next setup");
     const checked = await check(value);
     assert.deepEqual([checked.ready, checked.note], [true, undefined], checked.error);
@@ -760,5 +784,11 @@ test("the command line explains itself, refuses other arguments and runs through
   for (const args of [[], ["--apply"], ["--install", "--rebuild"]]) {
     const { code, result } = await start([join(parent, "linked.mjs"), ...args]).done;
     assert.deepEqual([code, result.reason], [1, "usage_error"]);
+  }
+  symlinkSync(root, join(parent, "linked"));
+  const env = { ...process.env, DECKS_TEST_PARENT: parent };
+  for (const [flags, path] of [[[], "linked.mjs"], [[], "linked/scripts/setup_runtime.mjs"], [["--preserve-symlinks", "--preserve-symlinks-main"], "linked/scripts/setup_runtime.mjs"]]) {
+    const { result } = await start([...flags, join(parent, path), "--check"], env).done;
+    assert.deepEqual([result.ready, result.package], [true, root], result.error);
   }
 });
