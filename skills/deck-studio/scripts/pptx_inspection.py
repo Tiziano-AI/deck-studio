@@ -69,17 +69,39 @@ def _target(source: str, value: str) -> str:
     return target
 
 
-def inspect_pptx(path: Path, expected_slides: int | None = None) -> dict:
+def _slide_text(slide: ET.Element) -> str:
+    """Keep run boundaries invisible and real paragraph and line breaks visible."""
+    drawing = "{" + NS["a"] + "}"
+    # An outline title above the slide is not a second copy of visible content.
+    skip = set()
+    for shape in slide.findall(".//p:sp", NS):
+        if shape.find("p:nvSpPr/p:nvPr/p:ph[@type='title']", NS) is not None:
+            frame = shape.find("p:spPr/a:xfrm", NS)
+            if frame is not None:
+                off, size = frame.find("a:off", NS), frame.find("a:ext", NS)
+                if off is not None and size is not None and int(off.get("y", "0")) + int(size.get("cy", "0")) <= 0:
+                    skip.update(shape.iter(drawing + "p"))
+    parts = {drawing + "t": lambda node: node.text or "", drawing + "br": lambda _: "\n",
+             drawing + "buChar": lambda node: node.get("char", "") + " "}
+    return "\n".join("".join(parts[node.tag](node) for node in para.iter() if node.tag in parts)
+                     for para in slide.iter(drawing + "p") if para not in skip)
+
+
+def check_archive_size(path: Path) -> None:
+    if not path.exists():
+        raise ValueError("PPTX file not found")
+    if not path.is_file() or path.stat().st_size > MAX_ARCHIVE:
+        raise ValueError("PPTX must be a local file no larger than 100 MiB")
+
+
+def inspect_pptx(path: Path, expected_slides: int | None = None, *, text: bool = False) -> dict:
     """Return stable structural facts, rejecting corrupt or unsafe Office packages.
 
     Object counts establish native structures, not that all meaningful content
     remains editable. A reviewer must compare the render with the meaning source.
     """
     path = Path(path)
-    if not path.exists():
-        raise ValueError("PPTX file not found")
-    if not path.is_file() or path.stat().st_size > MAX_ARCHIVE:
-        raise ValueError("PPTX must be a local file no larger than 100 MiB")
+    check_archive_size(path)
     try:
         archive = zipfile.ZipFile(path)
     except (OSError, zipfile.BadZipFile) as exc:
@@ -177,6 +199,8 @@ def inspect_pptx(path: Path, expected_slides: int | None = None) -> dict:
                 "charts": len(document.findall(".//c:chart", NS)),
                 "pictures": len(document.findall(".//p:pic", NS)),
             })
+            if text:
+                slides[-1]["text"] = _slide_text(document)
         keys = ("textShapes", "textRuns", "nativeShapes", "tables", "charts", "pictures")
         return {
             "slideCount": len(slides),
@@ -194,9 +218,10 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("pptx", type=Path)
     parser.add_argument("--expect-slides", type=int)
+    parser.add_argument("--text", action="store_true", help="include editable slide text grouped by paragraph")
     args = parser.parse_args()
     try:
-        print(json.dumps(inspect_pptx(args.pptx, args.expect_slides), indent=2))
+        print(json.dumps(inspect_pptx(args.pptx, args.expect_slides, text=args.text), indent=2))
     except (OSError, ValueError) as exc:
         print(json.dumps({"ok": False, "error": str(exc)}))
         return 1

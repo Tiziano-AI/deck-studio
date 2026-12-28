@@ -21,8 +21,7 @@ sys.path.insert(0, str(ROOT / "skills/deck-studio/scripts"))
 sys.path.insert(0, str(ROOT / "scripts"))
 import package_deck_release as packager
 from proof_identity import verify_pdf
-from native_pptx_test_fixture import add_native_pptx
-from test_release_admission import DRAFT, synthetic_review, write_json
+from test_release_admission import DRAFT, add_native_pptx, synthetic_review, write_json
 
 # The same suite can exercise an explicitly selected installed producer while
 # source admission remains the consumer. Default is the source package.
