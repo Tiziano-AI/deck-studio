@@ -1,13 +1,13 @@
 /** What a complete runtime of this package is, and the check of it. Reads only. */
 import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync } from "node:fs";
 import { createRequire } from "node:module";
-import { isAbsolute, join, relative, sep } from "node:path";
+import { basename, isAbsolute, join, relative, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 export const packageRoot = realpathSync(fileURLToPath(new URL("..", import.meta.url)));
 
-/** An error with the reason that setup_runtime.mjs reports. */
-export const failure = (reason, message) => Object.assign(new Error(message), { reason });
+/** An error with the reason that setup_runtime.mjs reports and, where the reason's own advice does not fit, the next step. */
+export const failure = (reason, message, next) => Object.assign(new Error(message), { reason, next });
 
 // Each library that writes a deliverable makes a small one in memory. One line per library.
 const libraryProbes = {
@@ -42,7 +42,7 @@ export function packageConfiguration(root = packageRoot) {
   const locked = lock?.packages?.[""];
   const sorted = (dependencies) => JSON.stringify(Object.entries(dependencies ?? {}).sort());
   if (locked?.name !== manifest.name || locked.version !== manifest.version || sorted(locked.dependencies) !== sorted(manifest.dependencies)) {
-    throw failure("package_invalid", "package.json and package-lock.json disagree; restore the package's matching lockfile");
+    throw failure("package_invalid", "package.json and package-lock.json disagree");
   }
   for (const [name, version] of Object.entries(manifest.dependencies ?? {})) {
     if (!/^\d+\.\d+\.\d+(?:-[\w.-]+)?$/.test(version) || lock.packages[`node_modules/${name}`]?.version !== version) {
@@ -126,9 +126,21 @@ function verifyPackages(lock) {
   if (bundled.length) throw failure("runtime_outdated", `Dependency SKILL.md files would be discovered as extra skills (${bundled.length} found)`);
 }
 
-/** Work directories of runtime_install.mjs: of an install in progress, or left by a killed one. */
-export const stagingName = /^\.runtime-staging-\w+$/;
-export const stagingDirectories = () => readdirSync(packageRoot).filter((name) => stagingName.test(name)).map((name) => join(packageRoot, name));
+/** The file that runtime_install.mjs writes first into each of its work directories. A name shows where a directory is, not who made it. */
+export const stagingMarker = ".made-by-setup_runtime";
+const stagingName = /^\.runtime-staging-[A-Za-z0-9]{6}$/;
+export function madeByInstall(path) {
+  try {
+    return stagingName.test(basename(path)) && lstatSync(path).isDirectory() && lstatSync(join(path, stagingMarker)).isFile();
+  } catch { return false; } // absent, or closed to this user
+}
+/** Work directories of an install in progress or of a killed one, and whatever else has such a name. */
+export function stagingEntries() {
+  const paths = readdirSync(packageRoot).filter((name) => stagingName.test(name)).map((name) => join(packageRoot, name));
+  return { made: paths.filter(madeByInstall), others: paths.filter((path) => !madeByInstall(path)) };
+}
+// A new runtime is checked there without starting its browser, which starts once: in the package it will serve.
+const staged = madeByInstall(packageRoot);
 
 /** Missing dependency code is a missing runtime, which an install restores; a missing script of this package is not. */
 function missingModuleReason(error) {
@@ -136,11 +148,13 @@ function missingModuleReason(error) {
   return String(error.url).startsWith(pathToFileURL(join(packageRoot, "scripts", sep)).href) ? "package_invalid" : "runtime_missing";
 }
 
-/** Starts the package's browser as every render and export does, renders a page, and reads from the browser itself that its sandbox is on. */
+/** Starts the package's browser as every render and export does, renders a page, and reads from the browser itself that its sandbox is on. In a staging directory it only finds the browser. */
 async function probeBrowser() {
   let browser, launcher;
   try {
     launcher = await import("./browser_runtime.mjs"); // loads the packages verified above
+    launcher.requireBrowserFile();
+    if (staged) return launcher.browserPath;
     browser = await launcher.launchBrowser();
     const page = await browser.newPage({ viewport: { width: 320, height: 180 } });
     await page.setContent("<!doctype html><title>Deck Studio runtime check</title><p>Ready</p>");
@@ -150,8 +164,8 @@ async function probeBrowser() {
     const disabled = / --[a-z-]*sandbox\b/.exec(await page.locator("#command_line").textContent());
     if (disabled) throw failure("package_invalid", `This package's launcher started Chrome for Testing with${disabled[0]}`);
   } catch (error) {
-    const refused = launcher?.sandboxRefused(error.message) && "sandbox_refused";
-    throw failure(missingModuleReason(error) ?? error.reason ?? (refused || "launch_failed"), `Chrome for Testing could not render the probe: ${error.message}`);
+    const unstarted = launcher?.sandboxRefused(error.message) ? "sandbox_refused" : "launch_failed";
+    throw failure(missingModuleReason(error) ?? error.reason ?? unstarted, `Chrome for Testing could not render the probe: ${error.message}`);
   } finally {
     await browser?.close().catch(() => {});
   }
@@ -174,7 +188,7 @@ export async function checkRuntime() {
     versions[name] = lock.packages[`node_modules/${name}`].version;
   }
   const chromium = await probeBrowser();
-  const probes = { chromium: "rendered", sandbox: "on" };
+  const probes = staged ? { chromium: "present" } : { chromium: "rendered", sandbox: "on" };
   for (const [name, probe] of Object.entries(libraryProbes)) {
     try { await probe(require(name)); } catch (error) {
       throw failure(missingModuleReason(error) ?? "probe_failed", `${name} probe failed: ${error.message}`);
@@ -182,7 +196,10 @@ export async function checkRuntime() {
     probes[name] = "created";
   }
   const result = { ready: true, package: packageRoot, versions, chromium, probes };
-  const staging = stagingDirectories();
-  if (staging.length) result.note = `An install is running or was killed; the next --install removes what it left: ${staging.join(", ")}`;
+  const { made, others } = stagingEntries();
+  const notes = [];
+  if (made.length) notes.push(`An install is running or was killed; the next --install removes what it left: ${made.join(", ")}.`);
+  if (others.length) notes.push(`Not marked as made by an install, so every install leaves it for you to decide: ${others.join(", ")}.`);
+  if (notes.length) result.note = notes.join(" ");
   return result;
 }

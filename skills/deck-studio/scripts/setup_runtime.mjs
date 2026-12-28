@@ -6,16 +6,15 @@ import { checkRuntime, failure, packageRoot } from "./runtime_check.mjs";
 import { installRuntime } from "./runtime_install.mjs";
 
 const install = "Run setup_runtime.mjs --install; it downloads the locked packages and Chrome for Testing into this package.";
-const rebuild = "Only once diagnosis shows damaged runtime files, --rebuild replaces them.";
 const nextSteps = {
   runtime_missing: install,
   runtime_outdated: install,
   sandbox_refused: "Stop for the host administrator: the operating system refused Chromium's sandbox. Do not retry through another launcher, privilege or sandbox setting.",
-  unsupported_node: "Stop: run setup with Node.js 24.x (24.24.0 or later) or 26.x (26.15.1 or later).",
-  package_invalid: "Stop for diagnosis of the reported package error.",
-  launch_failed: `Stop for diagnosis: Chrome for Testing is present but did not run; the error carries its output, or the operating system's refusal to start it. ${rebuild}`,
-  probe_failed: `Stop for diagnosis: a library that writes PDF or PowerPoint files failed in memory. ${rebuild}`,
-  install_failed: "Stop for diagnosis: correct the reported error, then rerun --install.",
+  unsupported_node: "Stop: run the same command with a supported Node.js.",
+  package_invalid: "Stop for diagnosis of the reported package error; neither --install nor --rebuild changes it.",
+  launch_failed: "Stop for diagnosis: Chrome for Testing is present but did not run; the error carries its output, or the operating system's refusal to start it.",
+  probe_failed: "Stop for diagnosis: a library that writes PDF or PowerPoint files failed in memory.",
+  install_failed: "Stop for diagnosis: correct the reported error, then run the same command again.",
   usage_error: "Run --help for the available modes.",
 };
 
@@ -37,12 +36,15 @@ const help = `Usage: node setup_runtime.mjs --check | --install | --rebuild
            15 minutes and then use what it left. The new runtime is prepared
            beside the current one with npm ci (lifecycle scripts off; this
            Node.js runs its own npm or, failing that, the first on PATH) and
-           Chrome for Testing, checked, moved into place and checked again.
-           Needs npm and network access. A failure before the move reports
-           install_failed and leaves the current runtime as it was.
---rebuild  Install a new runtime even when the check finds the right versions.
-           Only for files that diagnosis has shown to be damaged. Refused after
-           sandbox_refused, which no reinstall changes.
+           Chrome for Testing. All but the start of its browser is checked
+           there; then it is moved into place and gets the full check.
+           Needs npm and network access, and a package that can be written. A
+           failure before the move reports install_failed and leaves the
+           current runtime as it was. An install that was killed is cleaned up
+           by the next one, which first puts back a runtime it had moved aside.
+--rebuild  Also replace a runtime that reads as ready, launch_failed or
+           probe_failed. Only for files that diagnosis has shown to be damaged.
+           Returns any other check result unchanged, sandbox_refused included.
 
 JSON results go to stdout; install progress goes to stderr. Exit 0 means ready.
 Run from any working directory. Does not install skills, edit host configuration
@@ -54,16 +56,20 @@ const args = process.argv.slice(2);
 if (args.length === 1 && ["--help", "-h"].includes(args[0])) {
   console.log(help);
 } else {
-  let result;
+  let result, next;
   try {
-    if (args.length !== 1 || !Object.hasOwn(modes, args[0])) throw failure("usage_error", "Choose exactly one of --check, --install or --rebuild; --help names their effects");
+    if (args.length !== 1 || !Object.hasOwn(modes, args[0])) throw failure("usage_error", "Exactly one of --check, --install or --rebuild is required");
     result = await modes[args[0]]();
     if (!result.ready) process.exitCode = 1;
   } catch (error) {
     // An unclassified error is the host's: stop for diagnosis, never "missing".
     result = { ready: false, package: packageRoot, reason: error.reason ?? "package_invalid", error: error.message };
+    next = error.next;
     process.exitCode = error.signal ? 128 + constants.signals[error.signal] : 1;
   }
-  if (!result.ready) result.next = nextSteps[result.reason];
+  if (!result.ready) result.next = next ?? nextSteps[result.reason];
+  if (["launch_failed", "probe_failed"].includes(result.reason)) {
+    result.next += result.reinstalled ? " Its files are new, so --rebuild would not help." : " Only once diagnosis shows damaged runtime files, --rebuild replaces them.";
+  }
   console.log(JSON.stringify(result, null, 2));
 }

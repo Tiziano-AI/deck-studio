@@ -1,24 +1,38 @@
 /**
  * Installs this package's runtime. One install runs at a time. It prepares a complete new runtime
- * in a directory beside the current one, and moves it into place only after the new one's own check.
+ * in a directory beside the current one, and moves it into place only once everything but the start
+ * of its browser has been checked there.
  */
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { closeSync, copyFileSync, cpSync, lstatSync, mkdtempSync, openSync, realpathSync, renameSync, rmSync, statSync } from "node:fs";
+import { accessSync, closeSync, constants, copyFileSync, cpSync, existsSync, lstatSync, mkdtempSync, openSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, delimiter, dirname, isAbsolute, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { bundledSkillFiles, packageConfiguration, packageRoot, requireSupportedNode, stagingDirectories, stagingName } from "./runtime_check.mjs";
+import { bundledSkillFiles, failure, madeByInstall, packageConfiguration, packageRoot, requireSupportedNode, stagingEntries, stagingMarker } from "./runtime_check.mjs";
 
 // Ships empty and stays empty: the lock is a transaction that never writes. A host that compares
 // the package with its source finds nothing added.
 const lockPath = join(packageRoot, ".runtime-install.sqlite");
+const live = join(packageRoot, "node_modules");
 const sqliteBusy = 5;
 const stopSignals = ["SIGINT", "SIGTERM", "SIGHUP"];
-// Results that send an agent to --install, and the only ones it repairs.
+// The check results that --install and --rebuild act on. Neither changes anything after another one.
 const repairable = ["runtime_missing", "runtime_outdated"];
-// Results of a complete runtime that does not work on this host. It is installed all the same:
-// a discarded one would read as missing and send every agent to download it again.
-const hostFailures = ["sandbox_refused", "launch_failed", "probe_failed"];
+const rebuildable = ["ready", ...repairable, "launch_failed", "probe_failed"];
+
+/** Remembers what lies at these paths. The function it returns throws once any of it has been replaced. */
+function remember(...paths) {
+  const identity = () => paths.map((path) => {
+    const { dev, ino } = lstatSync(path, { bigint: true });
+    return `${dev}:${ino}`;
+  }).join();
+  const first = identity();
+  return () => {
+    let now;
+    try { now = identity(); } catch { /* gone */ }
+    if (now !== first) throw failure("install_failed", `${paths[0]} was replaced during this install`, "Run --check on the package that is there now.");
+  };
+}
 
 /**
  * Waits for this package's install lock: an exclusive SQLite transaction on a file that is never
@@ -26,14 +40,12 @@ const hostFailures = ["sandbox_refused", "launch_failed", "probe_failed"];
  */
 async function takeLock(stop, waitMs) {
   const { DatabaseSync } = await import("node:sqlite"); // not at the top: an unsupported Node.js can lack it
-  const identity = () => [packageRoot, lockPath].map((path) => {
-    const { dev, ino } = lstatSync(path, { bigint: true });
-    return `${dev}:${ino}`;
-  }).join();
+  accessSync(packageRoot, constants.W_OK); // SQLite would name a closed directory only as a read-only database
   // Create the file first, so that its identity is known before SQLite opens it. Never open it again
   // while the lock is held: closing any descriptor of a file drops this process's locks on it.
   closeSync(openSync(lockPath, "a"));
-  const locked = identity();
+  // A host can replace the package directory meanwhile; the lock then covers nothing at this path.
+  const requireSamePackage = remember(packageRoot, lockPath);
   const database = new DatabaseSync(lockPath, { timeout: 0 });
   const deadline = performance.now() + waitMs;
   try {
@@ -43,7 +55,7 @@ async function takeLock(stop, waitMs) {
         if ((error.errcode & 0xff) !== sqliteBusy) throw new Error(`Cannot lock ${lockPath}: ${error.message}`);
       }
       if (performance.now() >= deadline) {
-        throw new Error(`Another runtime install still holds ${lockPath}; rerun --install after it finishes, or stop it first if it hangs (lsof names its process)`);
+        throw failure("install_failed", `Another runtime install still holds ${lockPath} (lsof names its process)`, "Run the same command again once that install has finished; stop that one first only if it hangs.");
       }
       if (!waiting) process.stderr.write(`Waiting for another runtime install to release ${lockPath}.\n`);
       await sleep(500);
@@ -52,40 +64,28 @@ async function takeLock(stop, waitMs) {
     database.close();
     throw error;
   }
-  return {
-    release: () => database.close(),
-    /** A host can replace the package directory meanwhile; the lock then covers nothing at this path. */
-    requireSamePackage() {
-      let now;
-      try { now = identity(); } catch { /* gone */ }
-      if (now !== locked) throw new Error(`${packageRoot} was replaced during this install; rerun --check there`);
-    },
-  };
+  return { release: () => database.close(), requireSamePackage };
 }
 
-/** The only recursive delete: a staging directory directly inside this package. A failure leaves it for a later install. */
-export function removeStaging(path) {
-  try {
-    if (!stagingName.test(basename(path)) || path !== join(packageRoot, basename(path)) || !lstatSync(path).isDirectory()) {
-      throw new Error("not a staging directory of this package");
+/**
+ * Removes a staging directory that an install made in this package. One that ended between its two
+ * renames left the previous runtime there and none in place: that one goes back first, and if it
+ * cannot, the directory stays. This is the only recursive delete.
+ */
+export function clearStaging(path) {
+  if (path !== join(packageRoot, basename(path)) || !madeByInstall(path)) throw new Error(`No install made this directory in this package: ${path}`);
+  const previous = join(path, "previous_node_modules");
+  if (existsSync(previous) && !existsSync(live)) {
+    try { renameSync(previous, live); } catch (error) {
+      throw new Error(`The previous runtime could not be moved back and is kept in ${path}, from where the next install restores it: ${error.message}`);
     }
-    rmSync(path, { recursive: true, force: true, maxRetries: 3 });
-  } catch (error) {
-    if (error.code !== "ENOENT") process.stderr.write(`Warning: ${path} was not removed (${error.message}); a later install tries again.\n`);
   }
-}
-
-/** Two renames; when the second one fails, the current runtime is moved back. */
-export function swapRuntime(staging) {
-  const live = join(packageRoot, "node_modules");
-  const previous = join(staging, "previous_node_modules");
-  let moved = false;
-  try { renameSync(live, previous); moved = true; } catch (error) { if (error.code !== "ENOENT") throw error; }
-  try { renameSync(join(staging, "node_modules"), live); } catch (error) {
-    try { if (moved) renameSync(previous, live); } catch (rollback) {
-      throw new Error(`Could not move the new runtime into place (${error.message}) or the previous one back (${rollback.message}); rerun --install`);
-    }
-    throw new Error(`Could not move the new runtime into place (${error.message}); the previous one is unchanged`);
+  const remove = (target) => rmSync(target, { recursive: true, force: true, maxRetries: 3 });
+  try {
+    for (const name of readdirSync(path)) if (name !== stagingMarker) remove(join(path, name));
+    remove(path); // the marker last, so that a deletion cut short still shows whose it was
+  } catch (error) {
+    process.stderr.write(`Warning: ${path} was not removed (${error.message}); a later install tries again.\n`);
   }
 }
 
@@ -100,7 +100,7 @@ export function npmEntry(execPath = process.execPath, searchPath = process.env.P
       if (/\.[cm]?js$/.test(entry) && statSync(entry).isFile()) return entry; // not a shell shim
     } catch { /* absent, or closed to this user */ }
   }
-  throw new Error(`Cannot find npm's JavaScript entry beside ${execPath} or on PATH; install npm with this Node.js`);
+  throw failure("install_failed", `Cannot find npm's JavaScript entry beside ${execPath} or on PATH`, "Install npm with this Node.js, then run the same command again.");
 }
 
 /**
@@ -142,35 +142,39 @@ async function freshCheck(root, stop) {
   return { ready: false, package: root, reason: "install_failed", error: `The runtime check reported no result (${ending})` };
 }
 
-async function prepare(staging, npmCli, stop) {
+async function prepare(staging, stop) {
   for (const name of ["package.json", "package-lock.json"]) copyFileSync(join(packageRoot, name), join(staging, name));
   cpSync(join(packageRoot, "scripts"), join(staging, "scripts"), { recursive: true });
   // --prefix: if this process is killed and the next install removes the directory under a running
   // npm, npm would otherwise search upwards and empty this package's own node_modules.
-  await runStep("npm ci", [npmCli, "ci", "--prefix", staging, "--ignore-scripts", "--omit=dev", "--no-audit", "--no-fund"], staging, stop);
+  await runStep("npm ci", [npmEntry(), "ci", "--prefix", staging, "--ignore-scripts", "--omit=dev", "--no-audit", "--no-fund"], staging, stop);
+  packageConfiguration(staging); // refuses a linked node_modules, through which the next line would delete
   for (const path of bundledSkillFiles(staging)) rmSync(path);
   await runStep("The Chrome for Testing download", [join(staging, "scripts", "install_browser.mjs")], staging, stop);
   const { ready, reason, error } = await freshCheck(staging, stop);
-  if (!ready && !hostFailures.includes(reason)) throw new Error(`The new runtime failed its check and was not installed (${reason}: ${error})`);
+  if (!ready) throw new Error(`The new runtime failed its check and was not installed (${reason}: ${error})`);
 }
 
-async function installHoldingLock(lock, rebuild, npmCli, stop) {
-  lock.requireSamePackage();
-  for (const path of stagingDirectories()) removeStaging(path);
+async function installHoldingLock(requireSamePackage, rebuild, stop) {
+  requireSamePackage();
+  for (const path of stagingEntries().made) clearStaging(path);
   // Another install may have finished while this one waited.
   const before = await freshCheck(packageRoot, stop);
-  if (rebuild ? before.reason === "sandbox_refused" : !repairable.includes(before.reason)) return { ...before, reinstalled: false };
+  if (!(rebuild ? rebuildable : repairable).includes(before.reason ?? "ready")) return { ...before, reinstalled: false };
   process.stderr.write(`${rebuild ? "Rebuilding the runtime" : `${before.reason}: ${before.error}`}; preparing a new one beside the current one.\n`);
   const staging = mkdtempSync(join(packageRoot, ".runtime-staging-"));
+  writeFileSync(join(staging, stagingMarker), "setup_runtime.mjs made this directory; its next --install removes it.\n");
+  const requireSameStaging = remember(staging);
   try {
-    await prepare(staging, npmCli ?? npmEntry(), stop);
-    lock.requireSamePackage();
-    swapRuntime(staging);
-  } catch (error) {
-    if (!stop.aborted) lock.requireSamePackage(); // a replaced package explains any other failure
-    throw error;
+    await prepare(staging, stop);
+    requireSamePackage();
+    if (existsSync(live)) renameSync(live, join(staging, "previous_node_modules"));
+    renameSync(join(staging, "node_modules"), live);
   } finally {
-    removeStaging(staging); // with the previous runtime, once swapped
+    // In a replaced package nothing is this install's to delete. That also explains any failure above.
+    requireSamePackage();
+    requireSameStaging();
+    clearStaging(staging);
   }
   const after = await freshCheck(packageRoot, stop);
   if (repairable.includes(after.reason)) throw new Error(`The new runtime fails its check once in place (${after.reason}: ${after.error})`);
@@ -178,22 +182,24 @@ async function installHoldingLock(lock, rebuild, npmCli, stop) {
 }
 
 /**
- * Installs a missing or outdated runtime and returns its check. Any other state is returned
- * unchanged, unless `rebuild` asks for a new runtime regardless. Tests supply `npmCli` and `waitMs`.
+ * Installs a missing or outdated runtime and returns its check. `rebuild` also replaces one that is
+ * ready or fails to run. Any other state is returned unchanged. A test shortens `waitMs`.
  */
-export async function installRuntime({ rebuild = false, npmCli, waitMs = 15 * 60 * 1000 } = {}) {
+export async function installRuntime({ rebuild = false, waitMs = 15 * 60 * 1000 } = {}) {
   requireSupportedNode();
   packageConfiguration();
   const stop = new AbortController();
-  const onSignal = (signal) => stop.abort(Object.assign(new Error(`Interrupted by ${signal}`), { signal }));
+  const onSignal = (signal) => stop.abort(Object.assign(new Error(`Interrupted by ${signal}`), { signal, next: "Run the same command again to start over." }));
   for (const signal of stopSignals) process.on(signal, onSignal);
   let lock;
   try {
     lock = await takeLock(stop.signal, waitMs);
-    return await installHoldingLock(lock, rebuild, npmCli, stop.signal);
+    return await installHoldingLock(lock.requireSamePackage, rebuild, stop.signal);
   } catch (error) {
     // Never "missing" or "outdated", which would send an agent back into --install.
-    throw Object.assign(error, { reason: "install_failed" });
+    const unwritable = ["EACCES", "EPERM", "EROFS"].includes(error.code) && error.path?.startsWith(packageRoot);
+    if (unwritable) error.next = "This copy of the package cannot be written here. Make a copy that you can write, and run the same command in that one.";
+    throw Object.assign(error, { reason: "install_failed", signal: stop.signal.reason?.signal });
   } finally {
     lock?.release();
     for (const signal of stopSignals) process.off(signal, onSignal);

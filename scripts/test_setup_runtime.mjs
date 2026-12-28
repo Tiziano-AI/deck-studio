@@ -1,15 +1,15 @@
 /**
- * Runtime setup as real processes on throwaway packages: the real scripts and manifest and part of
- * the real lockfile, with local stand-ins for the installed packages, npm and the browser download.
+ * Runtime setup as an agent runs it, on throwaway packages: the real command, scripts and manifest and
+ * part of the real lockfile, with local stand-ins for the installed packages, npm and the browser download.
  */
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import {
-  chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync,
+  chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync,
   realpathSync, renameSync, rmSync, symlinkSync, writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
+import { constants, tmpdir } from "node:os";
 import { delimiter, dirname, join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -23,6 +23,8 @@ const lockFile = ".runtime-install.sqlite";
 const nested = "node_modules/cliui/node_modules/string-width"; // a real transitive package in a nested place
 const extraSkill = "node_modules/playwright-core/lib/SKILL.md";
 const pdfLibrary = "node_modules/pdf-lib/cjs/api.js";
+const marker = ".made-by-setup_runtime"; // what an install writes into its own staging directory
+const limit = 60000; // for one command and for one test: a fault must fail, not hang
 
 // Like the real packages, entries load further files, as ES modules and as CommonJS.
 const packageSources = {
@@ -70,14 +72,18 @@ function writeFiles(root, files) {
 }
 
 const chromePath = (root) => join(root, "node_modules/playwright-core/.local-browsers/chrome", browserVersion, "chrome");
+// Records its starts beside itself, so that the record moves with it.
+const chromeStarts = (root) => readFileSync(`${chromePath(root)}.log`, "utf8").split("\n").slice(0, -1);
 const chromeScript = ({ version = browserVersion, versionError = "", launchError = "" } = {}) => `#!/bin/sh
+echo "$1" >> "$0.log"
 if [ "$1" = "--version" ]; then echo "Google Chrome for Testing ${version}"; echo "${versionError}" >&2; exit ${versionError ? 127 : 0}; fi
 echo "${launchError}" >&2; exit ${launchError ? 1 : 0}
 `;
 
 /**
  * A package with a complete runtime, unless `runtime` is false or a `stray` package outdates it.
- * Its download stand-in installs a browser that behaves as `download` says; the npm stand-in reads `npm` from a file that a test can rewrite between runs.
+ * Its download stand-in installs a browser that behaves as `download` says, or none for false. The
+ * npm stand-in is the one on PATH, and reads `npm` from a file that a test can rewrite between runs.
  */
 function fixture(t, { runtime = true, stray = false, chrome, download = chrome, npm = {} } = {}) {
   const parent = realpathSync(mkdtempSync(join(tmpdir(), "decks-setup-test-")));
@@ -100,7 +106,7 @@ import { browserRoot, browserVersion } from "./browser_contract.mjs";
 const browserPath = computeExecutablePath({ cacheDir: browserRoot, buildId: browserVersion });
 appendFileSync(${JSON.stringify(join(parent, "downloads.log"))}, browserPath + "\\n");
 mkdirSync(dirname(browserPath), { recursive: true });
-writeFileSync(browserPath, ${JSON.stringify(chromeScript(download))}, { mode: 0o755 });
+${download === false ? "" : `writeFileSync(browserPath, ${JSON.stringify(chromeScript(download))}, { mode: 0o755 });`}
 `);
   if (runtime) {
     writeFiles(root, runtimeFiles(lock));
@@ -115,13 +121,18 @@ writeFileSync(browserPath, ${JSON.stringify(chromeScript(download))}, { mode: 0o
     npmRuns: () => lines("npm.log").map((line) => JSON.parse(line)),
     downloads: () => lines("downloads.log"),
     signals: () => lines("signals.log"),
-    /** `hold`: wait for the file "go" before writing; `stubborn`: also ignore stop signals, as its child always does. */
-    setNpm: (options) => writeFileSync(join(parent, "npm.json"), JSON.stringify({ files: { ...runtimeFiles(lock), [extraSkill]: "a dependency's skill" }, omit: [], exitCode: 0, ...options })),
+    /**
+     * `changed`: other contents, or undefined for a file left out; `linked`: node_modules is a link to a directory elsewhere;
+     * `hold`: wait for the file "go" before writing; `stubborn`: also ignore stop signals, as its child always does.
+     */
+    setNpm: ({ changed, ...options }) => writeFileSync(join(parent, "npm.json"), JSON.stringify({ files: { ...runtimeFiles(lock), [extraSkill]: "a dependency's skill", ...changed }, exitCode: 0, ...options })),
     leftovers: () => readdirSync(root).filter((name) => name.startsWith(".runtime-") && !name.startsWith(lockFile)),
   };
   value.setNpm(npm);
   writeFileSync(join(parent, "npm-cli.cjs"), npmStandIn);
-  writeFileSync(join(parent, "driver.mjs"), driver);
+  for (const directory of ["path", "bin"]) mkdirSync(join(parent, directory));
+  symlinkSync("../npm-cli.cjs", join(parent, "path/npm"));
+  symlinkSync(process.execPath, join(parent, "bin/node"));
   return value;
 }
 
@@ -143,8 +154,11 @@ const timer = setInterval(() => {
   let root = prefix > 0 ? process.argv[prefix + 1] : cwd;
   if (prefix < 0) while (!fs.existsSync(join(root, "package.json")) && !fs.existsSync(join(root, "node_modules"))) root = dirname(root);
   fs.rmSync(join(root, "node_modules"), { recursive: true, force: true });
+  if (config.linked) {
+    fs.symlinkSync(join(__dirname, "elsewhere/node_modules"), join(root, "node_modules"));
+    root = join(__dirname, "elsewhere");
+  }
   for (const [path, content] of Object.entries(config.files)) {
-    if (config.omit.includes(path)) continue;
     fs.mkdirSync(dirname(join(root, path)), { recursive: true });
     fs.writeFileSync(join(root, path), content);
   }
@@ -152,15 +166,8 @@ const timer = setInterval(() => {
 }, 25);
 `;
 
-const driver = `import { pathToFileURL } from "node:url";
-const [root, npmCli, options] = process.argv.slice(2);
-const { installRuntime } = await import(pathToFileURL(root + "/scripts/runtime_install.mjs"));
-try { console.log(JSON.stringify(await installRuntime({ npmCli, ...JSON.parse(options) }))); }
-catch (error) { console.log(JSON.stringify({ ready: false, reason: error.reason, error: error.message, signal: error.signal })); }
-`;
-
-function start(args) {
-  const child = spawn(process.execPath, args, { stdio: ["ignore", "pipe", "pipe"] });
+function start(args, env = process.env) {
+  const child = spawn(process.execPath, args, { env, timeout: limit, killSignal: "SIGKILL", stdio: ["ignore", "pipe", "pipe"] });
   const run = { child, stdout: "", stderr: "" };
   child.stdout.on("data", (chunk) => { run.stdout += chunk; });
   child.stderr.on("data", (chunk) => { run.stderr += chunk; });
@@ -171,9 +178,21 @@ function start(args) {
   }));
   return run;
 }
-const startInstall = ({ root, parent }, options = {}) => start([join(parent, "driver.mjs"), root, join(parent, "npm-cli.cjs"), JSON.stringify(options)]);
-const install = async (value, options) => (await startInstall(value, options).done).result;
-const check = async ({ root }) => (await start([join(root, "scripts/setup_runtime.mjs"), "--check"]).done).result;
+/** Runs first in the command's own process, not in those it starts. */
+const preload = (source) => ["--import", `data:text/javascript,${encodeURIComponent(source)}`];
+/** `fault` runs before each such call of the command, with the same paths. */
+const before = (call, fault) => preload(`import fs from "node:fs"; import { syncBuiltinESMExports } from "node:module";
+const real = fs.${call}; fs.${call} = (...values) => { (${fault})(...values); return real(...values); }; syncBuiltinESMExports();`);
+const kill = 'process.kill(process.pid, "SIGKILL")';
+const refuseRename = 'throw Object.assign(new Error("EACCES: refused, rename " + from), { code: "EACCES" })';
+/** The command, on a Node.js that has no npm of its own beside it. */
+const startSetup = ({ root, parent }, mode, preloads = []) => start([
+  ...preload(`process.execPath = ${JSON.stringify(join(parent, "bin/node"))};`), ...preloads, join(root, "scripts/setup_runtime.mjs"), mode,
+], { ...process.env, PATH: join(parent, "path") });
+const run = async (value, mode, preloads) => (await startSetup(value, mode, preloads).done).result;
+const install = (value, preloads) => run(value, "--install", preloads);
+const rebuild = (value, preloads) => run(value, "--rebuild", preloads);
+const check = (value) => run(value, "--check");
 
 async function until(probe, what) {
   for (const end = Date.now() + 30000; Date.now() < end; await sleep(25)) if (probe()) return;
@@ -184,15 +203,18 @@ const running = (pid) => { try { process.kill(pid, 0); return true; } catch { re
 /** An install whose npm is running and waits for the file "go"; later runs of npm do not wait. */
 async function heldInstall(t, { npm, ...options } = {}) {
   const value = fixture(t, { ...options, npm: { hold: true, ...npm } });
-  const holder = startInstall(value);
+  const holder = startSetup(value, "--install");
+  const held = [];
   t.after(async () => {
     holder.child.kill("SIGKILL");
+    // Before waiting for the holder's output to close, which an npm that outlived it keeps open.
+    for (const one of held) try { process.kill(one, "SIGKILL"); } catch { /* gone */ }
     await holder.done;
-    // Only real pids: 0 would name this process's own group.
-    for (const one of value.npmRuns().flatMap(({ pid, child }) => [pid, child]).filter((pid) => pid > 1)) try { process.kill(one, "SIGKILL"); } catch { /* gone */ }
   });
-  await until(() => value.npmRuns().length === 1, "npm to start");
+  await until(() => value.npmRuns().length === 1 || holder.child.exitCode !== null, "npm to start");
+  assert.equal(value.npmRuns().length, 1, `the install ended without npm: ${holder.stdout}`);
   const [{ pid, child }] = value.npmRuns();
+  held.push(pid, child);
   value.setNpm({});
   return { ...value, holder, npm: pid, npmChild: child, go: () => writeFileSync(join(value.parent, "go"), "") };
 }
@@ -226,7 +248,7 @@ test("npm is found beside this Node.js, under it or on PATH, and a shell shim is
   assert.throws(() => npmEntry(join(base, "c/bin/node"), ""), /Cannot find npm/);
 });
 
-describe("--check", { concurrency: 4 }, () => {
+describe("--check", { concurrency: 4, timeout: limit }, () => {
   test("reports a complete runtime ready, and a leftover of a killed install only as a note", async (t) => {
     const value = fixture(t);
     const result = await check(value);
@@ -235,11 +257,11 @@ describe("--check", { concurrency: 4 }, () => {
     assert.equal(result.probes.sandbox, "on");
     assert.equal(result.versions["pdf-lib"], manifest.dependencies["pdf-lib"]);
     assert.equal(result.note, undefined);
-    writeFiles(value.root, { ".runtime-staging-a1B2c3/previous_node_modules/marker": "" });
+    writeFiles(value.root, { [`.runtime-staging-a1B2c3/${marker}`]: "", ".runtime-staging-backup/keep": "" });
     const noted = await check(value);
     assert.equal(noted.ready, true);
-    assert.match(noted.note, /\.runtime-staging-a1B2c3/);
-    assert.deepEqual(value.leftovers(), [".runtime-staging-a1B2c3"], "a check removes nothing");
+    assert.match(noted.note, /next --install removes [^.]*\.runtime-staging-a1B2c3\. Not marked as made by an install, [^.]*\.runtime-staging-backup\.$/s);
+    assert.deepEqual(value.leftovers(), [".runtime-staging-a1B2c3", ".runtime-staging-backup"], "a check removes nothing");
   });
 
   const write = (path, content) => ({ root }) => writeFiles(root, { [path]: content });
@@ -269,6 +291,7 @@ describe("--check", { concurrency: 4 }, () => {
     ["a browser that lacks a system library", chrome({ versionError: "libnss3.so: cannot open" }), "launch_failed", /exit 127.*libnss3/],
     ["a browser that stops while starting", chrome({ launchError: "libgbm.so.1: cannot open" }), "launch_failed", /libgbm/],
     ["a sandbox refused, in Chromium's words", chrome({ launchError: "FATAL:credentials.cc No usable sandbox!" }), "sandbox_refused", /No usable sandbox/],
+    ["a sandbox refused before the version is printed", chrome({ versionError: "FATAL:zygote_host_impl_linux.cc No usable sandbox!" }), "sandbox_refused", /exit 127.*No usable sandbox/],
     ["a sandbox refused, in Playwright's words", chrome({ launchError: "Chromium sandboxing failed!" }), "sandbox_refused", /sandboxing failed/],
     ["a launcher that no longer asks for the sandbox", ({ root }) => {
       const path = join(root, "scripts/browser_runtime.mjs");
@@ -286,6 +309,7 @@ describe("--check", { concurrency: 4 }, () => {
       assert.equal(result.reason, reason, result.error);
       assert.match(result.error, error);
       assert.ok(result.next);
+      assert.doesNotMatch(result.error, /--(install|rebuild|check)\b/, "the next step is named once, in `next`");
     });
   }
 
@@ -305,7 +329,7 @@ describe("--check", { concurrency: 4 }, () => {
   });
 });
 
-describe("--install", { concurrency: 4 }, () => {
+describe("--install and --rebuild", { concurrency: 4, timeout: limit }, () => {
   test("several at once download one runtime and all end ready", async (t) => {
     const value = fixture(t, { runtime: false });
     const results = await Promise.all(Array.from({ length: 5 }, () => install(value)));
@@ -313,6 +337,7 @@ describe("--install", { concurrency: 4 }, () => {
     assert.equal(results.filter(({ reinstalled }) => reinstalled).length, 1);
     assert.equal(value.npmRuns().length, 1);
     assert.equal(value.downloads().length, 1);
+    assert.deepEqual(value.npmRuns()[0].argv.slice(0, 3), ["ci", "--prefix", value.npmRuns()[0].cwd]);
     assert.equal(existsSync(join(value.root, extraSkill)), false, "a dependency's skill was left in place");
     assert.deepEqual(value.leftovers(), []);
     assert.equal(readFileSync(join(value.root, lockFile), "utf8"), "", "the lock file ships empty, so it must stay so");
@@ -320,7 +345,7 @@ describe("--install", { concurrency: 4 }, () => {
 
   test("a waiting install takes over from one killed outright, and the orphaned npm cannot reach the new runtime", async (t) => {
     const value = await heldInstall(t, { runtime: false });
-    const successor = startInstall(value);
+    const successor = startSetup(value, "--install");
     await until(() => successor.stderr.includes("Waiting for another runtime install"), "the second install to wait");
     value.holder.child.kill("SIGKILL");
     const { result } = await successor.done;
@@ -333,23 +358,25 @@ describe("--install", { concurrency: 4 }, () => {
     value.go();
     await until(() => !running(value.npm), "the orphaned npm to end");
     assert.equal(existsSync(join(value.root, "node_modules/.bin/successor")), true, "the orphan replaced the new runtime");
-    // What the orphan wrote is removed by the next install, which has nothing else to do.
-    assert.equal(value.leftovers().length, 1);
+    // What the orphan wrote again carries no marker, so it is only named.
+    const [rest] = value.leftovers();
     const next = await install(value);
-    assert.equal(next.ready, true, next.error);
-    assert.equal(next.reinstalled, false);
-    assert.deepEqual(value.leftovers(), []);
+    assert.deepEqual([next.ready, next.reinstalled], [true, false], next.error);
+    assert.ok(next.note.includes(rest), next.note);
   });
 
   test("a waiting install gives up at its limit or when interrupted, and leaves the running one alone", async (t) => {
     const value = await heldInstall(t, { runtime: false });
-    const impatient = await install(value, { waitMs: 100 });
+    // Only a call can shorten the wait.
+    const { result: impatient } = await start(["--input-type=module", "-e", `const { installRuntime } = await import(${JSON.stringify(pathToFileURL(join(value.root, "scripts/runtime_install.mjs")).href)});
+      await installRuntime({ waitMs: 100 }).catch(({ reason, message, next }) => console.log(JSON.stringify({ reason, message, next })));`]).done;
     assert.equal(impatient.reason, "install_failed");
-    assert.match(impatient.error, /Another runtime install still holds .*rerun --install after it finishes/);
-    const waiting = startInstall(value);
+    assert.match(impatient.message, /Another runtime install still holds /);
+    assert.match(impatient.next, /once that install has finished/);
+    const waiting = startSetup(value, "--install");
     await until(() => waiting.stderr.includes("Waiting for"), "the third install to wait");
     waiting.child.kill("SIGINT");
-    assert.equal((await waiting.done).result.signal, "SIGINT");
+    assert.equal((await waiting.done).code, 128 + constants.signals.SIGINT);
     value.go();
     const { result } = await value.holder.done;
     assert.equal(result.ready, true, result.error);
@@ -374,9 +401,9 @@ describe("--install", { concurrency: 4 }, () => {
     test(`${signal} ends ${stubborn ? "even an npm that ignores it" : "npm and what npm started"}, and the old runtime stays`, async (t) => {
       const value = await heldInstall(t, { npm: { stubborn }, stray: true });
       value.holder.child.kill(signal);
-      const { result } = await value.holder.done;
+      const { code, result } = await value.holder.done;
       assert.equal(result.reason, "install_failed");
-      assert.equal(result.signal, signal);
+      assert.equal(code, 128 + constants.signals[signal]);
       // It could have ended by itself: a check closes its browser when it is asked to stop, not when it is killed.
       if (stubborn) assert.deepEqual(value.signals(), [signal]);
       await until(() => !running(value.npm) && !running(value.npmChild), "npm and its child to end");
@@ -387,60 +414,181 @@ describe("--install", { concurrency: 4 }, () => {
     });
   }
 
-  test("stops without touching a package that replaced this one meanwhile", async (t) => {
-    const value = await heldInstall(t, { runtime: false });
-    renameSync(value.root, join(value.parent, "removed"));
-    writeFiles(value.root, { "package.json": "{}", "node_modules/marker": "the new version's own" });
-    value.go();
-    const { result } = await value.holder.done;
+  for (const what of ["package", "staging directory"]) {
+    test(`deletes nothing once another ${what} lies at the path of its own`, async (t) => {
+      const value = await heldInstall(t, { runtime: false });
+      const [{ cwd: staging }] = value.npmRuns();
+      renameSync(what === "package" ? value.root : staging, join(value.parent, "removed"));
+      if (what === "package") { // a copy, with the staging directory of the install that was running
+        cpSync(join(value.parent, "removed"), value.root, { recursive: true });
+        writeFiles(value.root, { "node_modules/marker": "the copy's own" });
+      }
+      writeFiles(staging, { keep: "" });
+      value.go();
+      const { result } = await value.holder.done;
+      assert.equal(result.reason, "install_failed");
+      assert.equal(result.error, `${what === "package" ? value.root : staging} was replaced during this install`);
+      assert.match(result.next, /Run --check/);
+      assert.equal(existsSync(join(staging, "keep")), true);
+      if (what === "package") assert.deepEqual(readdirSync(join(value.root, "node_modules")), ["marker"]);
+    });
+  }
+
+  for (const [label, options, error] of [
+    ["npm failed", { npm: { exitCode: 3 } }, /npm ci failed \(exit 3\)/],
+    ["lacks a file", { npm: { changed: { "node_modules/playwright-core/lib/core.js": undefined } } }, /was not installed \(runtime_missing: .*core\.js/],
+    ["has a broken library", { npm: { changed: { [pdfLibrary]: 'throw new Error("broken");' } } }, /was not installed \(probe_failed: pdf-lib .*broken/],
+    ["lacks the browser", { download: false }, /was not installed \(runtime_missing: .*Chrome for Testing/],
+    ["is a link", { npm: { linked: true } }, /not a symlink/],
+  ]) {
+    test(`a new runtime that ${label} is not installed, and the working one stays`, async (t) => {
+      const value = fixture(t, options);
+      const result = await rebuild(value);
+      assert.equal(result.reason, "install_failed", result.error);
+      assert.match(result.error, error);
+      assert.deepEqual(value.leftovers(), []);
+      if (options.npm?.linked) assert.equal(existsSync(join(value.parent, "elsewhere", extraSkill)), true, "deleted through the link");
+      assert.equal((await check(value)).ready, true);
+    });
+  }
+
+  test("a new browser that this host cannot run starts once, in place, and later installs only say why", async (t) => {
+    for (const [download, reason, afresh, later] of [
+      [{ launchError: "libgbm.so.1: cannot open" }, "launch_failed", /--rebuild would not help/, /--rebuild replaces/],
+      [{ launchError: "No usable sandbox!" }, "sandbox_refused", /host administrator/, /host administrator/],
+    ]) {
+      const value = fixture(t, { runtime: false, download });
+      const first = await install(value);
+      assert.deepEqual([first.reason, first.reinstalled], [reason, true], first.error);
+      assert.match(first.next, afresh);
+      assert.deepEqual(chromeStarts(value.root), ["--version", "--headless"]);
+      const second = await install(value);
+      assert.deepEqual([second.reason, second.reinstalled], [reason, false], second.error);
+      assert.match(second.next, later);
+      assert.equal(value.downloads().length, 1);
+    }
+  });
+
+  test("a new browser of another version is an install that failed, never a reason for the next one", async (t) => {
+    const result = await install(fixture(t, { runtime: false, download: { version: "160.0.8195.18" } }));
     assert.equal(result.reason, "install_failed");
-    assert.match(result.error, /was replaced during this install/);
-    assert.deepEqual(readdirSync(join(value.root, "node_modules")), ["marker"]);
+    assert.match(result.error, /once in place \(runtime_outdated: .*160\.0\.8195\.18/);
+  });
+
+  test("--rebuild replaces a runtime that is ready or fails to run, which --install leaves alone", async (t) => {
+    const value = fixture(t);
+    for (const [damage, reason] of [
+      [() => {}, undefined],
+      [() => writeFiles(value.root, { [pdfLibrary]: 'throw new Error("damaged");' }), "probe_failed"],
+      [() => writeFileSync(chromePath(value.root), chromeScript({ launchError: "damaged" })), "launch_failed"],
+    ]) {
+      damage();
+      const unchanged = await install(value);
+      assert.deepEqual([unchanged.reason, unchanged.reinstalled], [reason, false], unchanged.error);
+      const rebuilt = await rebuild(value);
+      assert.deepEqual([rebuilt.ready, rebuilt.reinstalled], [true, true], rebuilt.error);
+    }
+    assert.equal(value.npmRuns().length, 3);
+  });
+
+  test("--rebuild changes nothing where a new runtime cannot help", async (t) => {
+    for (const [damage, reason] of [
+      [({ root }) => writeFileSync(chromePath(root), chromeScript({ launchError: "No usable sandbox!" })), "sandbox_refused"],
+      [({ root }) => writeFileSync(chromePath(root), chromeScript({ versionError: "No usable sandbox!" })), "sandbox_refused"],
+      [({ root, parent }) => { renameSync(join(root, "node_modules/cliui"), join(parent, "cliui")); symlinkSync(join(parent, "cliui"), join(root, "node_modules/cliui")); }, "package_invalid"],
+    ]) {
+      const value = fixture(t);
+      damage(value);
+      const result = await rebuild(value);
+      assert.deepEqual([result.reason, result.reinstalled], [reason, false], result.error);
+      assert.deepEqual(value.npmRuns(), []);
+    }
+  });
+
+  test("a runtime moved aside by an install that was then killed is back before anything else is tried", async (t) => {
+    const value = fixture(t);
+    const killed = await startSetup(value, "--rebuild", before("renameSync", `(from, to) => { if (to.endsWith("/skill/node_modules")) ${kill}; }`)).done;
+    assert.equal(killed.signal, "SIGKILL");
+    assert.equal((await check(value)).reason, "runtime_missing");
+    value.setNpm({ exitCode: 3 }); // no new runtime can be had now
+    const result = await install(value);
+    assert.deepEqual([result.ready, result.reinstalled], [true, false], result.error);
+    assert.equal(value.npmRuns().length, 1);
     assert.deepEqual(value.leftovers(), []);
   });
 
-  test("a runtime that arrives incomplete is not installed, and the old one stays", async (t) => {
-    for (const [options, error] of [
-      [{ npm: { exitCode: 3 } }, /npm ci failed \(exit 3\)/],
-      [{ npm: { omit: ["node_modules/playwright-core/lib/core.js"] } }, /was not installed \(runtime_missing: .*core\.js/],
-      [{ download: { version: "160.0.8195.18" } }, /was not installed \(runtime_outdated: .*160\.0\.8195\.18/],
-    ]) {
-      const value = fixture(t, { ...options, stray: true });
-      const result = await install(value);
-      assert.equal(result.reason, "install_failed");
-      assert.match(result.error, error);
-      assert.equal(existsSync(join(value.root, "node_modules/stray/marker")), true);
-      assert.deepEqual(value.leftovers(), []);
-    }
-  });
-
-  test("a new browser that this host cannot run is installed once, and later installs only say why", async (t) => {
-    const value = fixture(t, { runtime: false, download: { launchError: "libgbm.so.1: cannot open" } });
-    for (const reinstalled of [true, false]) {
-      const result = await install(value);
-      assert.equal(result.reason, "launch_failed");
-      assert.match(result.error, /libgbm/);
-      assert.equal(result.reinstalled, reinstalled);
-    }
-    assert.equal(value.downloads().length, 1);
-  });
-
-  test("damaged files are replaced only by --rebuild, and a refused sandbox by neither", async (t) => {
+  test("what is left of an interrupted deletion is still known as an install's, and the next one removes it", async (t) => {
     const value = fixture(t);
-    writeFiles(value.root, { [pdfLibrary]: 'throw new Error("damaged");' });
-    const unchanged = await install(value);
-    assert.equal(unchanged.reason, "probe_failed");
-    assert.equal(unchanged.reinstalled, false);
-    const rebuilt = await install(value, { rebuild: true });
-    assert.equal(rebuilt.ready, true, rebuilt.error);
-    assert.equal((await install(value, { rebuild: true })).reinstalled, true, "a runtime that reads as ready can be damaged too");
-    writeFileSync(chromePath(value.root), chromeScript({ launchError: "No usable sandbox!" }));
-    for (const rebuild of [false, true]) {
-      const refused = await install(value, { rebuild });
-      assert.equal(refused.reason, "sandbox_refused");
-      assert.equal(refused.reinstalled, false);
+    const killed = await startSetup(value, "--rebuild", before("rmSync", `(path) => { if (/staging-\\w+$/.test(path)) ${kill}; }`)).done;
+    assert.equal(killed.signal, "SIGKILL");
+    const [rest] = value.leftovers();
+    assert.deepEqual(readdirSync(join(value.root, rest)), [marker]);
+    const next = await install(value);
+    assert.deepEqual([next.ready, next.reinstalled], [true, false], next.error);
+    assert.deepEqual(value.leftovers(), []);
+  });
+
+  for (const [label, options, mode, reinstalled] of [
+    ["--install on a working runtime", {}, "--install", false],
+    ["--install on a missing one", { runtime: false }, "--install", true],
+    ["--rebuild", {}, "--rebuild", true],
+  ]) {
+    test(`${label} leaves alone what no install made, whatever its name`, async (t) => {
+      const value = fixture(t, options);
+      const { root, parent } = value;
+      writeFiles(parent, { [`elsewhere/${marker}`]: "", "elsewhere/keep": "" });
+      writeFiles(root, { ".runtime-staging-backup/keep": "", ".runtime-staging-copied/previous_node_modules/keep": "", ".runtime-staging-forged/keep": "", ".runtime-staging-closed/keep": "" });
+      symlinkSync(join(parent, "elsewhere"), join(root, ".runtime-staging-linked"));
+      symlinkSync(join(parent, "elsewhere", marker), join(root, ".runtime-staging-forged", marker));
+      chmodSync(join(root, ".runtime-staging-closed"), 0o000);
+      const names = ["backup", "closed", "copied", "forged", "linked"].map((name) => `.runtime-staging-${name}`);
+      const result = await run(value, mode);
+      chmodSync(join(root, ".runtime-staging-closed"), 0o755); // so that the fixture can be removed
+      assert.deepEqual([result.ready, result.reinstalled], [true, reinstalled], result.error);
+      assert.deepEqual(value.leftovers().sort(), names);
+      for (const path of ["backup/keep", "closed/keep", "copied/previous_node_modules/keep", "forged/keep", "linked/keep"]) assert.equal(existsSync(join(root, `.runtime-staging-${path}`)), true, path);
+      for (const name of names) assert.ok(result.note.includes(name), result.note);
+    });
+  }
+
+  test("a runtime moved aside comes back when the new one cannot take its place, or is kept for the next install", async (t) => {
+    const value = fixture(t);
+    const once = await rebuild(value, before("renameSync", `(from) => { if (/staging-\\w+.node_modules$/.test(from)) ${refuseRename}; }`));
+    assert.equal(once.reason, "install_failed");
+    assert.match(once.error, /refused, rename/);
+    assert.deepEqual(value.leftovers(), []);
+    assert.equal((await check(value)).ready, true);
+    const both = await rebuild(value, before("renameSync", `(from, to) => { if (to.endsWith("/skill/node_modules")) ${refuseRename}; }`));
+    assert.equal(both.reason, "install_failed");
+    const [kept] = value.leftovers();
+    assert.ok(both.error.includes(`kept in ${join(value.root, kept)}`), both.error);
+    assert.equal(existsSync(join(value.root, kept, "previous_node_modules/pdf-lib")), true);
+    const next = await install(value);
+    assert.deepEqual([next.ready, next.reinstalled], [true, false], next.error);
+    assert.deepEqual(value.leftovers(), []);
+  });
+
+  test("a package that cannot be written asks for a copy that can", { skip: process.getuid?.() === 0 && "root writes everywhere" }, async (t) => {
+    for (const shipped of [true, false]) {
+      const value = fixture(t, { runtime: false });
+      if (shipped) writeFiles(value.root, { [lockFile]: "" });
+      chmodSync(value.root, 0o555);
+      const result = await install(value);
+      chmodSync(value.root, 0o755); // so that the fixture can be removed
+      assert.equal(result.reason, "install_failed");
+      assert.match(result.error, /EACCES/);
+      assert.match(result.next, /copy that you can write/);
     }
-    assert.equal(value.npmRuns().length, 2);
+  });
+
+  test("the browser download does not borrow the downloader of the runtime it replaces", async (t) => {
+    const { root } = fixture(t);
+    const staging = join(root, ".runtime-staging-a1B2c3");
+    mkdirSync(join(staging, "scripts"), { recursive: true });
+    for (const name of ["install_browser.mjs", "browser_contract.mjs"]) copyFileSync(join(skill, "scripts", name), join(staging, "scripts", name));
+    const { code, stderr } = await start([join(staging, "scripts/install_browser.mjs")]).done;
+    assert.equal(code, 1);
+    assert.match(stderr, /downloader lies outside this package/);
   });
 
   test("refuses an unsupported Node.js or a linked node_modules before it changes anything", async (t) => {
@@ -455,27 +603,17 @@ describe("--install", { concurrency: 4 }, () => {
     assert.equal(existsSync(join(value.root, lockFile)), false);
   });
 
-  test("the previous runtime comes back when the new one cannot be moved into place", async (t) => {
-    const { root } = fixture(t);
-    const { swapRuntime } = await import(pathToFileURL(join(root, "scripts/runtime_install.mjs")));
-    const staging = join(root, ".runtime-staging-empty1");
-    mkdirSync(staging); // holds no new runtime, so the second rename fails
-    assert.throws(() => swapRuntime(staging), /previous one is unchanged/);
-    assert.equal(existsSync(chromePath(root)), true);
-  });
-
-  test("the recursive delete takes only a staging directory directly inside the package", async (t) => {
+  test("the recursive delete takes only a marked staging directory directly inside the package", async (t) => {
     const { root, parent } = fixture(t);
-    const { removeStaging } = await import(pathToFileURL(join(root, "scripts/runtime_install.mjs")));
-    writeFiles(parent, { ".runtime-staging-outside/keep": "", "skill/sub/.runtime-staging-deep/keep": "", "skill/.runtime-staging-own1/remove": "" });
-    symlinkSync(join(parent, ".runtime-staging-outside"), join(root, ".runtime-staging-link"));
-    for (const path of ["", ".", "/", root, join(root, "node_modules"), ".runtime-staging-own1", `${root}/.runtime-staging-link`, `${root}/.runtime-staging-link/`,
-      `${root}/../.runtime-staging-outside`, join(parent, ".runtime-staging-outside"), join(root, "sub/.runtime-staging-deep")]) removeStaging(path);
-    for (const path of [".runtime-staging-outside/keep", "skill/sub/.runtime-staging-deep/keep", "skill/.runtime-staging-own1/remove", "skill/node_modules"]) {
-      assert.equal(existsSync(join(parent, path)), true, path);
-    }
-    removeStaging(join(root, ".runtime-staging-own1"));
-    assert.equal(existsSync(join(root, ".runtime-staging-own1")), false);
+    const { clearStaging } = await import(pathToFileURL(join(root, "scripts/runtime_install.mjs")));
+    const marked = [".runtime-staging-a1B2c3", "skill", "skill/node_modules", "skill/sub/.runtime-staging-a1B2c3", "skill/.runtime-staging-my_notes", "skill/.runtime-staging-d4E5f6"];
+    writeFiles(parent, Object.fromEntries(marked.map((path) => [`${path}/${marker}`, ""])));
+    symlinkSync(join(parent, ".runtime-staging-a1B2c3"), join(root, ".runtime-staging-linked"));
+    for (const path of ["", ".", "/", ".runtime-staging-d4E5f6", `${root}/.runtime-staging-linked`, `${root}/.runtime-staging-linked/`, `${root}/../.runtime-staging-a1B2c3`,
+      ...marked.slice(0, -1).map((path) => join(parent, path))]) assert.throws(() => clearStaging(path), /No install made this directory/, path);
+    for (const path of marked) assert.equal(existsSync(join(parent, path, marker)), true, path);
+    clearStaging(join(root, ".runtime-staging-d4E5f6"));
+    assert.equal(existsSync(join(root, ".runtime-staging-d4E5f6")), false);
   });
 });
 
