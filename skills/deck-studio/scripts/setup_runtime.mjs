@@ -2,7 +2,7 @@
 /** The command line of this package's runtime: --check, --install and --rebuild. */
 import { constants } from "node:os";
 import { browserVersion } from "./browser_contract.mjs";
-import { checkRuntime, failure, packageRoot } from "./runtime_check.mjs";
+import { checkRuntime, failure, packageRoot, stagingNote } from "./runtime_check.mjs";
 import { installRuntime } from "./runtime_install.mjs";
 
 const install = "Run setup_runtime.mjs --install; it downloads the locked packages and Chrome for Testing into this package.";
@@ -40,10 +40,11 @@ const help = `Usage: node setup_runtime.mjs --check | --install | --rebuild
            there; then it is moved into place and gets the full check.
            Needs npm and network access, and a package that can be written. A
            failure before the move reports install_failed and leaves the
-           current runtime as it was. An install that was killed is cleaned up
-           by the next one, which first puts back a runtime it had moved aside.
+           current runtime as it was. The next install cleans up after one that
+           was killed, and first puts back a runtime that it had moved aside.
 --rebuild  Also replace a runtime that reads as ready, launch_failed or
            probe_failed. Only for files that diagnosis has shown to be damaged.
+           If a ready one's replacement then fails, the ready one is put back.
            Returns any other check result unchanged, sandbox_refused included.
 
 JSON results go to stdout; install progress goes to stderr. Exit 0 means ready.
@@ -60,7 +61,7 @@ if (args.length === 1 && ["--help", "-h"].includes(args[0])) {
   try {
     if (args.length !== 1 || !Object.hasOwn(modes, args[0])) throw failure("usage_error", "Exactly one of --check, --install or --rebuild is required");
     result = await modes[args[0]]();
-    if (!result.ready) process.exitCode = 1;
+    if (result.ready) result.note = stagingNote(); else process.exitCode = 1;
   } catch (error) {
     // An unclassified error is the host's: stop for diagnosis, never "missing".
     result = { ready: false, package: packageRoot, reason: error.reason ?? "package_invalid", error: error.message };

@@ -1,7 +1,7 @@
 /** What a complete runtime of this package is, and the check of it. Reads only. */
 import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync } from "node:fs";
 import { createRequire } from "node:module";
-import { basename, isAbsolute, join, relative, sep } from "node:path";
+import { dirname, isAbsolute, join, relative, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 export const packageRoot = realpathSync(fileURLToPath(new URL("..", import.meta.url)));
@@ -126,18 +126,28 @@ function verifyPackages(lock) {
   if (bundled.length) throw failure("runtime_outdated", `Dependency SKILL.md files would be discovered as extra skills (${bundled.length} found)`);
 }
 
-/** The file that runtime_install.mjs writes first into each of its work directories. A name shows where a directory is, not who made it. */
+export const stagingPrefix = ".runtime-staging-";
+/**
+ * runtime_install.mjs writes this file first into each of its work directories. It names the inodes
+ * of the package and of the directory, so that a copy of either is nobody's. Without the device
+ * numbers: a restart can change those, and the install it interrupted must still be recognized.
+ */
 export const stagingMarker = ".made-by-setup_runtime";
-const stagingName = /^\.runtime-staging-[A-Za-z0-9]{6}$/;
+const inode = (path) => lstatSync(path, { bigint: true }).ino;
+export const stagingMark = (path) => `Made by setup_runtime.mjs in package inode ${inode(dirname(path))} as directory inode ${inode(path)}\n`;
 export function madeByInstall(path) {
-  try {
-    return stagingName.test(basename(path)) && lstatSync(path).isDirectory() && lstatSync(join(path, stagingMarker)).isFile();
-  } catch { return false; } // absent, or closed to this user
+  const marker = join(path, stagingMarker);
+  try { return lstatSync(marker).isFile() && readFileSync(marker, "utf8") === stagingMark(path); } catch { return false; } // absent, or closed to this user
 }
-/** Work directories of an install in progress or of a killed one, and whatever else has such a name. */
-export function stagingEntries() {
-  const paths = readdirSync(packageRoot).filter((name) => stagingName.test(name)).map((name) => join(packageRoot, name));
-  return { made: paths.filter(madeByInstall), others: paths.filter((path) => !madeByInstall(path)) };
+/** `made`: work directories of an install in progress or of a killed one; `others`: whatever else has such a name; each absent if there is none. */
+export const stagingEntries = () => Object.groupBy(
+  readdirSync(packageRoot).filter((name) => name.startsWith(stagingPrefix)).map((name) => join(packageRoot, name)),
+  (path) => (madeByInstall(path) ? "made" : "others"));
+export function stagingNote({ made, others } = stagingEntries()) {
+  return [
+    made && `An install is running or was killed; the next --install removes what it left: ${made.join(", ")}.`,
+    others && `Not made by an install of this package, so every install leaves it for you to decide: ${others.join(", ")}.`,
+  ].filter(Boolean).join(" ") || undefined;
 }
 // A new runtime is checked there without starting its browser, which starts once: in the package it will serve.
 const staged = madeByInstall(packageRoot);
@@ -195,11 +205,5 @@ export async function checkRuntime() {
     }
     probes[name] = "created";
   }
-  const result = { ready: true, package: packageRoot, versions, chromium, probes };
-  const { made, others } = stagingEntries();
-  const notes = [];
-  if (made.length) notes.push(`An install is running or was killed; the next --install removes what it left: ${made.join(", ")}.`);
-  if (others.length) notes.push(`Not marked as made by an install, so every install leaves it for you to decide: ${others.join(", ")}.`);
-  if (notes.length) result.note = notes.join(" ");
-  return result;
+  return { ready: true, package: packageRoot, versions, chromium, probes };
 }
