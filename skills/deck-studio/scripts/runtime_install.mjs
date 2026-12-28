@@ -1,93 +1,24 @@
 /**
- * Installs this package's runtime. One install runs at a time. It prepares a complete new runtime
- * in a directory beside the current one, and moves it into place only after the new one's own check.
+ * Installs this package's runtime, one setup at a time.
+ *
+ * Whoever creates the work directory is the only setup in this package until it deletes it again. A
+ * second one is told so and changes nothing. Nothing here waits, or cleans up after another setup.
+ *
+ * Why this cannot lose the only working runtime: one rename moves it from node_modules to
+ * previous_node_modules in the work directory. It leaves that place in two ways only: back to
+ * node_modules, or, once the new one has passed the full check in place, to be deleted. While it lies
+ * there the work directory is not deleted. So whenever a setup is cut off, the runtime is in one of
+ * these two places, and leftover() in runtime_check.mjs says how to put it back by hand.
  */
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { closeSync, copyFileSync, cpSync, lstatSync, mkdtempSync, openSync, realpathSync, renameSync, rmSync, statSync } from "node:fs";
-import { basename, delimiter, dirname, isAbsolute, join } from "node:path";
-import { setTimeout as sleep } from "node:timers/promises";
-import { bundledSkillFiles, packageConfiguration, packageRoot, requireSupportedNode, stagingDirectories, stagingName } from "./runtime_check.mjs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { delimiter, dirname, isAbsolute, join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { packageRoot } from "./browser_contract.mjs";
+import { asResult, bundledSkillFiles, leftover, live, makerFile, packageConfiguration, previousRuntime, repairable, replaceable, workDirectory } from "./runtime_check.mjs";
 
-// Ships empty and stays empty: the lock is a transaction that never writes. A host that compares
-// the package with its source finds nothing added.
-const lockPath = join(packageRoot, ".runtime-install.sqlite");
-const sqliteBusy = 5;
-const stopSignals = ["SIGINT", "SIGTERM", "SIGHUP"];
-// Results that send an agent to --install, and the only ones it repairs.
-const repairable = ["runtime_missing", "runtime_outdated"];
-// Results of a complete runtime that does not work on this host. It is installed all the same:
-// a discarded one would read as missing and send every agent to download it again.
-const hostFailures = ["sandbox_refused", "launch_failed", "probe_failed"];
-
-/**
- * Waits for this package's install lock: an exclusive SQLite transaction on a file that is never
- * deleted. The operating system ends it with this process, however the process ends.
- */
-async function takeLock(stop, waitMs) {
-  const { DatabaseSync } = await import("node:sqlite"); // not at the top: an unsupported Node.js can lack it
-  const identity = () => [packageRoot, lockPath].map((path) => {
-    const { dev, ino } = lstatSync(path, { bigint: true });
-    return `${dev}:${ino}`;
-  }).join();
-  // Create the file first, so that its identity is known before SQLite opens it. Never open it again
-  // while the lock is held: closing any descriptor of a file drops this process's locks on it.
-  closeSync(openSync(lockPath, "a"));
-  const locked = identity();
-  const database = new DatabaseSync(lockPath, { timeout: 0 });
-  const deadline = performance.now() + waitMs;
-  try {
-    for (let waiting = false; ; waiting = true) {
-      stop.throwIfAborted();
-      try { database.exec("BEGIN EXCLUSIVE"); break; } catch (error) {
-        if ((error.errcode & 0xff) !== sqliteBusy) throw new Error(`Cannot lock ${lockPath}: ${error.message}`);
-      }
-      if (performance.now() >= deadline) {
-        throw new Error(`Another runtime install still holds ${lockPath}; rerun --install after it finishes, or stop it first if it hangs (lsof names its process)`);
-      }
-      if (!waiting) process.stderr.write(`Waiting for another runtime install to release ${lockPath}.\n`);
-      await sleep(500);
-    }
-  } catch (error) {
-    database.close();
-    throw error;
-  }
-  return {
-    release: () => database.close(),
-    /** A host can replace the package directory meanwhile; the lock then covers nothing at this path. */
-    requireSamePackage() {
-      let now;
-      try { now = identity(); } catch { /* gone */ }
-      if (now !== locked) throw new Error(`${packageRoot} was replaced during this install; rerun --check there`);
-    },
-  };
-}
-
-/** The only recursive delete: a staging directory directly inside this package. A failure leaves it for a later install. */
-export function removeStaging(path) {
-  try {
-    if (!stagingName.test(basename(path)) || path !== join(packageRoot, basename(path)) || !lstatSync(path).isDirectory()) {
-      throw new Error("not a staging directory of this package");
-    }
-    rmSync(path, { recursive: true, force: true, maxRetries: 3 });
-  } catch (error) {
-    if (error.code !== "ENOENT") process.stderr.write(`Warning: ${path} was not removed (${error.message}); a later install tries again.\n`);
-  }
-}
-
-/** Two renames; when the second one fails, the current runtime is moved back. */
-export function swapRuntime(staging) {
-  const live = join(packageRoot, "node_modules");
-  const previous = join(staging, "previous_node_modules");
-  let moved = false;
-  try { renameSync(live, previous); moved = true; } catch (error) { if (error.code !== "ENOENT") throw error; }
-  try { renameSync(join(staging, "node_modules"), live); } catch (error) {
-    try { if (moved) renameSync(previous, live); } catch (rollback) {
-      throw new Error(`Could not move the new runtime into place (${error.message}) or the previous one back (${rollback.message}); rerun --install`);
-    }
-    throw new Error(`Could not move the new runtime into place (${error.message}); the previous one is unchanged`);
-  }
-}
+const newRuntime = join(workDirectory, "node_modules");
 
 /** npm's JavaScript entry, for the Node.js running setup: its own npm or, failing that, the first one on PATH. */
 export function npmEntry(execPath = process.execPath, searchPath = process.env.PATH ?? "") {
@@ -100,12 +31,12 @@ export function npmEntry(execPath = process.execPath, searchPath = process.env.P
       if (/\.[cm]?js$/.test(entry) && statSync(entry).isFile()) return entry; // not a shell shim
     } catch { /* absent, or closed to this user */ }
   }
-  throw new Error(`Cannot find npm's JavaScript entry beside ${execPath} or on PATH; install npm with this Node.js`);
+  throw new Error(`Cannot find npm's JavaScript entry beside ${execPath} or on PATH`);
 }
 
 /**
- * Runs one Node.js step in a process group of its own. A stop signal is passed to the whole group,
- * and SIGKILL 5 s later. Whatever the step leaves in its group ends with it.
+ * Runs one Node.js step in a process group of its own, to its end. A stop signal is passed to the
+ * whole group, and SIGKILL 5 s later. Whatever the step leaves in its group ends with it.
  */
 async function runNode(args, cwd, stop, stdout) {
   stop.throwIfAborted();
@@ -119,7 +50,6 @@ async function runNode(args, cwd, stop, stdout) {
   child.stdout?.setEncoding("utf8").on("data", (chunk) => { output += chunk; });
   try {
     const [code, signal] = await once(child, "close");
-    stop.throwIfAborted();
     return { code, output, ending: signal ? `signal ${signal}` : `exit ${code}` };
   } finally {
     clearTimeout(timer);
@@ -127,75 +57,122 @@ async function runNode(args, cwd, stop, stdout) {
   }
 }
 
-async function runStep(label, args, cwd, stop) {
-  const { code, ending } = await runNode(args, cwd, stop, process.stderr.fd);
+async function runStep(label, args, stop) {
+  const { code, ending } = await runNode(args, workDirectory, stop, process.stderr.fd);
+  stop.throwIfAborted();
   if (code !== 0) throw new Error(`${label} failed (${ending}); its own message is on stderr`);
 }
 
-/** The result of --check from the package copy at `root`, in a fresh process that has loaded nothing from an older tree. */
-async function freshCheck(root, stop) {
-  const { code, output, ending } = await runNode([join(root, "scripts", "setup_runtime.mjs"), "--check"], root, stop, "pipe");
-  try {
-    const result = JSON.parse(output);
-    if (result.ready === (code === 0)) return result;
-  } catch { /* reported below */ }
-  return { ready: false, package: root, reason: "install_failed", error: `The runtime check reported no result (${ending})` };
+/** What checkRuntime finds in the package copy at `root`, in a fresh process that has loaded nothing from an older runtime. */
+async function freshCheck(root, stop, options = {}) {
+  const module = pathToFileURL(join(root, "scripts", "runtime_check.mjs"));
+  const script = `import { checkRuntime } from ${JSON.stringify(module)}; console.log(JSON.stringify(await checkRuntime(${JSON.stringify(options)})));`;
+  const { output, ending } = await runNode(["--input-type=module", "--eval", script], root, stop, "pipe");
+  let result;
+  try { result = JSON.parse(output); } catch { /* reported below */ }
+  // A refused sandbox, once printed, stays the result. Anything else is worth nothing after a stop signal.
+  if (result?.reason === "sandbox_refused") return stop.aborted ? { ...result, error: `${result.error} (${stop.reason.message})` } : result;
+  stop.throwIfAborted();
+  return result ?? failed(new Error(`The runtime check reported no result (${ending})`));
 }
 
-async function prepare(staging, npmCli, stop) {
-  for (const name of ["package.json", "package-lock.json"]) copyFileSync(join(packageRoot, name), join(staging, name));
-  cpSync(join(packageRoot, "scripts"), join(staging, "scripts"), { recursive: true });
-  // --prefix: if this process is killed and the next install removes the directory under a running
-  // npm, npm would otherwise search upwards and empty this package's own node_modules.
-  await runStep("npm ci", [npmCli, "ci", "--prefix", staging, "--ignore-scripts", "--omit=dev", "--no-audit", "--no-fund"], staging, stop);
-  for (const path of bundledSkillFiles(staging)) rmSync(path);
-  await runStep("The Chrome for Testing download", [join(staging, "scripts", "install_browser.mjs")], staging, stop);
-  const { ready, reason, error } = await freshCheck(staging, stop);
-  if (!ready && !hostFailures.includes(reason)) throw new Error(`The new runtime failed its check and was not installed (${reason}: ${error})`);
+/** The result of a setup that `error` ended. Never "missing" or "outdated", which would send an agent straight back into --install. */
+function failed(error) {
+  const unwritable = ["EACCES", "EPERM", "EROFS"].includes(error.code) && error.path?.startsWith(packageRoot);
+  const next = unwritable ? "This copy of the package cannot be written here. Make a copy that you can write, and run the same command in that one." : error.next;
+  return asResult({ reason: "install_failed", message: error.message, next, signal: error.signal });
 }
 
-async function installHoldingLock(lock, rebuild, npmCli, stop) {
-  lock.requireSamePackage();
-  for (const path of stagingDirectories()) removeStaging(path);
-  // Another install may have finished while this one waited.
-  const before = await freshCheck(packageRoot, stop);
-  if (rebuild ? before.reason === "sandbox_refused" : !repairable.includes(before.reason)) return { ...before, reinstalled: false };
-  process.stderr.write(`${rebuild ? "Rebuilding the runtime" : `${before.reason}: ${before.error}`}; preparing a new one beside the current one.\n`);
-  const staging = mkdtempSync(join(packageRoot, ".runtime-staging-"));
-  try {
-    await prepare(staging, npmCli ?? npmEntry(), stop);
-    lock.requireSamePackage();
-    swapRuntime(staging);
-  } catch (error) {
-    if (!stop.aborted) lock.requireSamePackage(); // a replaced package explains any other failure
-    throw error;
-  } finally {
-    removeStaging(staging); // with the previous runtime, once swapped
+/** Builds the new runtime in the work directory and checks all of it but the start of its browser. */
+async function prepare(stop) {
+  for (const name of ["package.json", "package-lock.json"]) copyFileSync(join(packageRoot, name), join(workDirectory, name));
+  // File by file: a copy of a read-only directory would be one that clear() cannot delete.
+  mkdirSync(join(workDirectory, "scripts"));
+  for (const name of readdirSync(join(packageRoot, "scripts"))) {
+    if (name.endsWith(".mjs")) copyFileSync(join(packageRoot, "scripts", name), join(workDirectory, "scripts", name));
   }
-  const after = await freshCheck(packageRoot, stop);
-  if (repairable.includes(after.reason)) throw new Error(`The new runtime fails its check once in place (${after.reason}: ${after.error})`);
-  return { ...after, reinstalled: true };
+  // --prefix: without it, an npm whose directory is gone would search upwards and empty this package's own node_modules.
+  await runStep("npm ci", [npmEntry(), "ci", "--prefix", workDirectory, "--ignore-scripts", "--omit=dev", "--no-audit", "--no-fund"], stop);
+  packageConfiguration(workDirectory); // refuses a linked node_modules, through which the next line would delete
+  for (const path of bundledSkillFiles(workDirectory)) rmSync(path);
+  await runStep("The Chrome for Testing download", [join(workDirectory, "scripts", "install_browser.mjs")], stop);
+  const { prepared, reason, error } = await freshCheck(workDirectory, stop, { prepared: true });
+  if (!prepared) throw new Error(`The new runtime failed its check and was not installed (${reason}: ${error})`);
+}
+
+// What a check says about the work directory while it is our own.
+const ours = { note: undefined, next: undefined };
+
+/** Puts the prepared runtime in place and checks it there. Unless it proves ready, the one that it replaces goes back. */
+async function swap(stop) {
+  let result;
+  try {
+    if (existsSync(live)) renameSync(live, previousRuntime);
+    renameSync(newRuntime, live);
+    result = { ...await freshCheck(packageRoot, stop), reinstalled: true, ...ours };
+  } catch (error) { result = failed(error); }
+  if (result.ready) return result;
+
+  const { reason } = result, replaces = existsSync(previousRuntime);
+  if (reason !== "install_failed") result.error = `The new runtime failed its check in place (${reason}: ${result.error})`;
+  // One that replaces none stays, with its own reason, unless that would send an agent back into --install.
+  if (reason !== "sandbox_refused" && (replaces || repairable.includes(reason))) result.reason = "install_failed";
+  if (replaces) moveBack(result);
+  return result;
+}
+
+function moveBack(result) {
+  result.reinstalled = false;
+  try {
+    if (existsSync(live)) renameSync(live, newRuntime);
+    renameSync(previousRuntime, live);
+    result.error += ". The previous runtime is back in place.";
+  } catch (error) {
+    result.error += `. The previous runtime could not be moved back (${error.message}). It lies in ${previousRuntime}, and the new one in ${existsSync(live) ? live : newRuntime}.`;
+    result[result.reason === "sandbox_refused" ? "note" : "next"] = leftover(result).steps; // after a refusal, `next` is the administrator's
+  }
+}
+
+/** Deletes the work directory, unless a runtime lies in it that must go back. */
+function clear(result) {
+  try {
+    // Renamed first: a deletion that is cut off must not leave half a runtime where one is put back from.
+    if (result.ready && existsSync(previousRuntime)) renameSync(previousRuntime, join(workDirectory, "discarded"));
+    if (!existsSync(previousRuntime)) rmSync(workDirectory, { recursive: true, force: true, maxRetries: 3 });
+  } catch (error) { result.note = `${workDirectory} could not be deleted (${error.message}). Delete it; until then no setup can run in this package.`; }
 }
 
 /**
- * Installs a missing or outdated runtime and returns its check. Any other state is returned
- * unchanged, unless `rebuild` asks for a new runtime regardless. Tests supply `npmCli` and `waitMs`.
+ * Installs a missing or outdated runtime and returns the check of what is in place. `rebuild` also
+ * replaces one that is ready or fails to run. Any other state is returned unchanged.
  */
-export async function installRuntime({ rebuild = false, npmCli, waitMs = 15 * 60 * 1000 } = {}) {
-  requireSupportedNode();
-  packageConfiguration();
-  const stop = new AbortController();
-  const onSignal = (signal) => stop.abort(Object.assign(new Error(`Interrupted by ${signal}`), { signal }));
-  for (const signal of stopSignals) process.on(signal, onSignal);
-  let lock;
-  try {
-    lock = await takeLock(stop.signal, waitMs);
-    return await installHoldingLock(lock, rebuild, npmCli, stop.signal);
-  } catch (error) {
-    // Never "missing" or "outdated", which would send an agent back into --install.
-    throw Object.assign(error, { reason: "install_failed" });
-  } finally {
-    lock?.release();
-    for (const signal of stopSignals) process.off(signal, onSignal);
+export async function installRuntime({ rebuild = false } = {}) {
+  const stopping = new AbortController(), stop = stopping.signal;
+  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
+    process.on(signal, () => stopping.abort(Object.assign(new Error(`Interrupted by ${signal}`), { signal, next: "Run the same command again to start over." })));
   }
+  const nothingToDo = ({ ready, reason }) => !(rebuild ? ready || replaceable.includes(reason) : repairable.includes(reason));
+  let result, alone = false;
+  try {
+    result = { ...await freshCheck(packageRoot, stop), reinstalled: false };
+    if (nothingToDo(result)) return result;
+    mkdirSync(workDirectory);
+    alone = true; // the only setup in this package, from here on
+    writeFileSync(makerFile, `${process.pid}`);
+    // Another setup may have finished since the first check.
+    result = { ...await freshCheck(packageRoot, stop), reinstalled: false, ...ours };
+    if (!nothingToDo(result)) {
+      process.stderr.write(`Preparing a new runtime beside the current one (${result.error ?? "rebuild"}).\n`);
+      await prepare(stop);
+      result = await swap(stop);
+    }
+  } catch (error) {
+    if (!alone && error.code === "EEXIST") {
+      const { state, steps } = leftover();
+      return asResult({ reason: "setup_running", message: state, next: steps });
+    }
+    result = failed(error);
+  }
+  if (alone) clear(result);
+  return result;
 }

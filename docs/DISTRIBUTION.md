@@ -257,52 +257,58 @@ check Python availability; verify Python 3.9+ separately. A failed check names
 its `reason`: `runtime_missing` and `runtime_outdated` (a package, a file it
 loads or the browser absent; a package with another version or a malformed
 `package.json`; a package the lockfile does not name; the browser at another
-version; leftover dependency `SKILL.md` files; or a `.runtime-staging-*`
-directory left by an install that is no longer running) call for `--install`;
+version; or leftover dependency `SKILL.md` files) call for `--install`;
 `sandbox_refused` stops for the host administrator; `unsupported_node`,
 `package_invalid`, `launch_failed` and `probe_failed` stop for diagnosis.
 
-`--install` first refuses an unsupported Node.js (`unsupported_node`), or a
-package whose `package.json`, lockfile, `SKILL.md` or `node_modules` entry is
-invalid (`package_invalid`), before it locks or changes anything. It then
-holds the package's install lock, a `.runtime-install.lock` directory, and
-runs the same check in a fresh process. It returns a ready result,
-`sandbox_refused` or `package_invalid` without reinstalling. Otherwise
-it prepares a new runtime in a `.runtime-staging-*` directory beside the
-current one: `npm ci` with lifecycle scripts disabled, using the npm of the
-Node.js that runs setup or, failing that, the first npm on `PATH`, always run
-by that Node.js; then the exact package-owned Chrome for Testing version. It
-verifies the new tree, swaps it in with two renames, removes the old one and
-checks again before releasing the lock. A new tree whose browser cannot run on
-this host is swapped in as well, so this and later checks report
-`launch_failed`, with the browser's own error output or the operating system's
-refusal to start it, rather than a missing runtime. A failure of the install
-itself, or a runtime still missing or outdated after it, reports
-`install_failed`. It does not borrow another installation's Playwright or
-browser cache. The plugin root is dependency-free; the producer's manifest and
-lockfile live in `skills/deck-studio`.
+`--install` acts only on `runtime_missing` and `runtime_outdated`, and returns
+any other check result unchanged. `--rebuild` also replaces a runtime that is
+ready, `launch_failed` or `probe_failed`; use it once diagnosis has shown
+damaged files. Everything in `node_modules` belongs to the installer and is
+replaced as a whole, including changes made there by hand.
 
-A second install started meanwhile waits for the lock for up to 15 minutes and
-then returns the check of the runtime the first install left, reinstalling only
-if that runtime is still missing or outdated. Interrupting or killing an
-install also stops what it started: npm, the browser download and the browser a
-check launched. An interrupted install removes its staging directory and
-releases the lock, and the next install removes what a killed one left. The
-lock is held while its directory contains the holder's owner record, which
-names the holder's process, hostname, PID namespace and boot (Linux's boot ID
-or macOS's boot session UUID); an empty lock directory is free. A lock taken
-in an earlier boot of this host is taken over, and so is one whose process has
-ended on this host. A record of this host's current boot counts as this host's
-under any hostname; where either side has no boot identity, the hostname and
-the process decide. A lock held from another host,
-from another PID namespace (such as a container sharing the package), with an
-unreadable owner record or by a process still running is never taken: after
-the wait, the install fails and names the lock directory to remove if no
-runtime install is running. Two machines that share the package under one
-hostname are taken for one host. Between the two renames `node_modules` is
-briefly absent: a check at that instant reports `runtime_missing`, and the
-install it prompts waits for the lock and returns the ready runtime. A deck
-production already running from the replaced tree can fail and must be rerun.
+One setup runs in a package at a time. It prepares the new runtime in a
+`.runtime-setup` directory beside the current one: `npm ci` with lifecycle
+scripts disabled, using the npm of the Node.js that runs setup or, failing
+that, the first npm on `PATH`; then the exact Chrome for Testing. Everything
+but the browser's start is checked there. Then the current runtime is moved
+aside, and the new one is moved into place and checked in full. The old one is
+deleted only after the new one has passed that check. If the new one fails for
+any reason, the old one goes back, even if it was outdated or did not work. The
+result is then `install_failed`, with the new one's reason in its text, or
+`sandbox_refused`. A new runtime that replaced none stays in place and reports
+its own reason, or `install_failed` if it still reads as missing or outdated.
+
+During the swap `node_modules` is briefly absent. A deck production running
+from the replaced runtime can fail and must be rerun. A check describes the
+moment: if `node_modules` is replaced while it runs, it reports
+`runtime_missing`, unless the sandbox was refused.
+
+Interrupting a setup stops what it started, puts back the runtime it had moved
+aside and removes `.runtime-setup`. A setup that is killed outright leaves that
+directory, which can take hundreds of megabytes. Nothing is put back or removed
+by itself. The runtime in place, if there is one, can still be used, but no
+other setup runs in the package until the directory is gone. A setup that would
+change the runtime then reports `setup_running`. A ready runtime stays ready,
+with a note; one that is missing, outdated or fails to run names the way out as
+its next step. All say, with the actual paths:
+
+> A setup is running in this package, or one was cut off: `.runtime-setup`
+> (process N is still running, or is gone). If one is running, let it finish.
+> If none is running, run `setup_runtime.mjs --check`. If that says ready,
+> delete `.runtime-setup`. If not: if `.runtime-setup/previous_node_modules`
+> exists, delete `node_modules`, if it is there, and move
+> `.runtime-setup/previous_node_modules` to `node_modules`; then delete
+> `.runtime-setup` and run setup again.
+
+The process number is only a hint. It says nothing about a setup in another
+container or on another machine that shares the package. After
+`sandbox_refused`, do everything but run setup again: the host's administrator
+comes next.
+
+Setup needs a package that it can write. A read-only one with a working runtime
+can be used as it is. Otherwise make a writable copy and run setup and
+production from there.
 Setup does not install or copy global skills, change native plugin
 configuration, remove predecessors, start services or publish anything. Native
 hosts, not this setup script, own installation.

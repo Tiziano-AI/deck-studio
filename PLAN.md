@@ -39,9 +39,8 @@ them, so each one does that or replaces them before its first render.
 
 No release has run on Windows, and the docs say so. From a reading of the
 source, not a run: `setup_runtime.mjs` looks for npm's JavaScript entry only
-where Unix installations place it, takes its install lock by renaming one
-directory onto another, which Windows refuses, and stops its install children
-through POSIX process groups; it and `browser_runtime.mjs` require a version
+where Unix installations place it, and stops its install children through POSIX
+process groups; it and `browser_runtime.mjs` require a version
 line on stdout that the GUI `chrome.exe` does not print; the entry checks in
 `setup_runtime.mjs` and `build_pptx.mjs` compare `realpathSync` results, which
 leave 8.3 short names and drive-letter case unresolved; and `build_pptx.mjs`

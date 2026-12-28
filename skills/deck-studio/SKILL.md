@@ -43,7 +43,7 @@ directory, never the caller's own scripts or dependencies. Run
 `--install` only when the result's `reason` is `runtime_missing` or
 `runtime_outdated`; it downloads the locked packages and Chromium into this
 package and changes nothing else. On `sandbox_refused`, stop for the host
-administrator; on any other reason, stop for diagnosis.
+administrator; on any other reason, do what `next` says.
 
 ## Keep one semantic source
 

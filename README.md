@@ -143,7 +143,7 @@ or later.
 
 ```bash
 python3 scripts/validate_product.py
-python3 -m unittest scripts/test_validate_product.py scripts/test_validate_deck.py scripts/test_release_admission.py scripts/test_packaging_atomic.py scripts/test_export_public_source.py
+python3 -m unittest scripts/test_validate_product.py scripts/test_validate_deck.py scripts/test_release_admission.py scripts/test_packaging_atomic.py
 python3 -m unittest skills/deck-studio/scripts/test_template_index.py
 node --test scripts/test_setup_runtime.mjs
 npm test --prefix publisher/static-server

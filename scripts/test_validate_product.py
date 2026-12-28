@@ -110,7 +110,7 @@ class SourceTests(unittest.TestCase):
     def test_links_must_resolve_inside_the_package(self):
         self.write_skill("[guide](references/guide.md)")
         self.write("skills/deck-studio/references/guide.md", "[back](../SKILL.md) [web](https://example.com)\n```\n[example](absent.md)\n```\n")
-        for tree in ("node_modules", ".runtime-staging-Ab12Cd/previous_node_modules"):
+        for tree in ("node_modules", ".runtime-setup/previous_node_modules"):
             self.write(f"skills/deck-studio/{tree}/dependency/readme.md", "[missing](./not-here.md)\n")
         self.assertEqual(validator.validate_skill()["checked_links"], 2)
         self.write("outside.md", "")

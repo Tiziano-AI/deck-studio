@@ -29,8 +29,7 @@ package's cache or a sandbox-disable flag to make a readiness check pass.
 A failed `--check` names its cause in the result's `reason` field.
 
 **`runtime_missing` or `runtime_outdated`:** the package's dependencies or
-browser are absent or differ from the lockfile, or a killed install left its
-work files behind. A host refresh can replace a same-version plugin cache with
+browser are absent or differ from the lockfile. A host refresh can replace a same-version plugin cache with
 source alone, and every newly installed version starts without a runtime; this
 possible mechanism is not proof of what removed a particular installation's
 files. Let any authorized native catalog reconciliation finish, then run that
