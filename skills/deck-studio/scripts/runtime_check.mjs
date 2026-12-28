@@ -1,27 +1,22 @@
 /** What a complete runtime of this package is, and the check of it. Reads only. */
 import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync } from "node:fs";
 import { createRequire } from "node:module";
-import { basename, isAbsolute, join, relative, sep } from "node:path";
+import { isAbsolute, join, relative, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 export const packageRoot = realpathSync(fileURLToPath(new URL("..", import.meta.url)));
 export const live = join(packageRoot, "node_modules");
 
-// The check results that --install acts on, and those that a new runtime can help with at all.
-export const repairable = ["runtime_missing", "runtime_outdated"];
-export const replaceable = [...repairable, "launch_failed", "probe_failed"];
+// The one work directory of runtime_install.mjs, the place in it of a runtime that a new one is
+// replacing, and the file with the number of the process that made it.
+export const workDirectory = join(packageRoot, ".runtime-setup");
+export const previousRuntime = join(workDirectory, "previous_node_modules");
+export const makerFile = join(workDirectory, "pid");
 
-/** What lies at a path. `id` stays with it under any name; `since` changes with every rename, even one that is undone, but not with what happens deeper inside. */
-export function look(path) {
-  const entry = lstatSync(path, { bigint: true, throwIfNoEntry: false });
-  const id = entry && `${entry.dev}:${entry.ino}`;
-  return { id, since: entry && `${id} since ${entry.ctimeNs}` };
-}
-
-/** An error with the reason that setup_runtime.mjs reports. */
-export const failure = (reason, message) => Object.assign(new Error(message), { reason });
+/** An error with the reason that --check reports. */
+const failure = (reason, message) => Object.assign(new Error(message), { reason });
 /** An unclassified error is the host's: stop for diagnosis, never "missing". */
-export const asResult = ({ reason = "package_invalid", message }) => ({ ready: false, package: packageRoot, reason, error: message });
+export const asResult = ({ reason = "package_invalid", message, next, signal }) => ({ ready: false, package: packageRoot, reason, error: message, next, signal });
 
 // Each library that writes a deliverable makes a small one in memory. One line per library.
 const libraryProbes = {
@@ -121,8 +116,7 @@ function verifyPackages(lock) {
     installed = installedPackages();
     bundled = bundledSkillFiles();
   } catch (error) {
-    if (error.code === "ENOENT") throw failure("runtime_missing", "node_modules is absent, or an install was replacing it");
-    throw failure("package_invalid", `Cannot inspect node_modules: ${error.message}`);
+    throw failure(error.code === "ENOENT" ? "runtime_missing" : "package_invalid", `Cannot inspect node_modules: ${error.message}`);
   }
   // An install leaves out development packages, and optional ones made for another platform.
   const locked = new Map(Object.entries(lock.packages).filter(([key, entry]) => key && !entry.dev));
@@ -140,51 +134,18 @@ function verifyPackages(lock) {
   if (bundled.length) throw failure("runtime_outdated", `Dependency SKILL.md files would be discovered as extra skills (${bundled.length} found)`);
 }
 
-// The work directories of runtime_install.mjs: their names, the file it puts into each of them, and
-// the place in it of a runtime that a new one is replacing.
-export const stagingPrefix = ".runtime-staging-";
-export const stagingMarker = ".made-by-setup_runtime";
-export const previousName = "previous_node_modules";
-
-/** Not a link, and nothing else lies in the previous runtime's place. */
-function madeByInstall(path) {
-  try {
-    const previous = lstatSync(join(path, previousName), { throwIfNoEntry: false });
-    return lstatSync(path).isDirectory() && lstatSync(join(path, stagingMarker)).isFile() && previous?.isDirectory() !== false;
-  } catch { return false; } // without the marker, or closed to this user
-}
-
-// A new runtime is checked in such a directory without starting its browser, which starts once: in place, where a host may allow it by its path.
-const staged = basename(packageRoot).startsWith(stagingPrefix) && madeByInstall(packageRoot);
-
-/** What a person can do about the work directories here. When somebody reads it, another runtime can be in place, so no deletion rests on the check it comes with. */
-export function leftoverNote({ reason }) {
-  let names;
-  try { names = readdirSync(packageRoot).filter((name) => name.startsWith(stagingPrefix)); } catch (error) {
-    return `Work directories that an install may have left are not named here, because ${packageRoot} cannot be listed (${error.message}).`;
-  }
-  return names.map((name) => {
-    const path = join(packageRoot, name), previous = join(path, previousName);
-    if (!madeByInstall(path)) return `${path} is not recognised as a work directory of this package's install. It may be somebody's own.`;
-    const removal = "It can be removed once no install is running and a new --check is ready.";
-    if (!existsSync(previous)) return `${path} is a work directory of this package's install. ${removal}`;
-    const byHand = `The ordinary way there is --install, or --rebuild where the next step names it. Without network or disk space, and once no install is running, put that runtime back by hand: move ${live}, if it is there, to ${join(path, "replaced_node_modules")}, then ${previous} to ${live}, and run --check.`;
-    return `${path} is a work directory of this package's install and holds a runtime that it moved aside. ${removal}${replaceable.includes(reason) ? ` ${byHand}` : ""}`;
-  }).join(" ") || undefined;
-}
-
 /** Missing dependency code is a missing runtime, which an install restores; a missing script of this package is not. */
 function missingModuleReason(error) {
   if (!["MODULE_NOT_FOUND", "ERR_MODULE_NOT_FOUND"].includes(error.code)) return undefined;
   return String(error.url).startsWith(pathToFileURL(join(packageRoot, "scripts", sep)).href) ? "package_invalid" : "runtime_missing";
 }
 
-/** Starts the package's browser as every render and export does, renders a page, and reads from the browser itself that its sandbox is on. In a staging directory it only finds the browser. */
-async function probeBrowser() {
+/** Starts the package's browser as every render and export does, renders a page, and reads from the browser itself that its sandbox is on. In a `prepared` runtime it only finds the browser. */
+async function probeBrowser(prepared) {
   let browser, launcher;
   try {
     launcher = await import("./browser_runtime.mjs"); // loads the packages verified above
-    if (staged) return launcher.requireBrowserFile();
+    if (prepared) return launcher.requireBrowserFile();
     browser = await launcher.launchBrowser();
     const page = await browser.newPage({ viewport: { width: 320, height: 180 } });
     await page.setContent("<!doctype html><title>Deck Studio runtime check</title><p>Ready</p>");
@@ -202,8 +163,7 @@ async function probeBrowser() {
   return launcher.browserPath;
 }
 
-async function inspectRuntime() {
-  const { manifest, lock } = packageConfiguration();
+async function inspectRuntime({ manifest, lock }, prepared) {
   verifyPackages(lock);
   const require = createRequire(join(packageRoot, "package.json"));
   const versions = {};
@@ -216,25 +176,59 @@ async function inspectRuntime() {
     if (entry.startsWith("..") || isAbsolute(entry)) throw failure("runtime_missing", `${name} has no entry file in this package`);
     versions[name] = lock.packages[`node_modules/${name}`].version;
   }
-  const chromium = await probeBrowser();
-  const probes = staged ? { chromium: "present" } : { chromium: "rendered", sandbox: "on" };
+  const chromium = await probeBrowser(prepared);
+  const probes = prepared ? { chromium: "present, not started" } : { chromium: "rendered", sandbox: "on" };
   for (const [name, probe] of Object.entries(libraryProbes)) {
     try { await probe(require(name)); } catch (error) {
       throw failure(missingModuleReason(error) ?? "probe_failed", `${name} probe failed: ${error.message}`);
     }
     probes[name] = "created";
   }
-  return { ready: true, package: packageRoot, versions, chromium, probes };
+  return { package: packageRoot, versions, chromium, probes };
 }
 
-/** What a check found, if the runtime that it began on never left its place. Otherwise only a refused sandbox holds: it is the host's. */
-export function ofStanding({ since }, found) {
-  if (look(live).since === since || found.reason === "sandbox_refused") return found;
-  return asResult({ reason: "runtime_missing", message: "node_modules was replaced during the check" });
+/** The directory in node_modules' place: another one, or the same one after it was moved away and back, reads differently. What happens deeper inside doesn't show. */
+function standing() {
+  const entry = lstatSync(live, { bigint: true, throwIfNoEntry: false });
+  return entry && `${entry.dev}:${entry.ino}:${entry.ctimeNs}`;
 }
 
-export async function checkRuntime() {
-  requireSupportedNode();
-  const begun = look(live);
-  return ofStanding(begun, await inspectRuntime().catch(asResult));
+/**
+ * The check of the runtime in place. What it says holds for one runtime that stood there from its start
+ * to its end. `prepared` is for runtime_install.mjs, before it moves a new one into place: then the
+ * browser is only found, because a host may allow its sandbox by path, and the result doesn't say "ready".
+ */
+export async function checkRuntime({ prepared = false } = {}) {
+  let begun, result;
+  try {
+    requireSupportedNode();
+    const configuration = packageConfiguration();
+    begun = standing();
+    if (!begun) throw failure("runtime_missing", "node_modules is absent");
+    result = { [prepared ? "prepared" : "ready"]: true, ...await inspectRuntime(configuration, prepared) };
+  } catch (error) { result = asResult(error); }
+  // Only a refused sandbox outlasts a replacement: it is the host's.
+  if (begun && standing() !== begun && result.reason !== "sandbox_refused") result = asResult({ reason: "runtime_missing", message: "node_modules was replaced during the check" });
+  if (existsSync(workDirectory)) result.note = Object.values(leftover(result)).join(" ");
+  return result;
+}
+
+function makerState() {
+  let maker;
+  try { maker = Number(readFileSync(makerFile, "utf8")); } catch { /* not written yet, or closed to this user */ }
+  if (!maker) return "its process is not known";
+  try { process.kill(maker, 0); } catch (error) { if (error.code === "ESRCH") return `process ${maker} is gone`; }
+  return `process ${maker} is still running`;
+}
+
+/**
+ * The one text about a work directory that is there: what it means, and what to do. It keeps its
+ * conditions even where the answer is known now, because a setup can go on or be cut off between the
+ * writing and the reading. It sends nobody back into setup after a refused sandbox.
+ */
+export function leftover({ reason } = {}) {
+  return {
+    state: `A setup is running in this package, or one was cut off: ${workDirectory} (${makerState()}).`,
+    steps: `If one is running, let it finish. If none is running: if ${previousRuntime} exists, delete ${live} and move ${previousRuntime} to ${live}. Then delete ${workDirectory}${reason === "sandbox_refused" ? "" : " and run setup again"}.`,
+  };
 }

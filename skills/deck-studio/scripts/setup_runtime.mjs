@@ -2,10 +2,11 @@
 /** The command line of this package's runtime: --check, --install and --rebuild. */
 import { constants } from "node:os";
 import { browserVersion } from "./browser_contract.mjs";
-import { asResult, checkRuntime, failure, leftoverNote } from "./runtime_check.mjs";
+import { asResult, checkRuntime } from "./runtime_check.mjs";
 import { installRuntime } from "./runtime_install.mjs";
 
 const install = "Run setup_runtime.mjs --install; it downloads the locked packages and Chrome for Testing into this package.";
+// Where a result doesn't bring its own next step, as setup_running does.
 const nextSteps = {
   runtime_missing: install,
   runtime_outdated: install,
@@ -23,58 +24,41 @@ const help = `Usage: node setup_runtime.mjs --check | --install | --rebuild
 --check    Verify every lockfile package in this package's node_modules at its
            locked version and no other, start its Chrome for Testing
            ${browserVersion} with the sandbox on, render an in-memory screenshot,
-           and create in-memory PDF and PPTX files. Changes nothing. A failure
-           names its reason:
-             runtime_missing, runtime_outdated     run --install
-             sandbox_refused                       stop for the host administrator
-             unsupported_node, package_invalid,
-             launch_failed, probe_failed           stop for diagnosis
+           and create in-memory PDF and PPTX files. Changes nothing.
            Native render QA separately needs LibreOffice and Poppler; check those
            with python3 scripts/render_pptx.py --check.
---install  Install the runtime if it is missing or outdated, and return any other
-           check result unchanged. The new runtime is prepared beside the
-           current one with npm ci (lifecycle scripts off; this Node.js runs its
-           own npm or, failing that, the first on PATH) and Chrome for Testing.
-           All but the start of its browser is checked there; then it is moved
-           into place and gets the full check. Only then is the runtime that it
-           replaced deleted. If the new one fails instead, the old one goes back,
-           and the result is install_failed, or sandbox_refused. A new one that
-           replaced none stays, with its own reason. So does a runtime that
-           another install or a person puts in place meanwhile. Needs npm and
-           network access, and a package that can be written.
---rebuild  Also replace a runtime that reads as ready, launch_failed or
-           probe_failed. Only for files that diagnosis has shown to be damaged.
-           Returns any other check result unchanged, sandbox_refused included.
+--install  If that check says runtime_missing or runtime_outdated, install the
+           runtime; return any other result unchanged. npm ci (lifecycle scripts
+           off) and the Chrome download prepare it in .runtime-setup; then it is
+           moved into place and checked in full. If it fails, the runtime that it
+           replaced goes back, and the reason is install_failed or
+           sandbox_refused. One that replaced none stays, with its own reason.
+           Needs npm and network access, and a package that can be written.
+--rebuild  Also replace a runtime that is ready, launch_failed or probe_failed.
+           Only for files that diagnosis has shown to be damaged.
 
-An install that is killed, or overtaken by another one, can leave a
-.runtime-staging-* directory, perhaps with the previous runtime in it. After a
-kill nothing is put back by itself, and no install deletes what another one left:
-the note of every result names such directories and says what can be done.
+A result that is not ready names its reason and the next step. One setup runs in
+a package at a time: while .runtime-setup is there, --install and --rebuild change
+nothing and report setup_running, with what to do if that setup was cut off.
 
 JSON results go to stdout; install progress goes to stderr. Exit 0 means ready.
 Run from any working directory. Does not install skills, edit host configuration
 or retire older skills. Uninstalling the plugin leaves your deck files and hosted
 library unchanged.`;
 
-const modes = { "--check": checkRuntime, "--install": () => installRuntime(), "--rebuild": () => installRuntime({ rebuild: true }) };
+const modes = { "--check": () => checkRuntime(), "--install": () => installRuntime(), "--rebuild": () => installRuntime({ rebuild: true }) };
 const args = process.argv.slice(2);
 if (args.length === 1 && ["--help", "-h"].includes(args[0])) {
   console.log(help);
 } else {
-  let result, next;
-  try {
-    if (args.length !== 1 || !Object.hasOwn(modes, args[0])) throw failure("usage_error", "Exactly one of --check, --install or --rebuild is required");
-    result = await modes[args[0]]();
-    if (!result.ready) process.exitCode = 1;
-  } catch (error) {
-    result = asResult(error);
-    next = error.next;
-    process.exitCode = error.signal ? 128 + constants.signals[error.signal] : 1;
+  const result = args.length === 1 && Object.hasOwn(modes, args[0]) ? await modes[args[0]]()
+    : asResult({ reason: "usage_error", message: "Exactly one of --check, --install or --rebuild is required" });
+  if (!result.ready) {
+    process.exitCode = result.signal ? 128 + constants.signals[result.signal] : 1;
+    result.next ??= nextSteps[result.reason];
   }
-  if (!result.ready) result.next = next ?? nextSteps[result.reason];
   if (["launch_failed", "probe_failed"].includes(result.reason)) {
     result.next += result.reinstalled ? " Its files are new, so --rebuild would not help." : " Only once diagnosis shows damaged runtime files, --rebuild replaces them.";
   }
-  result.note = leftoverNote(result);
   console.log(JSON.stringify(result, null, 2));
 }

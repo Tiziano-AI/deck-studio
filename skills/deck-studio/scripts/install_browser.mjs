@@ -1,5 +1,5 @@
 // Downloads the reviewed Chrome for Testing into the package this file lies in.
-// runtime_install.mjs runs the copy in its staging directory, whose node_modules
+// runtime_install.mjs runs the copy in its work directory, whose node_modules
 // supply the downloader. Render and export commands never import this.
 import { browserRoot, browserVersion, verifyBrowserMetadata } from "./browser_contract.mjs";
 
