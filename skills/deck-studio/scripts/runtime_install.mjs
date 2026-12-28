@@ -1,17 +1,17 @@
 /**
- * Installs this package's runtime. There is no lock and nothing is repaired by itself: an install
- * deletes or moves only what it made or moved in this same run, and old work directories that hold
- * no runtime. One that worked goes only once another has worked in its place, or was refused by the
- * sandbox there, which would refuse the old one too.
+ * Installs this package's runtime. An install deletes only what it made itself in this same run. A
+ * runtime that it moved aside is deleted only after the new one has passed the full check while
+ * standing in place the whole time. Otherwise it goes back or, if another's runtime stands there by
+ * then, stays in the work directory, which the note of every result names. There is no lock, and
+ * after a hard kill nothing is put back by itself.
  */
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { copyFileSync, cpSync, existsSync, lstatSync, mkdtempSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, mkdtempSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, isAbsolute, join } from "node:path";
-import { bundledSkillFiles, leftovers, live, packageConfiguration, packageRoot, previousName, repairable, replaceable, requireSupportedNode, stagingMarker, stagingPrefix } from "./runtime_check.mjs";
+import { asResult, bundledSkillFiles, live, look, ofStanding, packageConfiguration, packageRoot, previousName, repairable, replaceable, requireSupportedNode, stagingMarker, stagingPrefix } from "./runtime_check.mjs";
 
 const stopSignals = ["SIGINT", "SIGTERM", "SIGHUP"];
-const day = 24 * 60 * 60 * 1000;
 
 /** npm's JavaScript entry, for the Node.js running setup: its own npm or, failing that, the first one on PATH. */
 export function npmEntry(execPath = process.execPath, searchPath = process.env.PATH ?? "") {
@@ -63,7 +63,7 @@ async function freshCheck(root, stop) {
     const result = JSON.parse(output);
     if (result.ready === (code === 0)) return result;
   } catch { /* reported below */ }
-  return { ready: false, package: root, reason: "install_failed", error: `The runtime check reported no result (${ending})` };
+  return asResult({ reason: "install_failed", message: `The runtime check reported no result (${ending})` });
 }
 
 async function prepare(staging, stop) {
@@ -78,75 +78,65 @@ async function prepare(staging, stop) {
   if (!ready) throw new Error(`The new runtime failed its check and was not installed (${reason}: ${error})`);
 }
 
-/** What lies at a path, whatever its name; undefined for nothing. */
-function identity(path) {
-  const entry = lstatSync(path, { bigint: true, throwIfNoEntry: false });
-  return entry && `${entry.dev}:${entry.ino}`;
-}
-
-/**
- * Moves what `expected` identifies, or nothing if that is undefined. False if something else lies at
- * either end. Only after a rename is it certain what was moved; another's runtime goes straight back.
- */
-function move(expected, from, to) {
-  if (identity(from) !== expected) return false;
+/** Moves the `expected` runtime, or none, out of its place. False if it is another's: only after the rename, where nobody else reaches it, is that certain, and then it goes straight back. */
+function takeOut(expected, to) {
+  if (look(live).id !== expected) return false;
   if (!expected) return true;
-  try { renameSync(from, to); } catch (error) {
-    if (!existsSync(from) || existsSync(to)) return false;
-    throw error;
-  }
-  if (identity(to) === expected) return true;
-  renameSync(to, from);
+  renameSync(live, to);
+  if (look(to).id === expected) return true;
+  renameSync(to, live);
   return false;
 }
 
-/** The only recursive delete. A failure is said and changes no result. */
+/** Deletes a work directory, its marker last: what a deletion cut short leaves is still recognised. A failure is said and changes no result. */
 function remove(staging) {
+  const options = { recursive: true, force: true, maxRetries: 3 };
   try {
     const previous = join(staging, previousName);
-    if (existsSync(previous)) renameSync(previous, join(staging, "discarded")); // what a deletion cut short leaves is no runtime to put back
-    rmSync(staging, { recursive: true, force: true, maxRetries: 3 });
+    if (look(previous).id) renameSync(previous, join(staging, "discarded")); // half deleted, it is no runtime to put back
+    for (const name of readdirSync(staging)) if (name !== stagingMarker) rmSync(join(staging, name), options);
+    rmSync(staging, options);
   } catch (error) {
     process.stderr.write(`Warning: ${staging} was not removed (${error.message}).\n`);
   }
 }
 
 async function install(rebuild, stop) {
-  for (const { path, since, previous } of leftovers()) if (!previous && Date.now() - since > day) remove(path);
-
-  const seen = identity(live);
+  const seen = look(live).id;
   const before = await freshCheck(packageRoot, stop);
   if (!(rebuild ? ["ready", ...replaceable] : repairable).includes(before.reason ?? "ready")) return { ...before, reinstalled: false };
   process.stderr.write(`${rebuild ? "Rebuilding the runtime" : `${before.reason}: ${before.error}`}; preparing a new one beside the current one.\n`);
 
   const staging = mkdtempSync(join(packageRoot, stagingPrefix));
   const candidate = join(staging, "node_modules"), previous = join(staging, previousName);
-  let mine, swapped, after, proved;
+  let mine, after, proved = false, back = false;
   try {
     writeFileSync(join(staging, stagingMarker), "setup_runtime.mjs made this directory.\n");
     await prepare(staging, stop);
 
-    // Another install, or a person, can have put a runtime in place since it was checked. Theirs stays.
-    mine = identity(candidate);
-    swapped = move(seen, live, previous) && move(mine, candidate, live);
-    if (!swapped) process.stderr.write("Another runtime was put in place meanwhile; this install throws its own away.\n");
+    mine = look(candidate).id;
+    // A rename replaces no directory that holds anything, so another's runtime stays even if it appears just now.
+    if (takeOut(seen, previous)) renameSync(candidate, live);
+    else process.stderr.write("node_modules was changed meanwhile; this install throws its own runtime away.\n");
 
-    after = await freshCheck(packageRoot, stop);
-    proved = after.ready || after.reason === "sandbox_refused";
+    const placed = look(live);
+    after = ofStanding(placed, await freshCheck(packageRoot, stop));
+    // Another's runtime proves nothing, however well it works: that install can still take it back.
+    proved = after.ready && placed.id === mine;
   } finally {
-    try {
-      if (before.ready && !proved) move(mine, live, candidate);
-      if (existsSync(previous) && !existsSync(live)) renameSync(previous, live);
-    } catch (error) {
-      process.stderr.write(`Warning: the previous runtime was not put back (${error.message}).\n`);
+    // Back over this install's own new runtime, or where nothing is; never over another's.
+    if (!proved && look(previous).id && (takeOut(mine, candidate) || !look(live).id)) {
+      renameSync(previous, live);
+      back = true;
     }
-    // Otherwise it stays, and the note of the result says what to do with it.
-    if (!existsSync(previous) || proved || (!before.ready && identity(previous) === seen)) remove(staging);
+    if (proved || !look(previous).id) remove(staging);
   }
-  if (swapped && !proved && (before.ready || repairable.includes(after.reason))) {
-    throw new Error(`The new runtime failed its check in place${identity(live) === seen ? ", so the previous one is back" : ""} (${after.reason}: ${after.error})`);
-  }
-  return { ...after, reinstalled: swapped };
+
+  const reinstalled = look(live).id === mine;
+  // A new runtime that replaced none stays with its own reason, unless that would send an agent back into --install.
+  if (!back && !(reinstalled && repairable.includes(after.reason))) return { ...after, reinstalled };
+  const reason = after.reason === "sandbox_refused" ? after.reason : "install_failed";
+  return { ...asResult({ reason, message: `The new runtime failed its check in place${back ? ", so the previous one is back" : ""} (${after.reason}: ${after.error})` }), reinstalled };
 }
 
 /**

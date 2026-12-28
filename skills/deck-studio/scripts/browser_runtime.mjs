@@ -14,14 +14,17 @@ const startTimeout = 60000;
 
 // Chromium's own sandbox refusals and Playwright's rewrite of them. An
 // operating-system refusal is reported for the host administrator, never retried.
+// The zygote is Chromium's first sandboxed process: that it ended can be all that
+// shows. A path counts only as the source of a fatal message, because a missing
+// library can lie under a similar one.
 const sandboxMarks = ["Chromium sandboxing failed!", "No usable sandbox", "crbug.com/357670", "crbug.com/638180",
-  "Failed to move to new namespace", "sandbox/linux/", "zygote_host_impl_linux.cc", "setuid_sandbox_host.cc", "namespace_sandbox.cc"];
+  "Failed to move to new namespace", "Zygote process exited prematurely", "message from zygote", ":FATAL:sandbox/"];
 export const sandboxRefused = (text) => sandboxMarks.some((mark) => String(text).includes(mark));
 
 // Errors about the browser's files carry the reason that setup_runtime.mjs --check reports.
 const failure = (reason, message) => Object.assign(new Error(message), { reason });
 
-/** The browser lies in this package, a file that this user can run. Starts nothing. */
+/** The path of the browser, once it is a file in this package that this user can run. Starts nothing. */
 export function requireBrowserFile() {
   let real;
   try { real = realpathSync(browserPath); } catch (error) {
@@ -31,6 +34,7 @@ export function requireBrowserFile() {
   if (real !== browserPath) throw failure("package_invalid", `Chrome for Testing must lie in this package, not behind a link: ${browserPath}`);
   if (!statSync(real).isFile()) throw new Error(`Chrome for Testing is not a file: ${real}`);
   accessSync(real, constants.X_OK);
+  return real;
 }
 
 function requireBrowserVersion() {

@@ -2,7 +2,7 @@
 /** The command line of this package's runtime: --check, --install and --rebuild. */
 import { constants } from "node:os";
 import { browserVersion } from "./browser_contract.mjs";
-import { checkRuntime, failure, leftoverNote, packageRoot } from "./runtime_check.mjs";
+import { asResult, checkRuntime, failure, leftoverNote } from "./runtime_check.mjs";
 import { installRuntime } from "./runtime_install.mjs";
 
 const install = "Run setup_runtime.mjs --install; it downloads the locked packages and Chrome for Testing into this package.";
@@ -36,18 +36,20 @@ const help = `Usage: node setup_runtime.mjs --check | --install | --rebuild
            current one with npm ci (lifecycle scripts off; this Node.js runs its
            own npm or, failing that, the first on PATH) and Chrome for Testing.
            All but the start of its browser is checked there; then it is moved
-           into place and gets the full check. Needs npm and network access, and
-           a package that can be written. A failure before the move reports
-           install_failed and leaves the current runtime as it was. A runtime
-           that another install or a person put in place meanwhile stays.
+           into place and gets the full check. Only then is the runtime that it
+           replaced deleted. If the new one fails instead, the old one goes back,
+           and the result is install_failed, or sandbox_refused. A new one that
+           replaced none stays, with its own reason. So does a runtime that
+           another install or a person puts in place meanwhile. Needs npm and
+           network access, and a package that can be written.
 --rebuild  Also replace a runtime that reads as ready, launch_failed or
            probe_failed. Only for files that diagnosis has shown to be damaged.
-           If a ready one's replacement then fails, the ready one is put back.
            Returns any other check result unchanged, sandbox_refused included.
 
-An install that is killed leaves a .runtime-staging-* directory, perhaps with the
-previous runtime in it. Nothing is put back by itself: the note of every result
-names such directories and says what can be done about them.
+An install that is killed, or overtaken by another one, can leave a
+.runtime-staging-* directory, perhaps with the previous runtime in it. After a
+kill nothing is put back by itself, and no install deletes what another one left:
+the note of every result names such directories and says what can be done.
 
 JSON results go to stdout; install progress goes to stderr. Exit 0 means ready.
 Run from any working directory. Does not install skills, edit host configuration
@@ -65,8 +67,7 @@ if (args.length === 1 && ["--help", "-h"].includes(args[0])) {
     result = await modes[args[0]]();
     if (!result.ready) process.exitCode = 1;
   } catch (error) {
-    // An unclassified error is the host's: stop for diagnosis, never "missing".
-    result = { ready: false, package: packageRoot, reason: error.reason ?? "package_invalid", error: error.message };
+    result = asResult(error);
     next = error.next;
     process.exitCode = error.signal ? 128 + constants.signals[error.signal] : 1;
   }
