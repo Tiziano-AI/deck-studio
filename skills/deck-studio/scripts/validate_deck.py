@@ -14,7 +14,8 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 VOID_TAGS = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"}
-SECRET_WORDS = ("DECKS_SITE_PASSWORD", "DECKS_SESSION_SECRET", "RAILWAY_TOKEN", "DATABASE_URL", "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "XAI_API_KEY")
+SECRET_WORDS = ("DECKS_SITE_PASSWORD", "DECKS_SESSION_SECRET", "DECKS_MANAGEMENT_TOKEN",
+                "RAILWAY_TOKEN", "DATABASE_URL", "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "XAI_API_KEY")
 
 
 class DeckParser(HTMLParser):
@@ -29,6 +30,7 @@ class DeckParser(HTMLParser):
         self.css = []
         self.js = []
         self.resources = []
+        self.module_script = False
         self.text = []
 
     def handle_starttag(self, tag, attrs):
@@ -55,6 +57,8 @@ class DeckParser(HTMLParser):
                 self.resources.append(("css", attrs.get("href") or ""))
             if tag == "script" and "src" in attrs:
                 self.resources.append(("js", attrs.get("src") or ""))
+                if (attrs.get("type") or "").strip().lower() == "module":
+                    self.module_script = True
         if tag not in VOID_TAGS:
             self.stack.append((tag, classes))
 
@@ -81,11 +85,6 @@ class DeckParser(HTMLParser):
             self.text.append(data)
 
 
-def fail(message: str) -> None:
-    print(json.dumps({"ok": False, "error": message}, indent=2))
-    raise SystemExit(1)
-
-
 def clean_text(text: str, label: str, errors: list[str]) -> None:
     lowered = text.lower()
     if "/users/" in lowered or "file://" in lowered:
@@ -100,17 +99,17 @@ def local_code(root: Path, base: Path, url: str, errors: list[str]) -> tuple[Pat
     decoded = unquote(parts.path)
     target = (base / decoded).resolve()
     if not decoded or parts.scheme or parts.netloc or decoded.startswith("/") or "\\" in decoded or not target.is_relative_to(root):
-        errors.append(f"stylesheet/script must be a local resource inside the deck folder: {url}")
+        errors.append("stylesheet/script must be a local resource inside the deck folder")
         return None
     if not target.is_file():
-        errors.append(f"missing local stylesheet/script: {url}")
+        errors.append(f"missing local stylesheet/script: {decoded}")
         return None
     try:
         code = target.read_text(encoding="utf-8")
     except (OSError, UnicodeError):
-        errors.append(f"unreadable local stylesheet/script: {url}")
+        errors.append(f"unreadable local stylesheet/script: {decoded}")
         return None
-    clean_text(code, url, errors)
+    clean_text(code, decoded, errors)
     return target, code
 
 
@@ -148,7 +147,8 @@ def validate_document(path: Path, expect_slides: int | None = None) -> dict[str,
 
     pending = [(kind, path.parent, url) for kind, url in parser.resources]
     pending.extend(("css", path.parent, url) for code in parser.css for url in css_imports(code))
-    pending.extend(("js", path.parent, url) for code in parser.js for url in js_imports(code))
+    imports = [url for code in parser.js for url in js_imports(code)]
+    pending.extend(("js", path.parent, url) for url in imports)
     seen = set()
     while pending:
         kind, base, url = pending.pop(0)
@@ -180,22 +180,23 @@ def validate_document(path: Path, expect_slides: int | None = None) -> dict[str,
         errors.append("missing WebSlidesStudio runtime API assignment")
     if errors:
         raise ValueError("; ".join(errors))
-    return {"ok": True, "path": str(path), "slide_count": parser.slides, "visible_text_chars": len(" ".join(" ".join(parser.text).split()))}
-
-
-def validate(path: Path, expect_slides: int | None = None) -> dict[str, object]:
-    try:
-        return validate_document(path, expect_slides)
-    except (OSError, UnicodeError, ValueError) as exc:
-        fail(str(exc))
+    warnings = []
+    if parser.module_script or imports:
+        warnings.append("Module files can be blocked when opening HTML from disk. Use classic scripts and inline data for standalone delivery.")
+    return {"ok": True, "path": str(path), "slide_count": parser.slides, "warnings": warnings,
+            "visible_text_chars": len(" ".join(" ".join(parser.text).split()))}
 
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("deck")
+    parser.add_argument("deck", type=Path)
     parser.add_argument("--expect-slides", type=int)
     args = parser.parse_args()
-    print(json.dumps(validate(Path(args.deck), args.expect_slides), indent=2))
+    try:
+        print(json.dumps(validate_document(args.deck, args.expect_slides), indent=2))
+    except (OSError, UnicodeError, ValueError) as exc:
+        print(json.dumps({"ok": False, "error": str(exc)}, indent=2))
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

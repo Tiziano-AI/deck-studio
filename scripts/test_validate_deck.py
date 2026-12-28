@@ -1,23 +1,18 @@
 """Structural and local-resource regressions for the Deck Studio validator."""
 from __future__ import annotations
 
-import importlib.util
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-VALIDATOR = ROOT / "skills/deck-studio/scripts/validate_deck.py"
+sys.path.insert(0, str(ROOT / "skills/deck-studio/scripts"))
+from validate_deck import validate_document
+
 CSS = ".deck-stage {width:1920px;height:1080px}"
 JS = "window . WebSlidesStudio = {};"
-
-
-def load_validator():
-    spec = importlib.util.spec_from_file_location("validate_deck", VALIDATOR)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 def deck(visible="Quarterly results", linked=False):
@@ -31,57 +26,49 @@ def deck(visible="Quarterly results", linked=False):
     )
 
 
-class DeckStructureTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.validator = load_validator()
-
-    def setUp(self):
-        self.directory = tempfile.TemporaryDirectory()
-        self.addCleanup(self.directory.cleanup)
-        self.root = Path(self.directory.name)
-        self.path = self.root / "deck.html"
-
-    def validate(self, html, files=None):
-        self.path.write_text(html)
+def validate(html, files=None):
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / "deck.html"
+        path.write_text(html)
         for name, content in (files or {}).items():
-            target = self.root / name
+            target = path.parent / name
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(content)
-        try:
-            return True, self.validator.validate_document(self.path, 1)
-        except ValueError as error:
-            return False, str(error)
+        return validate_document(path, 1)
 
+
+class DeckStructureTests(unittest.TestCase):
     def test_inline_and_linked_equivalent_with_class_tokens_and_compact_css(self):
         for linked in (False, True):
             with self.subTest(linked=linked):
-                ok, report = self.validate(deck(linked=linked), {"stage.css": CSS, "stage.js": JS})
-                self.assertTrue(ok, report)
+                report = validate(deck(linked=linked), {"stage.css": CSS, "stage.js": JS} if linked else {})
                 self.assertEqual(report["slide_count"], 1)
+                self.assertEqual(report["warnings"], [])
 
     def test_local_css_import(self):
-        ok, report = self.validate(deck(linked=True), {"stage.css": '@import "nested/runtime.css";', "nested/runtime.css": CSS, "stage.js": JS})
-        self.assertTrue(ok, report)
+        validate(deck(linked=True), {"stage.css": '@import "nested/runtime.css";', "nested/runtime.css": CSS, "stage.js": JS})
 
     def test_inline_css_import_has_the_same_resource_contract(self):
         for statement in ('@import "stage.css";', '@import url(stage.css);', '@import url("stage.css");'):
-            ok, report = self.validate(deck().replace(CSS, statement), {"stage.css": CSS})
-            self.assertTrue(ok, report)
+            validate(deck().replace(CSS, statement), {"stage.css": CSS})
 
     def test_local_module_import_and_export_resources(self):
         for source in ('import "./runtime.js";', 'import { runtime } from "./runtime.js";', 'export { runtime } from "./runtime.js";'):
-            ok, report = self.validate(deck(linked=True).replace('<script src=', '<script type="module" src='), {"stage.css": CSS, "stage.js": source, "runtime.js": JS})
-            self.assertTrue(ok, report)
+            report = validate(deck(linked=True).replace('<script src=', '<script type="module" src='), {"stage.css": CSS, "stage.js": source, "runtime.js": JS})
+            self.assertIn("from disk", report["warnings"][0])
+
+    def test_only_module_files_warn_not_self_contained_inline_code(self):
+        source = deck().replace("<script>", '<script type="module">')
+        self.assertEqual(validate(source)["warnings"], [])
+        self.assertIn("from disk", validate(source.replace(JS, 'import "./stage.js";'), {"stage.js": JS})["warnings"][0])
 
     def test_missing_module_dependency_rejected(self):
-        ok, report = self.validate(deck(linked=True), {"stage.css": CSS, "stage.js": 'import "./missing.js";' + JS})
-        self.assertFalse(ok)
-        self.assertIn("missing local", report)
+        with self.assertRaisesRegex(ValueError, "missing local"):
+            validate(deck(linked=True), {"stage.css": CSS, "stage.js": 'import "./missing.js";' + JS})
 
     def test_deliberate_audience_language_is_not_banned(self):
         words = "style option; option b; preview.md; template.json; generated from; file path; proof gate; proof limit; visual acceptance; rendered QA; local artifact; external send requires; content fidelity; metadata leak"
-        self.assertTrue(self.validate(deck(words))[0])
+        validate(deck(words))
 
     def test_comments_text_attributes_and_near_class_names_are_not_structure(self):
         fake = '<!-- <div class="deck-viewport"><div class="deck-stage"><section class="slide"> -->'
@@ -91,19 +78,21 @@ class DeckStructureTests(unittest.TestCase):
             deck().replace('class="slide active"', 'class="slide-title"'),
             deck().replace('<section class="slide active">', '<section title="class=slide">'),
         ):
-            with self.subTest(source=source):
-                self.assertFalse(self.validate(source.replace("</body>", fake + "</body>"))[0])
+            with self.subTest(source=source), self.assertRaisesRegex(ValueError, "expected exactly|no .slide"):
+                validate(source.replace("</body>", fake + "</body>"))
 
     def test_slide_outside_stage_and_nested_slide_rejected(self):
         for source in (
             deck().replace('<main class = "theme deck-stage">', '<main class = "theme deck-stage"></main>'),
             deck().replace("<p>", '<div class="slide"><p>').replace("</p>", "</p></div>"),
         ):
-            self.assertFalse(self.validate(source)[0])
+            with self.assertRaisesRegex(ValueError, "inside|nested"):
+                validate(source)
 
     def test_inert_template_does_not_supply_structure(self):
         source = '<html><body data-web-slides-studio><template>' + deck() + '</template></body></html>'
-        self.assertFalse(self.validate(source)[0])
+        with self.assertRaisesRegex(ValueError, "no .slide"):
+            validate(source)
 
     def test_linked_css_and_js_are_actually_checked(self):
         for files, expected in (
@@ -112,26 +101,25 @@ class DeckStructureTests(unittest.TestCase):
             ({"stage.css": CSS + ".slide{display:none}", "stage.js": JS}, "display:none"),
             ({"stage.css": CSS}, "missing local"),
         ):
-            with self.subTest(expected=expected):
-                with tempfile.TemporaryDirectory() as folder:
-                    self.root = Path(folder); self.path = self.root / "deck.html"
-                    ok, report = self.validate(deck(linked=True), files)
-                    self.assertFalse(ok)
-                    self.assertIn(expected, report)
+            with self.subTest(expected=expected), self.assertRaisesRegex(ValueError, expected):
+                validate(deck(linked=True), files)
 
     def test_remote_missing_and_escaped_linked_resources_rejected(self):
         for url in ("missing.css", "../outside.css", "https://example.com/style.css", "/stage.css"):
-            ok, report = self.validate(deck(linked=True).replace("stage.css", url), {"stage.js": JS})
-            self.assertFalse(ok, report)
+            with self.assertRaisesRegex(ValueError, "missing local|local resource"):
+                validate(deck(linked=True).replace("stage.css", url), {"stage.js": JS})
 
     def test_private_paths_and_secret_tokens_rejected_in_html_and_local_code(self):
-        for token in ("/Users/private/file", "file:///private/file", "OPENAI_API_KEY"):
-            self.assertFalse(self.validate(deck(token))[0])
-            self.assertFalse(self.validate(deck(linked=True), {"stage.css": CSS, "stage.js": JS + f"/*{token}*/"})[0])
+        for token in ("/Users/private/file", "file:///private/file", "OPENAI_API_KEY", "DECKS_MANAGEMENT_TOKEN"):
+            with self.assertRaisesRegex(ValueError, "private|secret-like"):
+                validate(deck(token))
+            with self.assertRaisesRegex(ValueError, "private|secret-like"):
+                validate(deck(linked=True), {"stage.css": CSS, "stage.js": JS + f"/*{token}*/"})
 
     def test_stage_size_in_comment_or_unrelated_css_does_not_count(self):
         for css in (f"/* {CSS} */", ".other{width:1920px;height:1080px}", ".deck-stage .child{width:1920px;height:1080px}"):
-            self.assertFalse(self.validate(deck(linked=True), {"stage.css": css, "stage.js": JS})[0])
+            with self.assertRaisesRegex(ValueError, "fixed-stage"):
+                validate(deck(linked=True), {"stage.css": css, "stage.js": JS})
 
 
 class PythonCompatibilityTests(unittest.TestCase):
