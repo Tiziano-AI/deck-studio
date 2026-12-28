@@ -8,9 +8,16 @@ from pathlib import Path, PurePosixPath
 
 TEXT_EVIDENCE_SUFFIXES = {".css", ".html", ".js", ".mjs", ".json", ".md", ".svg", ".txt", ".xml", ".log", ".csv", ".jsonl", ".tsv"}
 IMAGE_EVIDENCE_SUFFIXES = {".png", ".jpg", ".jpeg", ".gif", ".webp"}
+SECRET_WORDS = ("DECKS_SITE_PASSWORD", "DECKS_SESSION_SECRET", "DECKS_MANAGEMENT_TOKEN",
+                "RAILWAY_TOKEN", "DATABASE_URL", "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "XAI_API_KEY")
 
 
-def verify_evidence_file(path: Path, secret_words: tuple[str, ...]) -> None:
+def forbidden_text(text: str) -> str | None:
+    lowered = text.lower()
+    return next((token for token in ("/Users/", "file://", *SECRET_WORDS) if token.lower() in lowered), None)
+
+
+def verify_evidence_file(path: Path) -> None:
     """Admit scannable UTF-8 text or a recognized screenshot image format.
 
     Raster content still needs visual inspection; this is not OCR or a claim
@@ -19,19 +26,18 @@ def verify_evidence_file(path: Path, secret_words: tuple[str, ...]) -> None:
     suffix = path.suffix.lower()
     if suffix not in TEXT_EVIDENCE_SUFFIXES | IMAGE_EVIDENCE_SUFFIXES:
         raise ValueError(f"unsupported local proof evidence type: {path.name}")
-    data = path.read_bytes()
     if suffix in TEXT_EVIDENCE_SUFFIXES:
         try:
-            text = data.decode("utf-8")
+            text = path.read_text(encoding="utf-8")
         except UnicodeDecodeError:
             raise ValueError(f"local proof evidence must be UTF-8 text: {path.name}") from None
         if "\x00" in text:
             raise ValueError(f"local proof evidence must be UTF-8 text without NUL bytes: {path.name}")
-        lowered = text.lower()
-        for token in ("/Users/", "file://", *secret_words):
-            if token.lower() in lowered:
-                raise ValueError(f"local proof evidence {path.name} contains {token}")
+        if token := forbidden_text(text):
+            raise ValueError(f"local proof evidence {path.name} contains {token}")
         return
+    with path.open("rb") as stream:
+        data = stream.read(12)
     valid_image = (
         (suffix == ".png" and data.startswith(b"\x89PNG\r\n\x1a\n"))
         or (suffix in {".jpg", ".jpeg"} and data.startswith(b"\xff\xd8\xff"))
@@ -59,7 +65,7 @@ def safe_relative(name: object) -> str:
     return name
 
 
-def load_object(path: Path) -> dict:
+def load_json(path: Path):
     def unique_object(pairs):
         result = {}
         for key, value in pairs:
@@ -72,10 +78,14 @@ def load_object(path: Path) -> dict:
         raise ValueError(f"non-finite JSON number: {value}")
 
     try:
-        data = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_object,
+        return json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_object,
                           parse_constant=reject_constant)
     except (OSError, UnicodeError, ValueError) as exc:
         raise ValueError(f"{path.name}: invalid or unreadable JSON: {exc}") from exc
+
+
+def load_object(path: Path) -> dict:
+    data = load_json(path)
     if not isinstance(data, dict):
         raise ValueError(f"{path.name}: root must be a JSON object")
     return data
@@ -111,17 +121,18 @@ def verify_source(root: Path, report: dict, deck_name: str) -> set[str]:
     return paths
 
 
-def verify_pdf(root: Path, report: dict, pdf: Path, slides: int) -> None:
+def verify_pdf(root: Path, report: dict, pdf: Path, slides: int) -> set[str]:
     if (type(report.get("schema_version")) is not int or report.get("schema_version") != 2
             or report.get("ok") is not True or report.get("errors") != []):
         raise ValueError("missing byte-bound PDF export proof")
     if (type(report.get("slideCount")) is not int or type(report.get("pageCount")) is not int
             or report.get("slideCount") != slides or report.get("pageCount") != slides):
         raise ValueError("PDF export page/slide count mismatch")
-    verify_source(root, report, "deck.html")
+    sources = verify_source(root, report, "deck.html")
     artifact = report.get("artifact")
     if not isinstance(artifact, dict) or artifact.get("path") != pdf.name or report.get("pdf") != pdf.name:
         raise ValueError("PDF export filename identity does not match the supplied PDF")
     if (type(artifact.get("bytes")) is not int or artifact.get("sha256") != digest(pdf)
             or artifact.get("bytes") != pdf.stat().st_size):
         raise ValueError("stale PDF export identity")
+    return sources

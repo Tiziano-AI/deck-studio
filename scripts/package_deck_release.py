@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Package proven deck folders as immutable releases in an explicit library.
 
-Copies and admission happen in exclusive same-filesystem staging. The shared
-release store promotes a complete bundle and atomically updates the derived
-operator catalog, never audience policy.
+Staging and admission precede one atomic rename. Batch progress goes to stderr;
+stdout is one JSON receipt including any complete releases before a failure.
+Packaging never grants audience access.
 """
 from __future__ import annotations
 
@@ -14,26 +14,17 @@ import re
 import shutil
 import subprocess
 import sys
+from collections.abc import Callable
 from html.parser import HTMLParser
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.dont_write_bytecode = True  # Keep the package's scripts identical to their source.
 sys.path.insert(0, str(REPO_ROOT / "skills/deck-studio/scripts"))
-from proof_identity import verify_evidence_file, verify_files, verify_source
-from release_admission import (
-    NATIVE_PPTX, SECRET_WORDS, load_object, local_review_evidence, native_pptx_artifacts, referenced_local_assets,
-)
-from release_store import (
-    ReleaseStoreError, automatic_release_id, discover_releases, promote_release,
-    safe_component, staging_directory, write_catalog,
-)
-
-
-# Direct callers must choose the explicit library, just like the CLI.
-PUBLIC_ROOT = None
-RELEASE_ROOT = None
+from proof_identity import digest, load_json, verify_evidence_file
+from release_admission import NATIVE_PPTX, html_artifacts, library_delivery_profile, local_assets, native_pptx_artifacts
+from release_store import automatic_release_id, promote_release, safe_component, staging_directory
 
 
 class TitleParser(HTMLParser):
@@ -59,28 +50,12 @@ class TitleParser(HTMLParser):
         return " ".join(" ".join(self.title_parts).split())
 
 
-def fail(message: str) -> None:
-    raise SystemExit(f"package_deck_release: {message}")
-
-
-def sha256_file(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
-def sha256_text(text: str) -> str:
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()
-
-
 def current_commit() -> str:
     try:
         result = subprocess.run(["git", "rev-parse", "HEAD"], cwd=REPO_ROOT,
                                 check=True, text=True, capture_output=True)
     except (OSError, subprocess.CalledProcessError):
-        fail("release packaging requires a Git source checkout with a committed HEAD; local authoring does not")
+        raise ValueError("release packaging requires a Git source checkout with a committed HEAD; local authoring does not")
     return result.stdout.strip()
 
 
@@ -90,13 +65,12 @@ def extract_title(html: str, fallback: str) -> str:
     return parser.title or fallback
 
 
-def find_pdf(source_dir: Path) -> Path:
+def check_pdf(source_dir: Path) -> None:
     pdfs = sorted(source_dir.glob("*.pdf"))
     if len(pdfs) != 1:
-        fail(f"{source_dir} must contain exactly one PDF export, found {len(pdfs)}")
+        raise ValueError(f"{source_dir} must contain exactly one PDF export, found {len(pdfs)}")
     if pdfs[0].name != "deck.pdf":
-        fail(f"{source_dir}: release packaging requires deck.pdf; export again with output deck.pdf and regenerate proof/pdf-report.json")
-    return pdfs[0]
+        raise ValueError(f"{source_dir}: release packaging requires deck.pdf; export again with output deck.pdf and regenerate proof/pdf-report.json")
 
 
 def copy_file(source: Path, target: Path) -> None:
@@ -104,159 +78,108 @@ def copy_file(source: Path, target: Path) -> None:
     shutil.copy2(source, target)
 
 
-def copy_referenced_assets(source_dir: Path, release_dir: Path, html_text: str) -> list[str]:
-    """Collect authored resources; canonical admission decides their validity."""
-    copied: set[str] = set()
-    pending = referenced_local_assets(html_text, str(source_dir / "deck.html"), PurePosixPath())
-    while pending:
-        relative = pending.pop(0)
-        # Native companions are copied only through their accepted proof path.
-        # Admission still checks that any authored PPTX link actually resolves.
-        if relative in copied or relative == "deck.pptx":
-            continue
-        source = source_dir / relative
-        if not source.is_file() or not source.resolve().is_relative_to(source_dir.resolve()):
-            fail(f"{source_dir / 'deck.html'} references missing or escaped local asset {relative}")
-        target = release_dir / relative
-        copy_file(source, target)
-        if target.suffix.lower() in {".css", ".html", ".js", ".mjs", ".svg"}:
-            pending.extend(referenced_local_assets(target.read_text(encoding="utf-8"), str(source), PurePosixPath(relative).parent))
-        copied.add(relative)
-    return sorted(copied)
-
-
 def artifact_row(release_dir: Path, relative: str) -> dict[str, object]:
     path = release_dir / relative
-    return {"path": relative, "sha256": sha256_file(path), "bytes": path.stat().st_size}
+    return {"path": relative, "sha256": digest(path), "bytes": path.stat().st_size}
 
 
-def write_json(path: Path, data: dict[str, object]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+def package_release(source_dir: Path, deck_id: str, audience: str, desired_action: str, expected_slides: int,
+                    title: str | None = None, release_id: str | None = None, *, library_root: Path,
+                    planned: Callable[[dict], None] | None = None) -> dict:
+    commit = current_commit()
+    source_dir = source_dir.resolve()
+    check_pdf(source_dir)
+    inputs, cover = html_artifacts(source_dir, expected_slides, library_delivery_profile())
+    inputs |= native_pptx_artifacts(source_dir, expected_slides) | local_assets(source_dir)
+    if "cover.png" in inputs or "deck-manifest.json" in inputs:
+        raise ValueError("cover.png and deck-manifest.json are reserved release outputs")
+    for name in inputs:
+        if name.startswith("proof/"):
+            verify_evidence_file(source_dir / name)
+    # A cover is a dedicated public copy, never an arbitrary proof citation.
+    with staging_directory(library_root) as stage:
+        for name in sorted(inputs):
+            copy_file(source_dir / name, stage / name)
+        if re.fullmatch(r"proof/screenshots/desktop-slide-0*1\.png", cover):
+            copy_file(stage / cover, stage / "cover.png")
+            inputs.add("cover.png")
+        title = title or extract_title((stage / "deck.html").read_text(encoding="utf-8"), deck_id.replace("-", " ").title())
+        brief = f"{title}\n{audience}\n{desired_action}\n"
+        manifest = {
+            "schema_version": 3, "deck_id": deck_id, "visibility": "unassigned",
+            "title": title, "audience": audience, "desired_action": desired_action,
+            "source": {"decks_commit": commit, "generator": "deck-studio",
+                       "brief_sha256": hashlib.sha256(brief.encode("utf-8")).hexdigest()},
+            "slide_count": expected_slides, "pptx": NATIVE_PPTX,
+            "artifacts": [artifact_row(stage, name) for name in sorted(inputs)],
+            "proof": {"validate_deck": "pass", "rendered_qa": "pass", "visual_acceptance": "pass",
+                      "content_fidelity": "pass", "pdf_export": "pass", "path_leak_scan": "pass"},
+        }
+        manifest["release_id"] = automatic_release_id(manifest) if release_id is None else release_id
+        (stage / "deck-manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        if planned:
+            planned(manifest)
+        return promote_release(stage, library_root, deck_id=deck_id, release_id=manifest["release_id"])
 
 
-def package_release(source_dir: Path, deck_id: str, title: str | None, audience: str,
-                    desired_action: str, expected_slides: int, release_id: str | None,
-                    *, catalog_manifests: list[dict] | None = None,
-                    preserve_existing_catalog: bool = True,
-                    completed: list[dict] | None = None) -> dict[str, object]:
-    if PUBLIC_ROOT is None or RELEASE_ROOT != PUBLIC_ROOT / "decks":
-        fail("select an explicit library root before packaging")
-    try:
-        safe_component(deck_id)
-        if release_id is not None:
-            safe_component(release_id)
-        source_commit = current_commit()
-        source_dir = source_dir.resolve()
-        deck_html = source_dir / "deck.html"
-        proof_report = source_dir / "proof/report.json"
-        visual_review = source_dir / "proof/visual-review.json"
-        pdf_report = source_dir / "proof/pdf-report.json"
-        for path in (deck_html, proof_report, visual_review, pdf_report):
-            if not path.is_file():
-                fail(f"{source_dir} missing {path.relative_to(source_dir)}")
-        pdf = find_pdf(source_dir)
-        html_text = deck_html.read_text(encoding="utf-8")
-        report, pdf_proof = load_object(proof_report), load_object(pdf_report)
-        # Shared identity primitives safely locate byte-bound files to copy;
-        # the one admission core judges the finished bundle, not source paths.
-        source_paths = verify_source(source_dir, report, "deck.html") | verify_source(source_dir, pdf_proof, "deck.html")
-        proof_paths = verify_files(proof_report.parent, report.get("proof_files"))
-        evidence_paths = local_review_evidence(source_dir, load_object(visual_review))
-        proof_artifacts = sorted({"proof/report.json", "proof/visual-review.json", "proof/pdf-report.json"}
-                                 | {f"proof/{relative}" for relative in proof_paths} | set(evidence_paths))
-        native_artifacts = native_pptx_artifacts(source_dir, expected_slides)
-        if not native_artifacts:
-            fail("new publication requires deck.pptx and its accepted native render/review proof; Decks delivers HTML, PDF and native editable PPTX")
-        proof_artifacts = sorted(set(proof_artifacts) | (native_artifacts - {"deck.pptx"}))
-        for relative in proof_artifacts:
-            verify_evidence_file(source_dir / relative, SECRET_WORDS)
-        with staging_directory(PUBLIC_ROOT) as stage:
-            copy_file(deck_html, stage / "deck.html")
-            copy_file(pdf, stage / "deck.pdf")
-            if native_artifacts:
-                copy_file(source_dir / "deck.pptx", stage / "deck.pptx")
-            asset_paths = set(copy_referenced_assets(source_dir, stage, html_text))
-            for relative in sorted(source_paths - {"deck.html"}):
-                copy_file(source_dir / relative, stage / relative)
-                asset_paths.add(relative)
-            for relative in proof_artifacts:
-                copy_file(source_dir / relative, stage / relative)
-            covers = sorted(path for path in proof_paths if re.fullmatch(r"screenshots/desktop-slide-0*1\.png", path))
-            if covers:
-                if "cover.png" in asset_paths:
-                    fail("cover.png is reserved for the accepted first-slide screenshot")
-                copy_file(source_dir / "proof" / covers[0], stage / "cover.png")
-                asset_paths.add("cover.png")
-            resolved_title = title or extract_title(html_text, deck_id.replace("-", " ").title())
-            artifacts = sorted({"deck.html", "deck.pdf", *proof_artifacts, *asset_paths, *native_artifacts})
-            manifest = {
-                "schema_version": 3, "deck_id": deck_id,
-                "title": resolved_title, "audience": audience, "desired_action": desired_action,
-                "visibility": "unassigned",
-                "source": {"decks_commit": source_commit,
-                           "brief_sha256": sha256_text(f"{resolved_title}\n{audience}\n{desired_action}\n"),
-                           "generator": "deck-studio"},
-                "slide_count": expected_slides,
-                "artifacts": [artifact_row(stage, relative) for relative in artifacts],
-                "proof": {"validate_deck": "pass", "rendered_qa": "pass", "visual_acceptance": "pass",
-                          "content_fidelity": "pass", "pdf_export": "pass", "path_leak_scan": "pass"},
-            }
-            if native_artifacts:
-                manifest["pptx"] = dict(NATIVE_PPTX)
-            manifest["release_id"] = release_id or automatic_release_id(manifest)
-            write_json(stage / "deck-manifest.json", manifest)
-            try:
-                result = promote_release(stage, PUBLIC_ROOT, deck_id=deck_id, release_id=manifest["release_id"],
-                                         catalog_manifests=catalog_manifests,
-                                         preserve_existing_catalog=preserve_existing_catalog)
-            except ReleaseStoreError as error:
-                if error.result is not None and completed is not None:
-                    completed.append(error.result)
-                raise
-            if completed is not None:
-                completed.append(result)
-            return result["manifest"]
-    except (OSError, ValueError) as error:
-        fail(f"{getattr(error, 'code', 'invalid_release')}: {error}")
+def parse_row(row: object) -> dict:
+    if not isinstance(row, dict):
+        raise ValueError("each package spec must be an object")
+    required = {"source_dir", "deck_id", "audience", "desired_action", "expected_slides"}
+    if unexpected := row.keys() - required - {"title", "release_id"}:
+        raise ValueError(f"unknown spec fields: {sorted(unexpected)}")
+    for field in ("source_dir", "audience", "desired_action", "title"):
+        if field == "title" and field not in row:
+            continue
+        value = row.get(field)
+        if not isinstance(value, str) or not value.strip() or "\0" in value:
+            raise ValueError(f"{field} must be a non-empty string without NUL")
+        value.encode("utf-8")
+    safe_component(row.get("deck_id"))
+    if "release_id" in row:
+        safe_component(row["release_id"])
+    if type(row.get("expected_slides")) is not int or row["expected_slides"] < 1:
+        raise ValueError("expected_slides must be a positive integer")
+    return {**row, "source_dir": Path(row["source_dir"]).expanduser()}
 
 
-def parse_specs(path: Path) -> list[dict[str, object]]:
-    data = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(data, list) or any(not isinstance(row, dict) for row in data):
-        fail("spec file must contain a list of objects")
-    return data
-
-
-def main() -> None:
+def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--spec", type=Path, required=True, help="JSON list of deck package specs")
-    parser.add_argument("--library-root", type=Path, required=True, help="Artifact library to write; packaging does not grant audience access")
-    parser.add_argument("--preserve-existing-catalog", action="store_true",
-                        help="Include existing release manifests in catalog.json unless replaced by this spec.")
+    parser.add_argument("--library-root", type=Path, required=True, help="Destination artifact library")
     args = parser.parse_args()
-    global PUBLIC_ROOT, RELEASE_ROOT
-    PUBLIC_ROOT = args.library_root.expanduser().resolve()
-    RELEASE_ROOT = PUBLIC_ROOT / "decks"
-    manifests, completed = [], []
+    completed, specs = [], []
+    index = None
+    identity = {}
+
+    def progress(status, **extra):
+        print(json.dumps({"spec_index": index, **identity, "status": status, **extra}), file=sys.stderr, flush=True)
+
+    def planned(manifest):
+        identity.update(deck_id=manifest["deck_id"], release_id=manifest["release_id"])
+        progress("planned")
+
     try:
-        for spec in parse_specs(args.spec):
-            manifests.append(package_release(
-                source_dir=Path(str(spec["source_dir"])).expanduser().resolve(),
-                deck_id=str(spec["deck_id"]), title=str(spec["title"]) if spec.get("title") else None,
-                audience=str(spec["audience"]), desired_action=str(spec["desired_action"]),
-                expected_slides=int(spec["expected_slides"]),
-                release_id=str(spec["release_id"]) if spec.get("release_id") else None,
-                catalog_manifests=manifests, preserve_existing_catalog=args.preserve_existing_catalog,
-                completed=completed))
-        if not completed:
-            write_catalog(PUBLIC_ROOT, [], preserve_existing=args.preserve_existing_catalog)
-    except (SystemExit, OSError, ValueError, KeyError) as error:
-        print(json.dumps({"ok": False, "completed": completed, "failed_spec_index": len(manifests), "error": str(error)}, indent=2))
-        raise SystemExit(1) from None
-    found = discover_releases(PUBLIC_ROOT)
-    print(json.dumps({"ok": True, "completed": completed, "issues": found["issues"]}, indent=2))
+        rows = load_json(args.spec)
+        if not isinstance(rows, list):
+            raise ValueError("spec file must contain a list of objects")
+        for index, row in enumerate(rows):
+            specs.append(parse_row(row))
+        for index, spec in enumerate(specs):
+            identity.clear()
+            result = package_release(**spec, library_root=args.library_root, planned=planned)
+            completed.append(result)
+            progress(result["status"])
+    except Exception as error:
+        # Even an unexpected producer failure must leave the completed prefix.
+        failure = {"code": getattr(error, "code", "invalid_release"), "error": str(error)}
+        print(json.dumps({"ok": False, "completed": completed, "failed_spec_index": index, **identity, **failure}), flush=True)
+        if identity:
+            progress("failed", **failure)
+        return 1
+    print(json.dumps({"ok": True, "completed": completed}))
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

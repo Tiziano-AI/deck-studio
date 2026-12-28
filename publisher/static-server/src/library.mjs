@@ -117,7 +117,7 @@ export class ArtifactLibrary {
     const manifestSha256 = createHash("sha256").update(this.read(`${release.prefix}/deck-manifest.json`)).digest("hex");
     const result = await new Promise((accept, reject) => {
       const child = execFile(this.admissionPython, ["-B", "-E", "-s", ADMISSION, resolve(this.root, release.prefix),
-        "--target", "library", "--deck-id", deckId, "--release-id", releaseId], {
+        "--deck-id", deckId, "--release-id", releaseId], {
         cwd: dirname(ADMISSION), env: { PATH: process.env.PATH ?? "/usr/bin:/bin", LANG: "C.UTF-8" },
         timeout: this.admissionTimeoutMs, killSignal: "SIGKILL", maxBuffer: 64 * 1024, windowsHide: true,
       }, (error, stdout) => {

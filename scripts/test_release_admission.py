@@ -11,6 +11,7 @@ import sys
 import tempfile
 import unittest
 import zipfile
+from contextlib import contextmanager
 from pathlib import Path
 from unittest.mock import patch
 
@@ -101,6 +102,18 @@ class ReleaseAdmissionTests(unittest.TestCase):
             write_json(self.root / "proof/visual-review.json", review)
             self.rehash("proof/visual-review.json")
 
+    @contextmanager
+    def rebound(self, name, change):
+        paths = {self.root / name, self.root / "proof/visual-review.json", self.root / "deck-manifest.json"}
+        originals = {path: path.read_bytes() for path in paths}
+        try:
+            self.modify_json(name, change)
+            yield
+        finally:
+            for path, data in originals.items():
+                path.write_bytes(data)
+            self.manifest = json.loads(originals[self.root / "deck-manifest.json"])
+
     def native_parts(self, original: bytes, replacements: dict):
         with zipfile.ZipFile(io.BytesIO(original)) as source, zipfile.ZipFile(self.root / "deck.pptx", "w") as target:
             for info in source.infolist():
@@ -127,24 +140,21 @@ class ReleaseAdmissionTests(unittest.TestCase):
 
     def test_html_pdf_only_is_historical_consistency_not_new_publication(self):
         historical = Path(self.tmp.name) / "historical"
-        make_release(historical, native=False)
+        historical_manifest = make_release(historical, native=False)
         before = {path.relative_to(historical): path.read_bytes() for path in historical.rglob("*") if path.is_file()}
-        self.assertTrue(admission.admit_release(historical, target="local")["ok"])
+        admission.validate_manifest(historical, historical_manifest, allow_historical=True)
         with self.assertRaises(admission.AdmissionError) as raised:
             admission.admit_release(historical)
         self.assertEqual(raised.exception.code, "missing_deliverable")
         self.assertEqual(before, {path.relative_to(historical): path.read_bytes() for path in historical.rglob("*") if path.is_file()})
 
     def test_native_companion_is_structurally_inspected_and_fully_byte_bound(self):
-        self.manifest = add_native_pptx(self.root, self.manifest)
-        self.assertTrue(admission.admit_release(self.root)["ok"])
         report = json.loads((self.root / "proof/pptx-report.json").read_text())
         self.assertEqual(report["native"]["totals"]["textShapes"], 1)
         self.assertEqual(admission.native_pptx_artifacts(self.root, 1), {
             "deck.pptx", "proof/pptx-report.json", "proof/pptx-visual-review.json", "proof/pptx/slide-01.png"})
 
     def test_native_partial_or_undeclared_companion_is_rejected(self):
-        self.manifest = add_native_pptx(self.root, self.manifest)
         for name in (*admission.NATIVE_PPTX.values(), "proof/pptx/slide-01.png"):
             path = self.root / name
             saved = path.read_bytes()
@@ -165,7 +175,6 @@ class ReleaseAdmissionTests(unittest.TestCase):
                 admission.admit_release(self.root)
 
     def test_native_artifact_and_screenshot_changes_fail_after_manifest_rehash(self):
-        self.manifest = add_native_pptx(self.root, self.manifest)
         for name in ("deck.pptx", "proof/pptx/slide-01.png"):
             path = self.root / name
             saved = path.read_bytes()
@@ -177,7 +186,6 @@ class ReleaseAdmissionTests(unittest.TestCase):
             self.rehash(name)
 
     def test_native_report_checks_survive_rebound_review_and_manifest(self):
-        self.manifest = add_native_pptx(self.root, self.manifest)
         original = (self.root / "proof/pptx-report.json").read_bytes()
         cases = {
             "failed render": lambda report: report.update(ok=False),
@@ -207,7 +215,6 @@ class ReleaseAdmissionTests(unittest.TestCase):
                 admission.admit_release(self.root)
 
     def test_native_review_must_bind_report_and_accept_every_actual_slide(self):
-        self.manifest = add_native_pptx(self.root, self.manifest)
         original = (self.root / "proof/pptx-visual-review.json").read_bytes()
         for change in (lambda review: review.update(verdict="rejected"),
                        lambda review: review.update(reviewedSlides=[]),
@@ -223,7 +230,6 @@ class ReleaseAdmissionTests(unittest.TestCase):
                 admission.admit_release(self.root)
 
     def test_native_publication_policy_scans_parsed_xml_text_attributes_and_comments(self):
-        self.manifest = add_native_pptx(self.root, self.manifest)
         original = (self.root / "deck.pptx").read_bytes()
         transforms = {
             "escaped text": lambda text: text.replace("Synthetic native fixture 1", "&#47;Users&#47;private"),
@@ -254,7 +260,6 @@ class ReleaseAdmissionTests(unittest.TestCase):
             self.assertEqual(raised.exception.code, "unsafe_content")
 
     def test_embedded_chart_workbook_text_and_metadata_cannot_bypass_publication_policy(self):
-        self.manifest = add_native_pptx(self.root, self.manifest)
         original = (self.root / "deck.pptx").read_bytes()
         name = "ppt/embeddings/Microsoft_Excel_Worksheet1.xlsx"
         self.native_parts(original, {name: synthetic_workbook()})
@@ -273,7 +278,6 @@ class ReleaseAdmissionTests(unittest.TestCase):
             self.assertEqual(raised.exception.code, "unsafe_content")
 
     def test_embedded_workbook_expansion_and_unsafe_archives_fail_closed(self):
-        self.manifest = add_native_pptx(self.root, self.manifest)
         original = (self.root / "deck.pptx").read_bytes()
         name = "ppt/embeddings/chart.xlsx"
         for label, parts in {
@@ -308,10 +312,10 @@ class ReleaseAdmissionTests(unittest.TestCase):
         for report in ("proof/report.json", "proof/pdf-report.json"):
             self.modify_json(report, lambda value: value["source"].update(files=[row(self.root, "deck.html")]))
         with self.assertRaisesRegex(admission.AdmissionError, "missing local asset deck.pptx"):
-            admission.admit_release(self.root, target="local")
+            admission.validate_manifest(self.root, self.manifest, allow_historical=True)
         with self.assertRaisesRegex(admission.AdmissionError, "new publication requires HTML, PDF and native editable PPTX"):
             admission.admit_release(self.root)
-        self.manifest = add_native_pptx(self.root, self.manifest)
+        add_native_pptx(self.root, self.manifest)
         self.assertTrue(admission.admit_release(self.root)["ok"])
 
     def test_arbitrary_pptx_asset_and_false_empty_declaration_are_rejected(self):
@@ -329,7 +333,6 @@ class ReleaseAdmissionTests(unittest.TestCase):
             admission.admit_release(self.root)
 
     def test_native_standalone_import_closure_and_missing_inspector_fail_closed(self):
-        self.manifest = add_native_pptx(self.root, self.manifest)
         package = Path(self.tmp.name) / "native-isolated"
         package.mkdir()
         names = ("release_admission.py", "proof_identity.py", "validate_deck.py", "delivery_profile.mjs")
@@ -346,7 +349,7 @@ class ReleaseAdmissionTests(unittest.TestCase):
         self.assertTrue(json.loads(result.stdout)["ok"])
         self.assertEqual(result.stderr, "")
 
-    def test_required_catalog_metadata_missing_empty_or_wrong_type_fails(self):
+    def test_required_release_metadata_missing_empty_or_wrong_type_fails(self):
         for field in ("title", "audience", "desired_action", "visibility"):
             original = self.manifest[field]
             for value in (None, "", " \t\n", 1, [], {}):
@@ -397,18 +400,6 @@ class ReleaseAdmissionTests(unittest.TestCase):
         self.rewrite_manifest()
         self.assertTrue(admission.admit_release(self.root)["ok"])
 
-    def test_standalone_import_closure_copied_outside_repository(self):
-        package = Path(self.tmp.name) / "isolated"
-        package.mkdir()
-        for name in ("release_admission.py", "proof_identity.py", "validate_deck.py", "delivery_profile.mjs", "pptx_inspection.py"):
-            shutil.copy2(SCRIPTS / name, package / name)
-        result = subprocess.run([sys.executable, str(package / "release_admission.py"), str(self.root), "--target", "library",
-                                 "--deck-id", "fixture", "--release-id", "r1"], cwd="/", env={"PATH": os.environ["PATH"]},
-                                capture_output=True, text=True)
-        self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
-        self.assertTrue(json.loads(result.stdout)["ok"])
-        self.assertEqual(result.stderr, "")
-
     def test_missing_canonical_dependency_fails_json_closed(self):
         package = Path(self.tmp.name) / "incomplete-package"
         package.mkdir()
@@ -419,23 +410,40 @@ class ReleaseAdmissionTests(unittest.TestCase):
         self.assertEqual(json.loads(result.stdout)["code"], "validator_unavailable")
         self.assertEqual(result.stderr, "")
 
-    def test_local_proof_not_library_proof(self):
+    def test_old_profile_and_multiple_views_still_pass_historical_consistency(self):
         for name in ("proof/report.json", "proof/pdf-report.json"):
             self.modify_json(name, lambda value: value.pop("delivery_profile"))
-        self.assertTrue(admission.admit_release(self.root, target="local")["ok"])
+        self.modify_json("proof/report.json", lambda report: report["viewports"].append(
+            {**report["viewports"][0], "name": "phone"}))
+        self.modify_json("proof/visual-review.json", lambda review: review["inspected_viewports"].append("phone"))
+        admission.validate_manifest(self.root, self.manifest, allow_historical=True)
         with self.assertRaisesRegex(admission.AdmissionError, "current library delivery profile"):
             admission.admit_release(self.root)
 
     def test_both_profiles_are_required_and_exact(self):
         for name in ("proof/report.json", "proof/pdf-report.json"):
-            original = (self.root / name).read_bytes()
             for change in (lambda value: value.pop("delivery_profile"), lambda value: value["delivery_profile"].update(sha256="0" * 64)):
-                self.modify_json(name, change)
-                with self.assertRaises(admission.AdmissionError) as raised:
-                    admission.admit_release(self.root)
-                self.assertEqual(raised.exception.code, "delivery_profile_mismatch")
-                (self.root / name).write_bytes(original)
-                self.rehash(name)
+                with self.subTest(name=name), self.rebound(name, change):
+                    with self.assertRaises(admission.AdmissionError) as raised:
+                        admission.admit_release(self.root)
+                    self.assertEqual(raised.exception.code, "delivery_profile_mismatch")
+                self.assertTrue(admission.admit_release(self.root)["ok"])
+
+    def test_same_pixels_are_valid_but_a_reused_screenshot_path_is_not(self):
+        report = self.root / "proof/report.json"
+        review = self.root / "proof/visual-review.json"
+        duplicate = "screenshots/desktop-slide-02.png"
+        shutil.copyfile(self.root / "proof/screenshots/desktop-slide-01.png", self.root / "proof" / duplicate)
+        def two_slides(value):
+            viewport = value["viewports"][0]
+            viewport["slideCount"] = 2
+            viewport["slides"].append({"index": 2, "ok": True, "screenshot": duplicate})
+            value["proof_files"].append(row(self.root / "proof", duplicate))
+        self.modify_json("proof/report.json", two_slides)
+        admission.validate_visual_review(review, report, 2, self.root / "deck.html")
+        self.modify_json("proof/report.json", lambda value: value["viewports"][0]["slides"][0].update(screenshot=duplicate))
+        with self.assertRaisesRegex(admission.AdmissionError, "distinct screenshot"):
+            admission.validate_visual_review(review, report, 2, self.root / "deck.html")
 
     def test_duplicate_artifact_and_noncanonical_paths_fail(self):
         original = list(self.manifest["artifacts"])
@@ -542,14 +550,9 @@ class ReleaseAdmissionTests(unittest.TestCase):
             ("proof/visual-review.json", lambda r: r.update(content_fidelity="fail")),
             ("proof/visual-review.json", lambda r: r.update(inspected_viewports=["desktop", "unrendered"])),
         ):
-            with self.subTest(name=name, change=change):
-                original = {p: p.read_bytes() for p in self.root.rglob("*") if p.is_file()}
-                self.modify_json(name, change)
+            with self.subTest(name=name, change=change), self.rebound(name, change):
                 with self.assertRaises(admission.AdmissionError):
                     admission.admit_release(self.root)
-                for path, data in original.items():
-                    path.write_bytes(data)
-                self.manifest = json.loads((self.root / "deck-manifest.json").read_text())
 
     def test_local_evidence_and_unmanifested_residue_fail(self):
         extra = self.root / "proof/navigation.log"
@@ -573,6 +576,19 @@ class ReleaseAdmissionTests(unittest.TestCase):
         self.assertIs(admission.validate_manifest_metadata(self.manifest, allow_historical=True), self.manifest)
         with self.assertRaisesRegex(admission.AdmissionError, "historical v1/v2 validation is not admission"):
             admission.admit_release(self.root)
+
+    def test_v2_historical_report_uses_original_slide_count_spelling(self):
+        root = Path(self.tmp.name) / "historical-v2"
+        manifest = make_release(root, native=False)
+        manifest["schema_version"] = 2
+        manifest.pop("source")
+        self.manifest, self.root = manifest, root
+        self.modify_json("proof/report.json", lambda value: value.update(viewports=[{"slide_count": 1}]))
+        self.modify_json("proof/visual-review.json", lambda value: value.update(schema_version=1))
+        admission.validate_manifest(root, manifest, allow_historical=True)
+        self.modify_json("proof/report.json", lambda value: value.update(viewports=[{"slide_count": 2}]))
+        with self.assertRaisesRegex(admission.AdmissionError, "slide counts"):
+            admission.validate_manifest(root, manifest, allow_historical=True)
 
     def test_json_errors_and_bad_cli_arguments_are_structured(self):
         cli = [sys.executable, str(SCRIPTS / "release_admission.py")]

@@ -14,7 +14,7 @@ from release_admission import validate_visual_review
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("visual_review", type=Path)
-    parser.add_argument("--report", type=Path)
+    parser.add_argument("--report", type=Path, required=True)
     parser.add_argument("--expect-slides", type=int)
     parser.add_argument("--deck", type=Path, required=True)
     args = parser.parse_args()

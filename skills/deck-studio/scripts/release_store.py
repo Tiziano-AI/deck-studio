@@ -1,7 +1,7 @@
 """Atomic immutable release promotion shared by local and hosted writers.
 
 All writers cooperate through the stable library ``.package.lock``. Staging
-belongs outside ``decks/`` on the same filesystem; this module never uploads,
+is a direct child of its ``.staging/`` or ``.incoming/``. This module never uploads,
 grants audience access, or removes an existing release. Rename gives atomic
 visibility, not a guarantee of power-loss durability on every filesystem.
 """
@@ -12,33 +12,26 @@ import fcntl
 import hashlib
 import json
 import os
-import re
 import shutil
 import stat
 import sys
 import tempfile
 from contextlib import contextmanager
-from datetime import datetime, timezone
 from pathlib import Path
 
 sys.dont_write_bytecode = True  # Keep the installed package identical to its source.
-from proof_identity import load_object, verify_files
-from release_admission import validate_manifest_metadata
-
-
-COMPONENT = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,127}\Z")
+from proof_identity import digest, verify_files
+from release_admission import ID_RE, admit_release, library_delivery_profile, release_files
 
 
 class ReleaseStoreError(ValueError):
-    def __init__(self, code: str, message: str, result: dict | None = None):
+    def __init__(self, code: str, message: str):
         super().__init__(message)
         self.code = code
-        # A completed rename is never reported as though it had not happened.
-        self.result = result
 
 
 def safe_component(value: object) -> str:
-    if not isinstance(value, str) or not COMPONENT.fullmatch(value):
+    if not isinstance(value, str) or not ID_RE.fullmatch(value):
         raise ReleaseStoreError("invalid_identity", "deck_id and release_id must be safe path components")
     return value
 
@@ -91,6 +84,8 @@ def library_write_lock(library_root: Path):
         if not stat.S_ISREG(os.fstat(descriptor).st_mode):
             raise ReleaseStoreError("unsafe_lock", "library lock is not a regular file")
         fcntl.flock(descriptor, fcntl.LOCK_EX)
+        if not os.path.samestat(os.fstat(descriptor), (root / ".package.lock").lstat()):
+            raise ReleaseStoreError("unsafe_lock", "library lock changed while waiting")
         yield root
     finally:
         os.close(descriptor)
@@ -103,202 +98,52 @@ def staging_directory(library_root: Path):
     staging = root / ".staging"
     _directory(staging, create=True)
     path = Path(tempfile.mkdtemp(prefix="package-", dir=str(staging)))
+    owned = path.stat()
     try:
         yield path
     finally:
-        # Only this invocation's exclusive scratch, never other attempts.
-        if path.exists():
+        if path.exists() and path.resolve() == path and os.path.samestat(owned, path.lstat()):
             shutil.rmtree(path)
 
 
-def _load_manifest(path: Path) -> dict:
-    try:
-        if not stat.S_ISREG(path.lstat().st_mode):
-            raise ValueError("manifest is not a regular file")
-        return load_object(path)
-    except OSError as error:
-        raise ReleaseStoreError("unreadable_manifest", f"{path}: {error}") from error
-    except ValueError as error:
-        # load_object preserves the underlying read failure as its cause.
-        if isinstance(error.__cause__, OSError):
-            raise ReleaseStoreError("unreadable_manifest", f"{path}: {error}") from error
-        raise ReleaseStoreError("invalid_manifest", f"{path}: {error}") from error
-
-
-def _catalog_candidate(candidate: Path, deck_id: str, release_id: str) -> dict:
-    """Read one complete stored candidate, without asserting new admission."""
-    _directory(candidate)
-    path = candidate / "deck-manifest.json"
-    if not path.exists() and not path.is_symlink():
-        raise ReleaseStoreError("incomplete_release", "missing deck-manifest.json")
-    manifest = _load_manifest(path)
-    if manifest.get("deck_id") != deck_id or manifest.get("release_id") != release_id:
-        raise ReleaseStoreError("identity_mismatch", "manifest identity differs from directory")
-    validate_manifest_metadata(manifest, allow_historical=True)
-    if not isinstance(manifest.get("proof"), dict):
-        raise ReleaseStoreError("invalid_manifest", "catalog proof must be an object")
-    verify_files(candidate, manifest.get("artifacts"))
-    return manifest
-
-
-def _selected_catalog_candidates(root: Path, keys: set[tuple[str, str]]) -> list[dict]:
-    """Read selected identities only; unrelated library trees do not decide them."""
-    manifests = []
-    for deck_id, release_id in sorted(keys):
-        try:
-            _directory(root / "decks")
-            _directory(root / "decks" / deck_id)
-            manifests.append(_catalog_candidate(root / "decks" / deck_id / release_id, deck_id, release_id))
-        except (OSError, ValueError) as error:
-            raise ReleaseStoreError("invalid_catalog_membership", f"catalog references missing or invalid release candidate {deck_id}/{release_id}: {error}") from error
-    return manifests
-
-
-def discover_releases(library_root: Path) -> dict:
-    """List structurally complete candidates, not admission certificates.
-
-    Per-candidate failures remain explicit without hiding valid neighbours.
-    An unreadable subtree makes ``complete`` false. Historical schemas remain
-    discoverable without pretending they qualify for a new selection.
-    """
-    root = Path(library_root)
-    releases, issues = [], []
-    decks = root / "decks"
-    if not decks.exists() and not decks.is_symlink():
-        return {"releases": releases, "issues": issues, "complete": True}
-    complete = True
-    try:
-        _directory(decks)
-        deck_paths = sorted(decks.iterdir())
-    except (OSError, ReleaseStoreError) as error:
-        return {"releases": [], "issues": [{"code": "unreadable_decks", "message": str(error)}], "complete": False}
-    for deck in deck_paths:
-        if not COMPONENT.fullmatch(deck.name):
-            issues.append({"deck_id": deck.name, "code": "invalid_identity"})
-            continue
-        try:
-            _directory(deck)
-            candidates = sorted(deck.iterdir())
-        except (OSError, ReleaseStoreError) as error:
-            issues.append({"deck_id": deck.name, "code": "unreadable_deck", "message": str(error)})
-            complete = False
-            continue
-        for candidate in candidates:
-            issue = {"deck_id": deck.name, "release_id": candidate.name}
-            try:
-                safe_component(candidate.name)
-                releases.append(_catalog_candidate(candidate, deck.name, candidate.name))
-            except (OSError, ValueError) as error:
-                issue.update(code=getattr(error, "code", "invalid_release"), message=str(error))
-                issues.append(issue)
-                if isinstance(error, OSError) or issue["code"] in {"unreadable_manifest", "unreadable_directory"}:
-                    complete = False
-    return {"releases": releases, "issues": issues, "complete": complete}
-
-
-def _catalog(manifests: list[dict]) -> dict:
-    rows = []
-    for manifest in sorted(manifests, key=lambda item: (str(item["deck_id"]), str(item["release_id"]))):
-        base = f"/decks/{manifest['deck_id']}/{manifest['release_id']}"
-        rows.append({
-            "deck_id": manifest["deck_id"], "title": manifest["title"],
-            "audience": manifest["audience"], "desired_action": manifest["desired_action"],
-            "current_release": manifest["release_id"], "visibility": manifest["visibility"],
-            "slide_count": manifest["slide_count"], "proof": manifest["proof"],
-            "artifacts": {"html": f"{base}/", "pdf": f"{base}/deck.pdf", "manifest": f"{base}/deck-manifest.json"},
-        })
-    return {"schema_version": 1, "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "decks": rows}
-
-
-def _catalog_keys(manifests: list[dict]) -> set[tuple[str, str]]:
-    """Caller records choose membership only, never supply catalog metadata."""
-    if not isinstance(manifests, list) or any(not isinstance(row, dict) for row in manifests):
-        raise ReleaseStoreError("invalid_catalog_membership", "catalog membership must be a list of release identity objects")
-    return {(safe_component(row.get("deck_id")), safe_component(row.get("release_id"))) for row in manifests}
-
-
-def _write_catalog_locked(root: Path, manifests: list[dict], *, preserve_existing: bool) -> list[dict]:
-    keys = _catalog_keys(manifests)
-    # Re-read stored owners rather than copying caller-provided metadata.
-    if preserve_existing:
-        found = discover_releases(root)
-        issues = found["issues"]
-        if not found["complete"]:
-            raise ReleaseStoreError("incomplete_scan", "cannot reconstruct catalog: library scan incomplete")
-        available = {(m["deck_id"], m["release_id"]): m for m in found["releases"]}
-        missing = keys - available.keys()
-        if missing:
-            raise ReleaseStoreError("invalid_catalog_membership", f"catalog references missing or invalid release candidates: {sorted(missing)}")
-        manifests = list(available.values())
-    else:
-        manifests, issues = _selected_catalog_candidates(root, keys), []
-    descriptor, name = tempfile.mkstemp(prefix=".catalog-", suffix=".json", dir=str(root))
-    temporary = Path(name)
-    try:
-        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
-            json.dump(_catalog(manifests), handle, ensure_ascii=False, indent=2)
-            handle.write("\n")
-            handle.flush()
-        os.replace(temporary, root / "catalog.json")
-    finally:
-        temporary.unlink(missing_ok=True)
-    return issues
-
-
-def write_catalog(library_root: Path, manifests: list[dict], *, preserve_existing: bool = False) -> list[dict]:
-    """Reconstruct the index; input records select identities, not metadata."""
-    with library_write_lock(library_root) as root:
-        return _write_catalog_locked(root, manifests, preserve_existing=preserve_existing)
+def _check_stage(root: Path, stage: Path) -> os.stat_result:
+    parent = stage.parent
+    if (parent.name not in {".staging", ".incoming"} or ".." in stage.parts
+            or parent.is_symlink() or parent.resolve() != root / parent.name):
+        raise ReleaseStoreError("unsafe_staging", "stage directly inside this library's .staging/ or .incoming/")
+    _directory(stage)
+    info = stage.stat()
+    if info.st_dev != root.stat().st_dev:
+        raise ReleaseStoreError("cross_filesystem", "staging must share the library filesystem")
+    return info
 
 
 def promote_release(staged_dir: Path, library_root: Path, *, deck_id: str | None = None,
-                    release_id: str | None = None, catalog_manifests: list[dict] | None = None,
-                    preserve_existing_catalog: bool = True) -> dict:
-    """Admit a prepared bundle, promote atomically, then replace the catalog.
-
-    The staging directory is consumed only on promotion, never on conflict or
-    identical retry. Callers retain ownership of remaining staging scratch.
-    ``catalog_manifests`` records select previously stored release identities;
-    their other fields are ignored. Metadata always comes from stored owners.
-    A catalog failure carries ``error.result`` with the completed release so a
-    caller can truthfully report partial completion and retry the same bytes.
-    """
-    from release_admission import admit_release, library_delivery_profile
-
+                    release_id: str | None = None) -> dict:
+    """Consume staging only on promotion; a conflict or identical retry leaves it intact."""
     root = _library_root(library_root)
     stage = Path(staged_dir).absolute()
-    _directory(stage)
-    resolved_stage = stage.resolve()
-    if resolved_stage.is_relative_to(root / "decks") or root.is_relative_to(resolved_stage):
-        raise ReleaseStoreError("unsafe_staging", "staging must be outside decks/ and cannot contain the library")
-    if stage.stat().st_dev != root.stat().st_dev:
-        raise ReleaseStoreError("cross_filesystem", "staging must share the library filesystem")
-    admitted = admit_release(stage, target="library", deck_id=deck_id, release_id=release_id)
-    manifest = _load_manifest(stage / "deck-manifest.json")
-    deck_id, release_id = safe_component(manifest.get("deck_id")), safe_component(manifest.get("release_id"))
-    catalog_rows = [] if catalog_manifests is None else catalog_manifests
-    requested_keys = _catalog_keys(catalog_rows)
+    original = _check_stage(root, stage)
+    admitted = admit_release(stage, deck_id=deck_id, release_id=release_id)
+    manifest = admitted["manifest"]
+    deck_id, release_id = admitted["deck_id"], admitted["release_id"]
     with library_write_lock(root):
-        # Recheck all copied bytes and the exact manifest after waiting for the
-        # lock. These identity primitives are shared with canonical admission.
-        if hashlib.sha256((stage / "deck-manifest.json").read_bytes()).hexdigest() != admitted["manifest_sha256"]:
+        if not os.path.samestat(original, _check_stage(root, stage)):
+            raise ReleaseStoreError("staging_changed", "staging directory changed after admission")
+        files = release_files(stage, immutable=True)
+        if digest(stage / "deck-manifest.json") != admitted["manifest_sha256"]:
             raise ReleaseStoreError("staging_changed", "staged manifest changed after admission")
         if library_delivery_profile() != admitted["delivery_profile"]:
             raise ReleaseStoreError("profile_changed", "delivery profile changed after admission")
-        paths = verify_files(stage, manifest["artifacts"])
-        files = set()
-        for path in stage.rglob("*"):
-            mode = path.lstat().st_mode
-            if stat.S_ISREG(mode):
-                files.add(path.relative_to(stage).as_posix())
-            elif not stat.S_ISDIR(mode):
-                raise ReleaseStoreError("staging_changed", "staged tree contains a link or special file after admission")
-        if files != paths | {"deck-manifest.json"}:
+        if files != verify_files(stage, manifest["artifacts"]) | {"deck-manifest.json"}:
             raise ReleaseStoreError("staging_changed", "staged tree changed after admission")
-        _selected_catalog_candidates(root, requested_keys - {(deck_id, release_id)})
         decks, deck = root / "decks", root / "decks" / deck_id
         _directory(decks, create=True)
         _directory(deck, create=True)
+        # On case-insensitive disks a successful lookup need not be the ID
+        # that the gateway discovers when enumerating the directory.
+        if deck_id not in os.listdir(decks):
+            raise ReleaseStoreError("identity_mismatch", f"deck directory spelling differs from {deck_id}")
         if stage.stat().st_dev != deck.stat().st_dev:
             raise ReleaseStoreError("cross_filesystem", "destination must share the staging filesystem")
         destination = deck / release_id
@@ -312,46 +157,30 @@ def promote_release(staged_dir: Path, library_root: Path, *, deck_id: str | None
         else:
             _directory(destination)
             try:
-                admit_release(destination, target="library", deck_id=deck_id, release_id=release_id)
-                existing = _load_manifest(destination / "deck-manifest.json")
+                existing = admit_release(destination, deck_id=deck_id, release_id=release_id)["manifest"]
             except (OSError, ValueError) as error:
                 raise ReleaseStoreError("invalid_existing_release", f"existing immutable destination is incomplete or invalid: {destination}: {error}") from error
             if canonical_manifest(existing) != canonical_manifest(manifest):
                 raise ReleaseStoreError("immutable_conflict", f"release identity already contains different bytes or metadata: {destination}")
             status = "already_present"
-        result = {"status": status, "manifest": manifest, "catalog_updated": False, "issues": []}
-        rows = [{"deck_id": d, "release_id": r} for d, r in requested_keys | {(deck_id, release_id)}]
-        try:
-            result["issues"] = _write_catalog_locked(root, rows, preserve_existing=preserve_existing_catalog)
-        except (OSError, ValueError, KeyError, TypeError) as error:
-            raise ReleaseStoreError("catalog_write_failed", f"complete release is present at {destination}; catalog update failed: {error}", result) from error
-        result["catalog_updated"] = True
-        return result
+        return {"status": status, "manifest": manifest}
 
 
 def main() -> int:
     """Destination-side promotion only; transport and audience policy are separate."""
     parser = argparse.ArgumentParser(description=__doc__)
-    commands = parser.add_subparsers(dest="command", required=True)
-    promote = commands.add_parser("promote", help="Admit and atomically promote a prepared directory; preserve the catalog")
-    promote.add_argument("staging", type=Path)
-    promote.add_argument("--library-root", type=Path, required=True)
-    promote.add_argument("--deck-id")
-    promote.add_argument("--release-id")
-    catalog = commands.add_parser("catalog", help="Reconstruct operator catalog from complete release candidates")
-    catalog.add_argument("--library-root", type=Path, required=True)
+    parser.add_argument("command", choices=["promote"])
+    parser.add_argument("staging", type=Path, help="Prepared directory under LIBRARY_ROOT/.incoming/ or .staging/")
+    parser.add_argument("--library-root", type=Path, required=True)
+    parser.add_argument("--deck-id")
+    parser.add_argument("--release-id")
     args = parser.parse_args()
     try:
-        if args.command == "promote":
-            result = promote_release(args.staging, args.library_root, deck_id=args.deck_id, release_id=args.release_id)
-        else:
-            issues = write_catalog(args.library_root, [], preserve_existing=True)
-            result = {"catalog_updated": True, "issues": issues}
+        result = promote_release(args.staging, args.library_root, deck_id=args.deck_id, release_id=args.release_id)
         print(json.dumps({"ok": True, **result}))
         return 0
     except (OSError, ValueError) as error:
-        result = getattr(error, "result", None)
-        print(json.dumps({"ok": False, "code": getattr(error, "code", "invalid_release"), "error": str(error), "completed": result}))
+        print(json.dumps({"ok": False, "code": getattr(error, "code", "invalid_release"), "error": str(error)}))
         return 1
 
 

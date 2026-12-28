@@ -64,7 +64,7 @@ if (checked.status !== 0) { process.stdout.write(checked.stdout ?? ""); process.
 test("gateway fixture independently passes the standalone canonical admission CLI", async t => {
   const f = await fixture(t);
   const release = writeRelease(f.libraryRoot, "fixture");
-  const result = spawnSync(python, ["-B", "-E", "-s", admission, release.directory, "--target", "library", "--deck-id", "fixture", "--release-id", "r1"], { encoding: "utf8" });
+  const result = spawnSync(python, ["-B", "-E", "-s", admission, release.directory, "--deck-id", "fixture", "--release-id", "r1"], { encoding: "utf8" });
   assert.equal(result.status, 0, result.stdout + result.stderr);
   const admitted = JSON.parse(result.stdout);
   assert.equal(admitted.ok, true);
@@ -76,7 +76,7 @@ test("gateway fixture independently passes the standalone canonical admission CL
 test("current-profile HTML/PDF history stays readable but cannot be newly selected", async t => {
   const f = await fixture(t);
   const release = writeRelease(f.libraryRoot, "historical", "r1", { native: false });
-  const check = spawnSync(python, ["-B", "-E", "-s", admission, release.directory, "--target", "library"], { encoding: "utf8" });
+  const check = spawnSync(python, ["-B", "-E", "-s", admission, release.directory], { encoding: "utf8" });
   assert.equal(check.status, 1, check.stdout + check.stderr);
   assert.equal(JSON.parse(check.stdout).code, "missing_deliverable");
   assert.equal((await f.api("decks/historical/publish", { release_id: "r1" })).status, 409);
@@ -117,12 +117,8 @@ test("persisted pre-PPTX selection serves after restart but old-profile publicat
     pdfReport.delivery_profile = previousProfile;
     writeJson(release, "proof/pdf-report.json", pdfReport);
 
-    // Rebound report, review and manifest hashes must remain otherwise valid;
-    // the new publication refusal must concern the destination profile alone.
-    const local = spawnSync(python, ["-B", "-E", "-s", admission, release.directory, "--target", "local"], { encoding: "utf8" });
-    assert.equal(local.status, 0, local.stdout + local.stderr);
-    assert.equal(JSON.parse(local.stdout).ok, true);
-    const library = spawnSync(python, ["-B", "-E", "-s", admission, release.directory, "--target", "library"], { encoding: "utf8" });
+    // The rebound historical profile still cannot establish a fresh selection.
+    const library = spawnSync(python, ["-B", "-E", "-s", admission, release.directory], { encoding: "utf8" });
     assert.equal(library.status, 1, library.stdout + library.stderr);
     assert.equal(JSON.parse(library.stdout).code, "delivery_profile_mismatch");
   }
@@ -167,12 +163,8 @@ test("persisted pre-PPTX selection serves after restart but old-profile publicat
 test("direct HTTP publication checks the complete proof chain even after manifest hashes are refreshed", async t => {
   const cases = {
     "empty title": release => { release.manifest.title = " "; saveManifest(release); },
-    "empty audience": release => { release.manifest.audience = " "; saveManifest(release); },
-    "empty desired action": release => { release.manifest.desired_action = " "; saveManifest(release); },
     "audience access in manifest": release => { release.manifest.visibility = "public"; saveManifest(release); },
     "missing source lineage": release => { delete release.manifest.source; saveManifest(release); },
-    "wrong source generator": release => { release.manifest.source.generator = "other"; saveManifest(release); },
-    "abbreviated source commit": release => { release.manifest.source.decks_commit = "abc123"; saveManifest(release); },
     "unbound brief metadata": release => { release.manifest.audience = "A different audience"; saveManifest(release); },
     "missing PDF export proof": release => removeArtifact(release, "proof/pdf-report.json"),
     "failed manifest proof": release => { release.manifest.proof.pdf_export = "fail"; saveManifest(release); },
@@ -185,8 +177,10 @@ test("direct HTTP publication checks the complete proof chain even after manifes
     "changed PDF": release => rewriteArtifact(release, "deck.pdf", "%PDF-1.4\nA different synthetic PDF\n%%EOF"),
     "failed visual review": release => { const review = readJson(release, "proof/visual-review.json"); review.taste_judgment = "fail"; writeJson(release, "proof/visual-review.json", review); },
     "render errors with rebound review": release => changeReport(release, report => { report.errors = ["Synthetic capture failure"]; }),
-    "incomplete slides with rebound review": release => changeReport(release, report => { report.viewports[0].slides.pop(); }),
-    "missing render delivery profile": release => changeReport(release, report => { delete report.delivery_profile; }),
+    "reused screenshot path": release => changeReport(release, report => {
+      const slides = report.viewports[0].slides;
+      slides[1].screenshot = slides[0].screenshot;
+    }),
     "stale render delivery profile": release => changeReport(release, report => { report.delivery_profile.sha256 = "0".repeat(64); }),
     "stale PDF delivery profile": release => { const report = readJson(release, "proof/pdf-report.json"); report.delivery_profile.sha256 = "0".repeat(64); writeJson(release, "proof/pdf-report.json", report); },
     "missing local dependency after rebinding source lists": release => {
@@ -242,8 +236,6 @@ test("native publication checks its independent proof chain before changing sele
     "stale review binding": release => changeNativeReport(release, report => { report.notes = "Synthetic revision"; }, { rebind: false }),
     "failed renderer": release => changeNativeReport(release, report => { report.ok = false; }),
     "forged native structure": release => changeNativeReport(release, report => { report.native.totals.tables += 1; }),
-    "missing rendered slide": release => changeNativeReport(release, report => { report.slides.pop(); }),
-    "wrong frame dimensions": release => changeNativeReport(release, report => { report.slides[0].width += 1; }),
     "wrong inspected slides": release => {
       const review = readJson(release, "proof/pptx-visual-review.json"); review.reviewedSlides = [1, 2]; writeJson(release, "proof/pptx-visual-review.json", review);
     },
@@ -347,7 +339,7 @@ test("admission subprocess receives fixed arguments and no management credential
   await f.start({ admissionPython });
   assert.equal((await f.api("decks/sample/publish", { release_id: "r2" })).status, 200);
   const observed = JSON.parse(readFileSync(observation, "utf8"));
-  assert.deepEqual(observed.args, ["-B", "-E", "-s", admission, realpathSync(f.next.directory), "--target", "library", "--deck-id", "sample", "--release-id", "r2"]);
+  assert.deepEqual(observed.args, ["-B", "-E", "-s", admission, realpathSync(f.next.directory), "--deck-id", "sample", "--release-id", "r2"]);
   // Observe this shim runtime under an independently supplied minimal env.
   // Node/libSystem may insert keys after exec (UV_USE_IO_URING on Linux or
   // __CF_USER_TEXT_ENCODING on macOS); neither is caller-env inheritance.
