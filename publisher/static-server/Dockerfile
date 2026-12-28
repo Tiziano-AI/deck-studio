@@ -1,4 +1,4 @@
-# Build from the reviewed tool-source export root; see docs/HOSTED_DEPLOYMENT.md.
+# Build at the root of an unpacked git archive; see docs/HOSTED_DEPLOYMENT.md.
 FROM node:26-bookworm-slim
 
 RUN apt-get update \
@@ -31,7 +31,7 @@ ENV NODE_ENV=production \
 
 # No dependency install, browser, producer, library, policy or secret enters here.
 RUN node --input-type=module -e 'const { requireSupportedNode } = await import("./publisher/static-server/src/node-floor.mjs"); requireSupportedNode(); await import("./publisher/static-server/src/server.mjs");' \
-    && python3 -c 'import sys; sys.path.insert(0, "/app/skills/deck-studio/scripts"); import release_admission, release_store'
+    && python3 -c 'import sys; sys.path.insert(0, "/app/skills/deck-studio/scripts"); import release_admission, release_store; from pptx_inspection import inspect_pptx, png_size; release_admission.library_delivery_profile()'
 
 USER node
 EXPOSE 3000
