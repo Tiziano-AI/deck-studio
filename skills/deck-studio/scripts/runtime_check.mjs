@@ -1,13 +1,18 @@
 /** What a complete runtime of this package is, and the check of it. Reads only. */
 import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync } from "node:fs";
 import { createRequire } from "node:module";
-import { dirname, isAbsolute, join, relative, sep } from "node:path";
+import { basename, isAbsolute, join, relative, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 export const packageRoot = realpathSync(fileURLToPath(new URL("..", import.meta.url)));
+export const live = join(packageRoot, "node_modules");
 
-/** An error with the reason that setup_runtime.mjs reports and, where the reason's own advice does not fit, the next step. */
-export const failure = (reason, message, next) => Object.assign(new Error(message), { reason, next });
+// The check results that --install acts on, and those that a new runtime can help with at all.
+export const repairable = ["runtime_missing", "runtime_outdated"];
+export const replaceable = [...repairable, "launch_failed", "probe_failed"];
+
+/** An error with the reason that setup_runtime.mjs reports. */
+export const failure = (reason, message) => Object.assign(new Error(message), { reason });
 
 // Each library that writes a deliverable makes a small one in memory. One line per library.
 const libraryProbes = {
@@ -126,31 +131,34 @@ function verifyPackages(lock) {
   if (bundled.length) throw failure("runtime_outdated", `Dependency SKILL.md files would be discovered as extra skills (${bundled.length} found)`);
 }
 
+// The work directories of runtime_install.mjs: their names, the file it puts into each of them, and
+// the place in it of a runtime that a new one is replacing.
 export const stagingPrefix = ".runtime-staging-";
-/**
- * runtime_install.mjs writes this file first into each of its work directories. It names the inodes
- * of the package and of the directory, so that a copy of either is nobody's. Without the device
- * numbers: a restart can change those, and the install it interrupted must still be recognized.
- */
 export const stagingMarker = ".made-by-setup_runtime";
-const inode = (path) => lstatSync(path, { bigint: true }).ino;
-export const stagingMark = (path) => `Made by setup_runtime.mjs in package inode ${inode(dirname(path))} as directory inode ${inode(path)}\n`;
-export function madeByInstall(path) {
-  const marker = join(path, stagingMarker);
-  try { return lstatSync(marker).isFile() && readFileSync(marker, "utf8") === stagingMark(path); } catch { return false; } // absent, or closed to this user
+export const previousName = "previous_node_modules";
+
+/** When an install made this directory; undefined for any other, for a link, and for one that holds something else in the previous runtime's place. */
+function madeSince(path) {
+  try {
+    const marker = lstatSync(join(path, stagingMarker));
+    const previous = lstatSync(join(path, previousName), { throwIfNoEntry: false });
+    if (basename(path).startsWith(stagingPrefix) && lstatSync(path).isDirectory() && marker.isFile() && previous?.isDirectory() !== false) return marker.mtimeMs;
+  } catch { /* undefined, as for one that is closed to this user */ }
 }
-/** `made`: work directories of an install in progress or of a killed one; `others`: whatever else has such a name; each absent if there is none. */
-export const stagingEntries = () => Object.groupBy(
-  readdirSync(packageRoot).filter((name) => name.startsWith(stagingPrefix)).map((name) => join(packageRoot, name)),
-  (path) => (madeByInstall(path) ? "made" : "others"));
-export function stagingNote({ made, others } = stagingEntries()) {
-  return [
-    made && `An install is running or was killed; the next --install removes what it left: ${made.join(", ")}.`,
-    others && `Not made by an install of this package, so every install leaves it for you to decide: ${others.join(", ")}.`,
-  ].filter(Boolean).join(" ") || undefined;
-}
-// A new runtime is checked there without starting its browser, which starts once: in the package it will serve.
-const staged = madeByInstall(packageRoot);
+export const leftovers = () => readdirSync(packageRoot).filter((name) => name.startsWith(stagingPrefix)).map((name) => {
+  const path = join(packageRoot, name);
+  return { path, since: madeSince(path), previous: existsSync(join(path, previousName)) };
+});
+/** What a person can do about the leftovers, as far as the result of a check shows it: nothing that could cost them files or a runtime that works. */
+export const leftoverNote = ({ ready, reason }) => leftovers().map(({ path, since, previous }) => {
+  if (since === undefined) return `${path} is not recognised as a work directory of this package's install, so no install will touch it.`;
+  const origin = "an install that is running or did not finish";
+  if (ready || !previous) return `${path} is left from ${origin}. It can be removed once no install is running${previous ? "" : "; an --install does that once it is a day old"}.`;
+  if (!replaceable.includes(reason)) return `${path} holds a previous runtime, from ${origin}. Keep it until --check is ready here or says how to put it back.`;
+  return `${path} holds a previous runtime, from ${origin}. The ordinary way out is --install, or --rebuild where the next step names it. Without network or disk space, and once no install is running, put it back by hand: move ${live}, if it is there, to ${join(path, "replaced_node_modules")}, then ${join(path, previousName)} to ${live}, and run --check. Delete nothing before that is ready.`;
+}).join(" ") || undefined;
+// A new runtime is checked in such a directory without starting its browser, which starts once: in place, where a host may allow it by its path.
+const staged = madeSince(packageRoot) !== undefined;
 
 /** Missing dependency code is a missing runtime, which an install restores; a missing script of this package is not. */
 function missingModuleReason(error) {

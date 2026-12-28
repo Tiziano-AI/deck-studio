@@ -2,7 +2,7 @@
 /** The command line of this package's runtime: --check, --install and --rebuild. */
 import { constants } from "node:os";
 import { browserVersion } from "./browser_contract.mjs";
-import { checkRuntime, failure, packageRoot, stagingNote } from "./runtime_check.mjs";
+import { checkRuntime, failure, leftoverNote, packageRoot } from "./runtime_check.mjs";
 import { installRuntime } from "./runtime_install.mjs";
 
 const install = "Run setup_runtime.mjs --install; it downloads the locked packages and Chrome for Testing into this package.";
@@ -32,20 +32,22 @@ const help = `Usage: node setup_runtime.mjs --check | --install | --rebuild
            Native render QA separately needs LibreOffice and Poppler; check those
            with python3 scripts/render_pptx.py --check.
 --install  Install the runtime if it is missing or outdated, and return any other
-           check result unchanged. One install runs at a time; others wait up to
-           15 minutes and then use what it left. The new runtime is prepared
-           beside the current one with npm ci (lifecycle scripts off; this
-           Node.js runs its own npm or, failing that, the first on PATH) and
-           Chrome for Testing. All but the start of its browser is checked
-           there; then it is moved into place and gets the full check.
-           Needs npm and network access, and a package that can be written. A
-           failure before the move reports install_failed and leaves the
-           current runtime as it was. The next install cleans up after one that
-           was killed, and first puts back a runtime that it had moved aside.
+           check result unchanged. The new runtime is prepared beside the
+           current one with npm ci (lifecycle scripts off; this Node.js runs its
+           own npm or, failing that, the first on PATH) and Chrome for Testing.
+           All but the start of its browser is checked there; then it is moved
+           into place and gets the full check. Needs npm and network access, and
+           a package that can be written. A failure before the move reports
+           install_failed and leaves the current runtime as it was. A runtime
+           that another install or a person put in place meanwhile stays.
 --rebuild  Also replace a runtime that reads as ready, launch_failed or
            probe_failed. Only for files that diagnosis has shown to be damaged.
            If a ready one's replacement then fails, the ready one is put back.
            Returns any other check result unchanged, sandbox_refused included.
+
+An install that is killed leaves a .runtime-staging-* directory, perhaps with the
+previous runtime in it. Nothing is put back by itself: the note of every result
+names such directories and says what can be done about them.
 
 JSON results go to stdout; install progress goes to stderr. Exit 0 means ready.
 Run from any working directory. Does not install skills, edit host configuration
@@ -61,7 +63,7 @@ if (args.length === 1 && ["--help", "-h"].includes(args[0])) {
   try {
     if (args.length !== 1 || !Object.hasOwn(modes, args[0])) throw failure("usage_error", "Exactly one of --check, --install or --rebuild is required");
     result = await modes[args[0]]();
-    if (result.ready) result.note = stagingNote(); else process.exitCode = 1;
+    if (!result.ready) process.exitCode = 1;
   } catch (error) {
     // An unclassified error is the host's: stop for diagnosis, never "missing".
     result = { ready: false, package: packageRoot, reason: error.reason ?? "package_invalid", error: error.message };
@@ -72,5 +74,6 @@ if (args.length === 1 && ["--help", "-h"].includes(args[0])) {
   if (["launch_failed", "probe_failed"].includes(result.reason)) {
     result.next += result.reinstalled ? " Its files are new, so --rebuild would not help." : " Only once diagnosis shows damaged runtime files, --rebuild replaces them.";
   }
+  result.note = leftoverNote(result);
   console.log(JSON.stringify(result, null, 2));
 }

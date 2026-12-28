@@ -17,7 +17,7 @@ ROOT_FILES = (
 )
 SOURCE_TREES = ("skills/deck-studio", "scripts", "publisher/static-server/src", "publisher/static-server/test", "publisher/static-server/ui")
 EXCLUDED_PARTS = {"node_modules", "__pycache__", ".pytest_cache", ".ruff_cache", ".DS_Store"}
-# setup_runtime.mjs --install work directories and lock (staging trees hold a full runtime).
+# Work directories of setup_runtime.mjs, which hold a full runtime, and the lock directories of releases up to 0.2.11.
 EXCLUDED_PREFIXES = (".runtime-",)
 
 
