@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { renderGallery, renderLogin } from './gallery.mjs';
+import { renderGallery, renderLogin } from '../src/gallery.mjs';
 
 const deck = {
   deck_id: 'sample', title: 'Sample deck', slide_count: 7,
@@ -34,7 +34,7 @@ test('public browsing and the keyed collection remain distinct navigation', () =
   assert.match(publicPage, /href="\/collection">Your collection/);
   assert.match(publicPage, /action="\/logout" method="post"/);
   assert.match(publicPage, /name="csrf" value="csrf-value"/);
-  const collection = renderGallery({ decks: [deck], collection: { label: 'Research', scope: 'collection' }, authenticated: true });
+  const collection = renderGallery({ decks: [deck], collection: 'Research', authenticated: true });
   assert.match(collection, /<h1 id="gallery-title">Research<\/h1>/);
   assert.match(collection, /<title>Research · Decks<\/title>/);
   assert.match(collection, />Research<\/span>/);
@@ -46,8 +46,8 @@ test('public browsing and the keyed collection remain distinct navigation', () =
 test('text and attribute values are escaped without rendering backstage metadata', () => {
   const page = renderGallery({
     decks: [{ ...deck, title: '<img src=x onerror="alert(1)">', proof: 'hidden-proof', source: { secret: 'hidden-secret' } }],
-    collection: { label: '<script>bad()</script>' }, site: { title: 'A & B' },
-    error: '<svg/onload=alert(1)>', csrf: '" onfocus="x', authenticated: true,
+    collection: '<script>bad()</script>', site: { title: 'A & B' },
+    csrf: '" onfocus="x', authenticated: true,
   });
   assert.doesNotMatch(page, /<script>bad|<img src=x|<svg\/onload|hidden-proof|hidden-secret/);
   assert.match(page, /&lt;img src=x onerror=&quot;alert\(1\)&quot;&gt;/);
@@ -57,12 +57,10 @@ test('text and attribute values are escaped without rendering backstage metadata
 });
 
 test('collection names preserve their text and use a safe fallback when metadata is missing', () => {
-  const named = renderGallery({ collection: { label: '  Acme R&D.  ' }, authenticated: true });
+  const named = renderGallery({ collection: '  Acme R&D.  ', authenticated: true });
   assert.match(named, /<h1 id="gallery-title">Acme R&amp;D\.<\/h1>/);
   assert.match(named, /<title>Acme R&amp;D\. · Decks<\/title>/);
-  const stringName = renderGallery({ collection: 'A named collection' });
-  assert.match(stringName, /<h1 id="gallery-title">A named collection<\/h1>/);
-  for (const collection of [{}, { label: null }, { label: '' }, { label: '   ' }, { label: 42 }]) {
+  for (const collection of ['', '   ', 42]) {
     const page = renderGallery({ collection, authenticated: true });
     assert.match(page, /<h1 id="gallery-title">Your collection\.<\/h1>/);
     assert.match(page, /<title>Your collection · Decks<\/title>/);
@@ -104,7 +102,7 @@ test('empty states and enhancement controls preserve useful non-JavaScript HTML'
   const empty = renderGallery();
   assert.match(empty, /No public decks yet\./);
   assert.match(empty, /<a class="text-link" href="\/login">Enter an access key/);
-  const collection = renderGallery({ collection: { label: 'Empty collection' }, authenticated: true });
+  const collection = renderGallery({ collection: 'Empty collection', authenticated: true });
   assert.match(collection, /No decks in this collection\./);
   assert.match(collection, /href="\/login">Change key/);
   assert.match(collection, /href="\/">Public decks/);

@@ -28,15 +28,16 @@ media.addEventListener('change', event => {
 });
 
 const gallery = document.querySelector('[data-deck-gallery]');
+const layoutButtons = document.querySelectorAll('button[data-layout]');
 function setLayout(value) {
   if (!gallery) return;
   gallery.dataset.layout = value;
-  for (const button of document.querySelectorAll('[data-layout]')) {
+  for (const button of layoutButtons) {
     button.setAttribute('aria-pressed', String(button.dataset.layout === value));
   }
 }
 setLayout(storage.get('decks.layout') === 'editorial' ? 'editorial' : 'grid');
-for (const button of document.querySelectorAll('[data-layout]')) {
+for (const button of layoutButtons) {
   button.addEventListener('click', () => {
     setLayout(button.dataset.layout);
     storage.set('decks.layout', button.dataset.layout);

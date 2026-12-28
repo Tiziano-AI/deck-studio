@@ -7,6 +7,7 @@ import json
 import posixpath
 import re
 import stat
+import struct
 import zipfile
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -23,6 +24,14 @@ MAX_ARCHIVE = 100 * 1024 * 1024
 MAX_EXPANDED = 256 * 1024 * 1024
 MAX_PART = 32 * 1024 * 1024
 MAX_ENTRIES = 10000
+
+
+def png_size(path: Path) -> tuple[int, int]:
+    with path.open("rb") as stream:
+        header = stream.read(24)
+    if len(header) != 24 or header[:8] != b"\x89PNG\r\n\x1a\n" or header[12:16] != b"IHDR":
+        raise ValueError("native renderer did not produce a PNG screenshot")
+    return struct.unpack(">II", header[16:24])
 
 
 def _safe_name(name: str) -> str:

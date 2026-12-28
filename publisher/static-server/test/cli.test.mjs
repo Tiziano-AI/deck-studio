@@ -121,6 +121,28 @@ test("CLI started through a symlinked directory runs, and importing it runs noth
   }
 });
 
+test("publish allows for full admission and recheck; a lost reply does not repeat selection", async t => {
+  const f = await fixture(t);
+  const env = { DECKS_URL: f.base, DECKS_MANAGEMENT_TOKEN: f.managementToken };
+  // Model the reply arriving just after the server's 30-second admission budget.
+  const timeout = t.mock.method(AbortSignal, "timeout", ms => ms <= 31000 ? AbortSignal.abort() : new AbortController().signal);
+  const publish = release => ["decks", "publish", "sample", "--release", release];
+  writeRelease(f.libraryRoot, "sample");
+  const selected = await runCli(publish("r1"), { env });
+  timeout.mock.restore();
+  assert.equal(selected.data.release_id, "r1");
+  writeRelease(f.libraryRoot, "sample", "r2");
+  let attempts = 0;
+  const lost = await runCli(publish("r2"), { env, fetcher: async (...args) => {
+    attempts++;
+    await (await fetch(...args)).text();
+    throw new Error("reply lost");
+  } });
+  assert.equal(lost.error.code, "outcome_unknown");
+  assert.equal(attempts, 1);
+  assert.equal((await f.api("decks/sample/access")).json.data.release_id, "r2");
+});
+
 test("a lost issue response is outcome-unknown with one surviving key, not an automatic retry", async t => {
   const f = await fixture(t);
   let invocations = 0;

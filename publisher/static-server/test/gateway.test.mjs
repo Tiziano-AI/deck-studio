@@ -64,7 +64,8 @@ test("anonymous, North, South, owner and management have distinct real HTTP acce
   }
   for (const path of ["/catalog.json", "/decks/beta/r1/deck-manifest.json", "/decks/beta/r1/proof/report.json"]) {
     for (const cookie of [undefined, ...Object.values(sessions)]) assert.equal((await f.request(path, { cookie })).status, 404, path);
-    assert.equal((await f.request(path, { headers: { authorization: `Bearer ${f.managementToken}` } })).status, 200, path);
+    const managed = await f.request(path, { headers: { authorization: `Bearer ${f.managementToken}` } });
+    assert.equal(managed.status, path === "/catalog.json" ? 404 : 200, path);
   }
   for (const cookie of Object.values(sessions)) assert.equal((await f.request("/api/v1/keys", { cookie })).status, 401);
   assert.equal((await f.api("keys", undefined, north.secret)).status, 401);
@@ -234,8 +235,13 @@ test("only an implicit login opens the sole assigned deck; explicit destinations
   const f = await fixture(t, { loginLimit: 100 });
   const { north, south } = await seed(f);
   const empty = (await f.api("keys", { label: "Empty", scope: "collection" })).json.data;
-  async function implicitLogin(key) {
-    const form = await f.request("/login");
+  await f.api("decks/alpha/public", { public: false });
+  const gallery = await f.request("/");
+  assert.match(gallery.text, /No public decks yet/);
+  const links = Array.from(gallery.text.matchAll(/href="(\/login[^"]*)"/g), match => match[1]);
+  assert.equal(links.length, 2);
+  async function implicitLogin(key, link) {
+    const form = await f.request(link);
     const target = /name="return_to" value="([^"]*)"/.exec(form.text)?.[1];
     assert.equal(target, "", "the form must preserve an absent destination, not materialize /collection");
     const preauth = form.headers.get("set-cookie").split(";", 1)[0];
@@ -245,11 +251,11 @@ test("only an implicit login opens the sole assigned deck; explicit destinations
     assert.equal(result.status, 303);
     return { ...result, cookie: result.headers.get("set-cookie").split(";", 1)[0] };
   }
-  const single = await implicitLogin(south.secret);
+  const single = await implicitLogin(south.secret, links[1]);
   assert.equal(single.headers.get("location"), "/decks/gamma/r1/");
   titles((await f.request(single.headers.get("location"), { cookie: single.cookie })).text, ["gamma"], ["alpha", "beta"]);
-  assert.equal((await implicitLogin(empty.secret)).headers.get("location"), "/collection");
-  assert.equal((await implicitLogin(north.secret)).headers.get("location"), "/collection");
+  assert.equal((await implicitLogin(empty.secret, links[0])).headers.get("location"), "/collection");
+  assert.equal((await implicitLogin(north.secret, links[1])).headers.get("location"), "/collection");
   for (const target of ["/collection", "/", "/decks/gamma/r1/"]) {
     const explicit = await f.login(south.secret, { returnTo: target });
     assert.equal(explicit.status, 303);

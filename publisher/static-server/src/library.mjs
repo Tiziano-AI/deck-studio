@@ -7,7 +7,7 @@ import { GatewayError, identifier } from "./policy.mjs";
 import { artifactPath, audienceArtifact, presentationType, presentationBase, LIBRARY_DELIVERY } from "../../../skills/deck-studio/scripts/delivery_profile.mjs";
 
 const ADMISSION = fileURLToPath(new URL("../../../skills/deck-studio/scripts/release_admission.py", import.meta.url));
-const PPTX = Object.freeze({ artifact: "deck.pptx", report: "proof/pptx-report.json", review: "proof/pptx-visual-review.json" });
+const REVIEWS = ["proof/visual-review.json", "proof/pptx-visual-review.json"]; // Current and already stored.
 
 function within(root, path) {
   const rest = relative(root, path);
@@ -82,12 +82,10 @@ export class ArtifactLibrary {
     identifier(deckId, "deck_id");
     identifier(releaseId, "release_id");
     const prefix = `decks/${deckId}/${releaseId}`;
+    const manifestBytes = this.read(`${prefix}/deck-manifest.json`);
     let manifest;
-    try { manifest = JSON.parse(this.read(`${prefix}/deck-manifest.json`).toString("utf8")); }
-    catch (error) {
-      if (error instanceof GatewayError) throw error;
-      throw new GatewayError("invalid_release", "Release manifest is invalid.", 409);
-    }
+    try { manifest = JSON.parse(manifestBytes.toString("utf8")); }
+    catch { throw new GatewayError("invalid_release", "Release manifest is invalid.", 409); }
     if (![1, 2, 3].includes(manifest.schema_version) || manifest.deck_id !== deckId || manifest.release_id !== releaseId ||
       typeof manifest.title !== "string" || !manifest.title.trim() || !Number.isSafeInteger(manifest.slide_count) || manifest.slide_count < 1 ||
       !Array.isArray(manifest.artifacts) || manifest.artifacts.length > 10000) {
@@ -102,22 +100,23 @@ export class ArtifactLibrary {
     }
     if (!artifacts.has("deck.html") || !artifacts.has("deck.pdf")) throw new GatewayError("invalid_release", "Release requires deck.html and deck.pdf.", 409);
     const hasPptx = artifacts.has("deck.pptx");
-    const declaredPptx = manifest.pptx && typeof manifest.pptx === "object" && !Array.isArray(manifest.pptx) &&
-      Object.keys(manifest.pptx).length === Object.keys(PPTX).length && Object.entries(PPTX).every(([key, value]) => manifest.pptx[key] === value);
+    const pptx = manifest.pptx;
+    const declaredPptx = pptx && Object.keys(pptx).length === 3 && pptx.artifact === "deck.pptx" &&
+      pptx.report === "proof/pptx-report.json" && REVIEWS.includes(pptx.review) && Object.values(pptx).every(path => artifacts.has(path));
     if ([...artifacts.keys()].some(path => path.toLowerCase().endsWith(".pptx") && path !== "deck.pptx") ||
-      ((hasPptx || manifest.pptx !== undefined) && (manifest.schema_version !== 3 || !declaredPptx || !Object.values(PPTX).every(path => artifacts.has(path))))) {
+      ((hasPptx || pptx !== undefined) && (manifest.schema_version !== 3 || !declaredPptx))) {
       throw new GatewayError("invalid_release", "Native PPTX requires its complete declared artifact and proof contract.", 409);
     }
-    return { manifest, prefix, artifacts };
+    return { manifest, manifestBytes, prefix, artifacts };
   }
 
   async verifyForPublication(deckId, releaseId) {
     const release = this.release(deckId, releaseId);
     if (this.admissions.size >= 2) throw new GatewayError("admission_busy", "Release admission capacity reached; selection is unchanged.", 503);
-    const manifestSha256 = createHash("sha256").update(this.read(`${release.prefix}/deck-manifest.json`)).digest("hex");
+    const manifestSha256 = createHash("sha256").update(release.manifestBytes).digest("hex");
     const result = await new Promise((accept, reject) => {
       const child = execFile(this.admissionPython, ["-B", "-E", "-s", ADMISSION, resolve(this.root, release.prefix),
-        "--target", "library", "--deck-id", deckId, "--release-id", releaseId], {
+        "--deck-id", deckId, "--release-id", releaseId], {
         cwd: dirname(ADMISSION), env: { PATH: process.env.PATH ?? "/usr/bin:/bin", LANG: "C.UTF-8" },
         timeout: this.admissionTimeoutMs, killSignal: "SIGKILL", maxBuffer: 64 * 1024, windowsHide: true,
       }, (error, stdout) => {

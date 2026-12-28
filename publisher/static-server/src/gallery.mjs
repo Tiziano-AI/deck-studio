@@ -41,11 +41,6 @@ function hiddenFields(csrf, returnTo = '') {
   return `<input type="hidden" name="csrf" value="${escapeHtml(csrf)}"><input type="hidden" name="return_to" value="${escapeHtml(returnPath(returnTo))}">`;
 }
 
-function keyLink(returnTo) {
-  const target = returnPath(returnTo);
-  return target ? `/login?return_to=${encodeURIComponent(target)}` : '/login';
-}
-
 function shell({ site = {}, authenticated = false, csrf = '', page, title, body }) {
   const name = typeof site.title === 'string' && site.title.trim() ? site.title.trim() : 'Decks';
   const branded = site.brand === 'smoothoperator';
@@ -112,10 +107,9 @@ function deckCard(deck, index, keyed) {
   return `<li class="deck"><article>${visual}<div class="deck-copy"><div class="deck-meta">${slides ? `<span>${slides}</span>` : '<span></span>'}<span class="deck-downloads">${downloads}</span></div><h2>${html ? `<a href="${escapeHtml(html)}">${title}</a>` : title}</h2></div></article></li>`;
 }
 
-export function renderGallery({ decks = [], collection = null, authenticated = false, site = {}, error = '', returnTo = '', csrf = '' } = {}) {
-  const keyed = collection !== null && collection !== undefined;
-  const label = typeof collection === 'string' ? collection : collection?.label;
-  const name = typeof label === 'string' ? label.trim() : '';
+export function renderGallery({ decks = [], collection = null, authenticated = false, site = {}, csrf = '' } = {}) {
+  const keyed = collection !== null;
+  const name = typeof collection === 'string' ? collection.trim() : '';
   const title = keyed ? name || 'Your collection' : 'Public decks';
   const heading = keyed && name ? name : `${title}.`;
   const selected = Array.isArray(decks) ? decks : [];
@@ -124,24 +118,21 @@ export function renderGallery({ decks = [], collection = null, authenticated = f
     : '';
   const empty = keyed
     ? '<h2>No decks in this collection.</h2><p>You can try another key or browse the public gallery.</p><div class="empty-actions"><a class="button primary" href="/login">Change key</a><a class="text-link" href="/">Public decks <span aria-hidden="true">→</span></a></div>'
-    : `<h2>No public decks yet.</h2><a class="text-link" href="${keyLink(returnTo)}">Enter an access key <span aria-hidden="true">→</span></a>`;
+    : '<h2>No public decks yet.</h2><a class="text-link" href="/login">Enter an access key <span aria-hidden="true">→</span></a>';
   const body = `<section class="gallery" aria-labelledby="gallery-title">
     <div class="gallery-top"><h1 id="gallery-title">${escapeHtml(heading)}</h1><span class="count">${String(selected.length).padStart(2, '0')} ${selected.length === 1 ? 'DECK' : 'DECKS'}</span></div>
     <div class="tools"><span class="collection"><span class="dot" aria-hidden="true"></span>${escapeHtml(keyed ? name || 'Private collection' : 'Open to everyone')}</span>${layoutControls}</div>
-    ${error ? `<p class="error" role="alert">${escapeHtml(error)}</p>` : ''}
     ${selected.length ? `<ul class="cards" data-deck-gallery>${selected.map((deck, index) => deckCard(deck, index, keyed)).join('')}</ul>` : `<div class="empty-state">${empty}</div>`}
   </section>`;
   return shell({ site, authenticated, csrf, page: keyed ? 'collection' : 'public', title, body });
 }
 
-export function renderLogin({ collection = null, authenticated = false, site = {}, error = '', returnTo = '', csrf = '' } = {}) {
+export function renderLogin({ authenticated = false, site = {}, error = '', returnTo = '', csrf = '' } = {}) {
   const hasTarget = Boolean(resourcePath(returnTo));
   const title = hasTarget ? 'Open this deck.' : authenticated ? 'Change your key.' : 'Your collection.';
-  const label = typeof collection === 'string' ? collection : collection?.label;
   const body = `<section class="login" aria-labelledby="login-title">
     <div class="entry">
       <h1 id="login-title">${title}</h1>
-      ${authenticated && label ? `<p class="current-key">Current collection: ${escapeHtml(label)}</p>` : ''}
       <form action="/login" method="post" class="key-form">
         ${hiddenFields(csrf, returnTo)}
         <label class="key-label" for="access-key">Your access key</label>

@@ -10,6 +10,7 @@ import argparse
 import hashlib
 import io
 import json
+import os
 import posixpath
 import re
 import stat
@@ -23,7 +24,7 @@ import zipfile
 
 sys.dont_write_bytecode = True  # Keep the installed package identical to its source.
 try:
-    from proof_identity import (TEXT_EVIDENCE_SUFFIXES, digest, load_object, safe_relative,
+    from proof_identity import (TEXT_EVIDENCE_SUFFIXES, digest, forbidden_text, load_object, safe_relative,
                                 verify_evidence_file, verify_files, verify_pdf, verify_source)
     from validate_deck import css_imports, js_imports, validate_document
 except (ImportError, OSError, SyntaxError):
@@ -32,14 +33,16 @@ except (ImportError, OSError, SyntaxError):
     print(json.dumps({"ok": False, "code": "validator_unavailable", "error": "canonical admission dependency unavailable"}))
     raise SystemExit(1) from None
 
-SECRET_WORDS = ("DECKS_SITE_PASSWORD", "DECKS_SESSION_SECRET", "DECKS_MANAGEMENT_TOKEN",
-                "RAILWAY_TOKEN", "DATABASE_URL", "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "XAI_API_KEY")
 PASS_FIELDS = ("content_fidelity", "render_mechanics", "de_visu_inspection", "taste_judgment", "metadata_leak")
 REQUIRED_TEXT_FIELDS = ("visual_thesis", "template_fit", "density_fit", "weakness", "residual_risk")
 CSS_URL_RE = re.compile(r"url\(\s*(['\"]?)(.*?)\1\s*\)", re.IGNORECASE)
 ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,127}")
 GIT_COMMIT_RE = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})")
-NATIVE_PPTX = {"artifact": "deck.pptx", "report": "proof/pptx-report.json", "review": "proof/pptx-visual-review.json"}
+REVIEW = "proof/visual-review.json"
+REVIEW_FIELDS = {"reviewer", "look", "hardest_slide", "tradeoff", "unchecked"}
+NATIVE_PPTX = {"artifact": "deck.pptx", "report": "proof/pptx-report.json", "review": REVIEW}
+HISTORICAL_PPTX = {**NATIVE_PPTX, "review": "proof/pptx-visual-review.json"}
+REPORTS = ("proof/report.json", "proof/pdf-report.json", NATIVE_PPTX["report"])
 
 
 class AdmissionError(ValueError):
@@ -53,9 +56,8 @@ def fail(message: str, code: str = "invalid_release") -> None:
 
 
 def ensure_clean_text(text: str, label: str) -> None:
-    for token in ("/Users/", "file://", *SECRET_WORDS):
-        if token.lower() in text.lower():
-            fail(f"{label} contains {token}", "unsafe_content")
+    if token := forbidden_text(text):
+        fail(f"{label} contains {token}", "unsafe_content")
 
 
 def require_text(row: Mapping, field: str) -> str:
@@ -72,7 +74,7 @@ def require_string_list(row: Mapping, field: str) -> list[str]:
     return [value.strip() for value in values]
 
 
-def validate_record_fields(row: dict) -> tuple[list[str], list[str]]:
+def historical_review_fields(row: dict) -> list[str]:
     """Receipt content only: callers separately verify its byte identity."""
     if row.get("status") != "pass":
         fail("visual review status must be 'pass'")
@@ -95,23 +97,21 @@ def validate_record_fields(row: dict) -> tuple[list[str], list[str]]:
         fail("visual review pass requires failures to be empty")
     if "warnings" in row and not isinstance(row["warnings"], list):
         fail("visual review warnings must be a list when present")
-    return viewports, evidence
+    return viewports
 
 
-def validate_render_report(path: Path, expect_slides: int | None) -> dict:
-    report = load_object(path)
-    if report.get("ok") is not True:
-        fail(f"{path.name}: render report ok must be true")
-    viewports = report.get("viewports")
-    if not isinstance(viewports, list) or not viewports or any(not isinstance(row, dict) for row in viewports):
-        fail("render report requires viewport objects")
-    counts = [row.get("slideCount", row.get("slide_count")) for row in viewports]
-    if expect_slides is not None and (not counts or any(type(count) is not int or count != expect_slides for count in counts)):
-        fail(f"{path.name}: render report slide counts {counts} do not match expected {expect_slides}")
-    return {"report": str(path), "slide_counts": counts}
+def render_views(report: dict, slides: int, *, legacy_counts: bool = False) -> list[dict]:
+    views = report.get("viewports")
+    if report.get("ok") is not True or not isinstance(views, list) or not views or any(not isinstance(v, dict) for v in views):
+        fail("missing successful render report with viewport objects")
+    for view in views:
+        count = view.get("slideCount", view.get("slide_count") if legacy_counts else None)
+        if type(count) is not int or count != slides:
+            fail(f"render report slide counts do not match expected {slides}")
+    return views
 
 
-def local_review_evidence(source_dir: Path, review: dict) -> list[str]:
+def local_review_evidence(source_dir: Path, review: dict) -> set[str]:
     """Preserve explicit proof/ citations; prose and external links are not files."""
     paths: set[str] = set()
     proof_root = (source_dir / "proof").resolve()
@@ -138,49 +138,112 @@ def local_review_evidence(source_dir: Path, review: dict) -> list[str]:
         if not path.is_file():
             fail(f"missing local visual-review evidence: {value}")
         paths.add(name)
-    return sorted(paths)
+    return paths
 
 
-def validate_visual_review(path: Path, report_path: Path | None, expect_slides: int | None,
-                           deck: Path | None = None) -> dict:
-    ensure_clean_text(path.read_text(encoding="utf-8"), path.name)
-    review = load_object(path)
-    if review.get("schema_version") != 2:
-        fail("visual review is unbound; regenerate render proof and record schema_version 2 acceptance")
-    if report_path is None or deck is None:
-        fail("current visual acceptance requires --report and --deck")
-    report = load_object(report_path)
-    if report.get("schema_version") != 3 or review.get("render_report_sha256") != digest(report_path):
-        fail("stale or unbound visual review render_report_sha256")
-    verify_source(deck.parent, report, deck.name)
-    proof_paths = verify_files(report_path.parent, report.get("proof_files"))
-    viewports, evidence = validate_record_fields(review)
-    for name in local_review_evidence(deck.parent, review):
-        verify_evidence_file(deck.parent / name, SECRET_WORDS)
-    if report.get("errors") != []:
-        fail("render report must contain an empty errors list")
-    summary = validate_render_report(report_path, expect_slides)
-    actual_names: set[str] = set()
-    for viewport in report.get("viewports", []):
-        if not isinstance(viewport, dict) or not isinstance(viewport.get("name"), str):
-            fail("invalid render viewport")
-        name = viewport["name"].lower()
-        if name in actual_names:
-            fail("duplicate render viewport")
-        actual_names.add(name)
-        count = viewport.get("slideCount")
-        slides = viewport.get("slides")
-        if type(count) is not int or count < 1 or not isinstance(slides, list) or len(slides) != count:
+def input_file(root: Path, name: str) -> Path:
+    path = root / name
+    if not path.is_file() or not path.resolve().is_relative_to(root.resolve()):
+        fail(f"missing local asset {name} or file escapes deck folder")
+    return path
+
+
+def bound_object(path: Path) -> tuple[dict, str]:
+    """The digest identifies the very bytes parsed, not a second read."""
+    data = path.read_bytes()
+    return load_object(path, data), hashlib.sha256(data).hexdigest()
+
+
+def verify_render(root: Path, report: dict, slides: int, *, historical: bool = False) -> tuple[set[str], str, set[str]]:
+    if type(report.get("schema_version")) is not int or report["schema_version"] != 3 or report.get("errors") != []:
+        fail("render report must be schema v3 with an empty errors list")
+    sources = verify_source(root, report, "deck.html")
+    proof_paths = verify_files(root / "proof", report.get("proof_files"))
+    names, screenshots = set(), set()
+    cover = None
+    for view in render_views(report, slides):
+        name = view.get("name")
+        if not isinstance(name, str) or name.lower() in names:
+            fail("invalid or duplicate render viewport")
+        names.add(name.lower())
+        frames = view.get("slides")
+        if not isinstance(frames, list) or len(frames) != slides:
             fail("render viewport must contain every slide")
-        for index, slide in enumerate(slides, 1):
-            if not isinstance(slide, dict) or type(slide.get("index")) is not int or slide["index"] != index or slide.get("ok") is not True:
+        for index, frame in enumerate(frames, 1):
+            if (not isinstance(frame, dict) or type(frame.get("index")) is not int
+                    or frame["index"] != index or frame.get("ok") is not True):
                 fail("render viewport has failed, missing or unordered slides")
-            if not isinstance(slide.get("screenshot"), str) or slide["screenshot"] not in proof_paths:
+            shot = frame.get("screenshot")
+            if not isinstance(shot, str) or shot not in proof_paths:
                 fail("render slide screenshot missing from byte-bound proof files")
-    if not {name.lower() for name in viewports} <= actual_names:
-        fail("visual review cites a viewport missing from render proof")
-    return {"ok": True, "visual_review": str(path), "inspected_viewports": viewports,
-            "evidence": evidence, "report": summary}
+            if not historical and (shot in screenshots or not shot.endswith(".png")):
+                fail("each rendered slide requires a distinct screenshot path ending in .png")
+            screenshots.add(shot)
+        if name.lower() == "desktop":
+            cover = frames[0]["screenshot"]
+    if not cover:
+        fail("missing desktop render")
+    return sources | {f"proof/{name}" for name in proof_paths}, f"proof/{cover}", names
+
+
+def check_review_words(review: dict, *, draft: bool) -> None:
+    fields = REVIEW_FIELDS | {"verdict", "evidence"}
+    if not draft:
+        if type(review.get("schema_version")) is not int or review["schema_version"] != 3:
+            fail("visual review is unbound or historical; inspect all three outputs and bind a new review")
+        fields |= {"schema_version", "sha256"}
+    if extra := review.keys() - fields:
+        fail(f"unexpected review fields: {sorted(extra)}")
+    if review.get("verdict") != "accepted":
+        fail("visual review must accept the outputs")
+    for field in sorted(REVIEW_FIELDS):
+        require_text(review, field)
+    ensure_clean_text(json.dumps(review, ensure_ascii=False), REVIEW)
+
+
+def reviewed_inputs(root: Path, slides: int, *, draft: bool = False, historical: bool = False,
+                    native: bool = True) -> tuple[set[str], str, dict]:
+    """Bind or check one record against exactly the report bytes we inspect."""
+    review = load_object(input_file(root, REVIEW))
+    old = historical and review.get("schema_version") == 2
+    if not old:
+        check_review_words(review, draft=draft)
+        if not native:
+            fail("a three-format review requires native PowerPoint proof")
+    citations = local_review_evidence(root, review)
+    if not old and "evidence" in review:
+        if len(citations) != len(review["evidence"]) or citations & {REVIEW, *REPORTS, HISTORICAL_PPTX["review"]}:
+            fail("list only distinct supplemental proof/ files as review evidence")
+    hashes = {name: digest(root / name) for name in sorted(citations)}
+    reports = {}
+    for name in REPORTS if native else REPORTS[:2]:
+        reports[name], hashes[name] = bound_object(input_file(root, name))
+    render, pdf = reports["proof/report.json"], reports["proof/pdf-report.json"]
+    if not historical:
+        profile = library_delivery_profile()
+        if any(report.get("delivery_profile") != profile for report in (render, pdf)):
+            fail("render and PDF proof must bind the current library delivery profile", "delivery_profile_mismatch")
+    inputs, cover, views = verify_render(root, render, slides, historical=historical)
+    inputs |= verify_pdf(root, pdf, input_file(root, "deck.pdf"), slides)
+    if native:
+        inputs |= native_pptx_artifacts(root, reports[NATIVE_PPTX["report"]], slides)
+    if old:
+        if review.get("render_report_sha256") != hashes["proof/report.json"]:
+            fail("stale historical visual review")
+        if not {name.lower() for name in historical_review_fields(review)} <= views:
+            fail("visual review cites a viewport missing from render proof")
+        if native:
+            historical_native_review(root, slides)
+            inputs.add(HISTORICAL_PPTX["review"])
+    elif draft:
+        review = {**review, "schema_version": 3, "sha256": hashes}
+    elif review.get("sha256") != hashes:
+        fail("stale or unbound visual review: reports or supplemental evidence changed")
+    inputs |= {REVIEW, "deck.pdf", *hashes} | local_assets(root)
+    for name in inputs:
+        if name.startswith("proof/"):
+            verify_evidence_file(root / name)
+    return inputs, cover, review
 
 
 def scan_native_pptx_text(path: Path, *, max_entries: int, max_expanded: int, max_part: int) -> None:
@@ -238,32 +301,13 @@ def scan_native_pptx_text(path: Path, *, max_entries: int, max_expanded: int, ma
         fail("native Office package changed or is not readable XML/ZIP")
 
 
-def native_pptx_artifacts(source_dir: Path, expect_slides: int) -> set[str]:
-    """Validate a present native companion, returning every byte-bound file.
-
-    This is the shared proof authority for packaging and immutable admission.
-    Native inspection proves structure; the separate review records a human or
-    agent's inspection of these exact rendered frames, not that inspection's
-    aesthetic truth. Its absence is valid for historical consistency checks;
-    new library admission separately requires it. No author module or semantic
-    brief is audience material.
-    """
-    present = any((source_dir / value).exists() or (source_dir / value).is_symlink() for value in NATIVE_PPTX.values())
-    present = present or (source_dir / "proof/pptx").exists()
-    if not present:
-        return set()
-    for name in NATIVE_PPTX.values():
-        if not (source_dir / name).is_file():
-            fail(f"native PPTX companion missing {name}")
+def native_pptx_artifacts(source_dir: Path, report: dict, expect_slides: int) -> set[str]:
+    """Inspect the editable artifact and every separate native render frame."""
+    input_file(source_dir, "deck.pptx")
     try:
-        from pptx_inspection import MAX_ENTRIES, MAX_EXPANDED, MAX_PART, inspect_pptx
+        from pptx_inspection import MAX_ENTRIES, MAX_EXPANDED, MAX_PART, inspect_pptx, png_size
     except (ImportError, OSError, SyntaxError):
         fail("canonical native PPTX inspector is unavailable", "validator_unavailable")
-    report_path = source_dir / NATIVE_PPTX["report"]
-    review_path = source_dir / NATIVE_PPTX["review"]
-    for path in (report_path, review_path):
-        ensure_clean_text(path.read_text(encoding="utf-8"), path.name)
-    report, review = load_object(report_path), load_object(review_path)
     if (type(report.get("schema_version")) is not int or report["schema_version"] != 1
             or report.get("kind") != "native-pptx" or report.get("ok") is not True or report.get("errors") != []):
         fail("missing successful native PPTX render report")
@@ -299,12 +343,13 @@ def native_pptx_artifacts(source_dir: Path, expect_slides: int) -> set[str]:
     paths = verify_files(source_dir, frames)
     for slide in slides:
         image = source_dir / slide["screenshot"]["path"]
-        verify_evidence_file(image, SECRET_WORDS)
-        header = image.read_bytes()[:24]
-        if (len(header) != 24 or header[12:16] != b"IHDR"
-                or int.from_bytes(header[16:20], "big") != slide["width"]
-                or int.from_bytes(header[20:24], "big") != slide["height"]):
+        if png_size(image) != (slide["width"], slide["height"]):
             fail("native PPTX screenshot dimensions differ from render report")
+    return {"deck.pptx", *paths}
+
+
+def historical_native_review(source_dir: Path, expect_slides: int) -> None:
+    review = load_object(input_file(source_dir, HISTORICAL_PPTX["review"]))
     if (type(review.get("schema_version")) is not int or review["schema_version"] != 1
             or review.get("kind") != "native-pptx-review" or review.get("verdict") != "accepted"
             or not isinstance(review.get("reviewer"), str) or not review["reviewer"].strip()
@@ -314,7 +359,6 @@ def native_pptx_artifacts(source_dir: Path, expect_slides: int) -> set[str]:
         fail("native PPTX visual review must accept every rendered slide with reviewer and notes")
     if verify_files(source_dir, [review.get("report")]) != {NATIVE_PPTX["report"]}:
         fail("native PPTX review must bind its exact render report")
-    return {*NATIVE_PPTX.values(), *paths}
 
 
 class AssetReferenceParser(HTMLParser):
@@ -359,29 +403,19 @@ def referenced_local_assets(text: str, label: str, base_dir: PurePosixPath) -> l
     return sorted(ref for ref in refs if ref and ref not in {"deck.html", "deck.pdf"})
 
 
-def validate_deck_local_assets(release_dir: Path, artifact_paths: set[str]) -> None:
+def local_assets(root: Path) -> set[str]:
+    """Follow authored links even when neither capture visited them."""
     pending = ["deck.html"]
     seen: set[str] = set()
     while pending:
-        relative = pending.pop(0)
-        if relative in seen:
+        name = pending.pop()
+        if name in seen:
             continue
-        path = release_dir / relative
-        text = path.read_text(encoding="utf-8")
-        for ref in referenced_local_assets(text, relative, PurePosixPath(relative).parent):
-            if not (release_dir / ref).is_file():
-                fail(f"{relative} references missing local asset {ref}")
-            if ref not in artifact_paths:
-                fail(f"{relative} local asset {ref} missing from manifest artifacts")
-            if Path(ref).suffix.lower() in TEXT_EVIDENCE_SUFFIXES:
-                pending.append(ref)
-        seen.add(relative)
-
-
-def scan_release_text(release_dir: Path) -> None:
-    for path in release_dir.rglob("*"):
-        if path.is_file() and path.suffix.lower() in TEXT_EVIDENCE_SUFFIXES:
-            ensure_clean_text(path.read_text(encoding="utf-8"), path.relative_to(release_dir).as_posix())
+        path = input_file(root, name)
+        seen.add(name)
+        if path.suffix.lower() in TEXT_EVIDENCE_SUFFIXES:
+            pending.extend(referenced_local_assets(path.read_text(encoding="utf-8"), name, PurePosixPath(name).parent))
+    return seen
 
 
 def library_delivery_profile() -> dict:
@@ -392,20 +426,29 @@ def library_delivery_profile() -> dict:
     return {"id": "decks-library", "sha256": digest(path)}
 
 
-def _check_tree(release_dir: Path) -> set[str]:
-    if release_dir.is_symlink() or not release_dir.is_dir():
+def release_files(root: Path, *, immutable: bool) -> set[str]:
+    """Fail on unreadable directories rather than silently skipping their files."""
+    def unreadable(error):
+        raise error
+
+    if root.is_symlink() or not root.is_dir():
         fail("release must be a real directory", "unsafe_path")
     files: set[str] = set()
-    for path in release_dir.rglob("*"):
-        if path.is_symlink() or not (path.is_dir() or path.is_file()):
-            fail(f"release contains symlink or special file: {path.relative_to(release_dir)}", "unsafe_path")
-        if path.is_file():
-            files.add(path.relative_to(release_dir).as_posix())
+    for directory, folders, names in os.walk(root, onerror=unreadable):
+        for name in folders:
+            if (Path(directory) / name).is_symlink():
+                fail(f"release contains symlink: {name}", "unsafe_path")
+        for name in names:
+            path = Path(directory) / name
+            info = path.lstat()
+            if not stat.S_ISREG(info.st_mode) or (immutable and info.st_nlink != 1):
+                fail(f"release contains link or special file: {path.relative_to(root)}", "unsafe_path")
+            files.add(path.relative_to(root).as_posix())
     return files
 
 
 def validate_manifest_metadata(manifest: dict, *, allow_historical: bool = False) -> dict:
-    """Check catalog metadata; this alone never admits artifact bytes or proof.
+    """Check release metadata; this alone never admits artifact bytes or proof.
 
     Historical consistency retains its original visibility and source lineage.
     New v3 lineage records the producer's brief identity, not proof that a Git
@@ -442,15 +485,11 @@ def validate_manifest_metadata(manifest: dict, *, allow_historical: bool = False
     return manifest
 
 
-def validate_manifest(release_dir: Path, manifest: dict, *, target: str = "local", allow_historical: bool = False) -> dict:
+def validate_manifest(release_dir: Path, manifest: dict, *, allow_historical: bool = False) -> dict:
     """Historical consistency checking never admits new selection."""
-    if target not in {"local", "library"}:
-        fail("target must be local or library")
     validate_manifest_metadata(manifest, allow_historical=allow_historical)
-    files = _check_tree(release_dir)
+    files = release_files(release_dir, immutable=not allow_historical)
     schema = manifest["schema_version"]
-    if schema != 3 and target == "library":
-        fail("new publication requires byte-bound schema v3; historical v1/v2 validation is not admission")
     proof = manifest.get("proof")
     if not isinstance(proof, dict):
         fail("manifest proof missing")
@@ -468,77 +507,65 @@ def validate_manifest(release_dir: Path, manifest: dict, *, target: str = "local
     native_paths = {name for name in paths if name.lower().endswith(".pptx")}
     if native_paths - {"deck.pptx"}:
         fail("PPTX audience artifacts must be the declared native deck.pptx companion")
-    has_native = native_paths or any(name in files for name in NATIVE_PPTX.values()) or any(name.startswith("proof/pptx/") for name in files)
+    native = manifest.get("pptx")
+    has_native = native_paths or set(HISTORICAL_PPTX.values()) & files or any(name.startswith("proof/pptx/") for name in files)
     if has_native or "pptx" in manifest:
-        if schema != 3 or manifest.get("pptx") != NATIVE_PPTX:
+        if schema != 3 or not (native == NATIVE_PPTX or (allow_historical and native == HISTORICAL_PPTX)):
             fail("native PPTX requires the complete declared v3 pptx companion contract")
-        if not set(NATIVE_PPTX.values()) <= files:
+        if not set(native.values()) <= files:
             fail("native PPTX companion is declared but incomplete")
-        if not native_pptx_artifacts(release_dir, manifest["slide_count"]) <= paths:
-            fail("native PPTX proof identities missing from manifest artifacts")
-    if schema in {2, 3}:
-        if "proof/visual-review.json" not in paths:
-            fail("manifest missing proof/visual-review.json artifact")
-        slides = manifest["slide_count"]
-        review_path = release_dir / "proof/visual-review.json"
-        if schema == 2:
-            review = load_object(review_path)
-            if review.get("schema_version") != 1 or review.get("status") != "pass":
-                fail("invalid historical visual review record")
-            validate_record_fields(review)
-            validate_render_report(release_dir / "proof/report.json", slides)
-        else:
-            required = {"deck.html", "deck.pdf", "proof/report.json", "proof/visual-review.json", "proof/pdf-report.json"}
-            if not required <= paths:
-                fail("v3 release missing required proof/artifact rows")
-            report_path = release_dir / "proof/report.json"
-            report = load_object(report_path)
-            pdf_report = load_object(release_dir / "proof/pdf-report.json")
-            sources = verify_source(release_dir, report, "deck.html") | verify_source(release_dir, pdf_report, "deck.html")
-            proofs = {f"proof/{name}" for name in verify_files(release_dir / "proof", report.get("proof_files"))}
-            if not (sources | proofs) <= paths:
-                fail("v3 proof identities missing from manifest artifacts")
-            if target == "library":
-                profile = library_delivery_profile()
-                if report.get("delivery_profile") != profile or pdf_report.get("delivery_profile") != profile:
-                    fail("render and PDF proof must bind the current library delivery profile", "delivery_profile_mismatch")
-            validate_visual_review(review_path, report_path, slides, release_dir / "deck.html")
-            verify_pdf(release_dir, pdf_report, release_dir / "deck.pdf", slides)
-            for relative in paths:
-                if relative.startswith("proof/"):
-                    verify_evidence_file(release_dir / relative, SECRET_WORDS)
-            validate_document(release_dir / "deck.html", slides)
-    if target == "library" and manifest.get("pptx") != NATIVE_PPTX:
+    if not allow_historical and not native:
         fail("new publication requires HTML, PDF and native editable PPTX with accepted native proof", "missing_deliverable")
-    validate_deck_local_assets(release_dir, paths)
-    scan_release_text(release_dir)
+    slides = manifest["slide_count"]
+    if schema == 2:
+        if REVIEW not in paths:
+            fail("manifest missing historical visual review")
+        review = load_object(release_dir / REVIEW)
+        if review.get("schema_version") != 1:
+            fail("invalid historical visual review record")
+        historical_review_fields(review)
+        render_views(load_object(release_dir / "proof/report.json"), slides, legacy_counts=True)
+    if schema == 3:
+        inputs, _, review = reviewed_inputs(release_dir, slides, historical=allow_historical, native=bool(native))
+        if native and (native == HISTORICAL_PPTX) != (review["schema_version"] == 2):
+            fail("native declaration does not match the review record")
+        if native == NATIVE_PPTX and HISTORICAL_PPTX["review"] in files:
+            fail("new releases use one review for all three outputs")
+        validate_document(release_dir / "deck.html", slides)
+    else:
+        inputs = local_assets(release_dir)
+    if missing := inputs - paths:
+        fail(f"release inputs missing from manifest artifacts: {sorted(missing)}")
+    for name in files:
+        if schema == 3 and name.startswith("proof/"):
+            if name not in inputs:
+                verify_evidence_file(release_dir / name)
+        elif Path(name).suffix.lower() in TEXT_EVIDENCE_SUFFIXES:
+            ensure_clean_text((release_dir / name).read_text(encoding="utf-8"), name)
     return manifest
 
 
-def admit_release(release_dir: Path, *, target: str = "library", deck_id: str | None = None,
+def admit_release(release_dir: Path, *, deck_id: str | None = None,
                   release_id: str | None = None) -> dict:
     """Admit one immutable v3 release, without writing bytes or audience policy."""
     try:
         release_dir = Path(release_dir).absolute()
-        _check_tree(release_dir)
         manifest_path = release_dir / "deck-manifest.json"
-        manifest_digest = digest(manifest_path)
-        manifest = load_object(manifest_path)
-        profile_before = library_delivery_profile() if target == "library" else None
+        if release_dir.is_symlink() or not stat.S_ISREG(manifest_path.lstat().st_mode):
+            fail("release requires a real directory and regular manifest", "unsafe_path")
+        manifest, manifest_digest = bound_object(manifest_path)
+        profile_before = library_delivery_profile()
         for field, expected in (("deck_id", deck_id), ("release_id", release_id)):
             value = manifest.get(field)
             if not isinstance(value, str) or not ID_RE.fullmatch(value) or (expected is not None and value != expected):
                 fail(f"manifest {field} identity mismatch", "identity_mismatch")
-        validate_manifest(release_dir, manifest, target=target)
+        validate_manifest(release_dir, manifest)
         if digest(manifest_path) != manifest_digest:
             fail("manifest changed during admission", "identity_changed")
-        if target == "library" and library_delivery_profile() != profile_before:
+        if library_delivery_profile() != profile_before:
             fail("library delivery profile changed during admission", "identity_changed")
-        result = {"ok": True, "deck_id": manifest["deck_id"], "release_id": manifest["release_id"],
-                  "manifest_sha256": manifest_digest}
-        if target == "library":
-            result["delivery_profile"] = profile_before
-        return result
+        return {"ok": True, "deck_id": manifest["deck_id"], "release_id": manifest["release_id"],
+                "manifest_sha256": manifest_digest, "delivery_profile": profile_before, "manifest": manifest}
     except AdmissionError:
         raise
     except (OSError, UnicodeError, ValueError, RecursionError) as exc:
@@ -554,11 +581,11 @@ def main() -> int:
     try:
         parser = JsonArgumentParser(description=__doc__)
         parser.add_argument("release", type=Path)
-        parser.add_argument("--target", choices=("library", "local"), default="library")
         parser.add_argument("--deck-id")
         parser.add_argument("--release-id")
         args = parser.parse_args()
-        result = admit_release(args.release, target=args.target, deck_id=args.deck_id, release_id=args.release_id)
+        result = admit_release(args.release, deck_id=args.deck_id, release_id=args.release_id)
+        del result["manifest"]  # Keep the gateway receipt bounded.
     except AdmissionError as exc:
         print(json.dumps({"ok": False, "code": exc.code, "error": str(exc)}))
         return 1
