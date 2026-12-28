@@ -217,8 +217,8 @@ def reviewed_inputs(root: Path, slides: int, *, draft: bool = False, historical:
                     native: dict | None = NATIVE_PPTX) -> ReviewedInputs:
     """Bind or check one record against exactly the report bytes we inspect."""
     review = load_object(input_file(root, REVIEW))
-    # Stored v3 releases can have separate reviews. That format choice
-    # never relaxes the delivery profile or other selection checks.
+    # Stored v3 releases can have separate reviews and keep the screenshot
+    # naming they were made with. Neither relaxes the delivery profile.
     old = native != NATIVE_PPTX
     if old:
         if review.get("schema_version") != 2:
@@ -238,7 +238,7 @@ def reviewed_inputs(root: Path, slides: int, *, draft: bool = False, historical:
         profile = library_delivery_profile()
         if any(report.get("delivery_profile") != profile for report in (render, pdf)):
             fail("render and PDF proof must bind the current library delivery profile", "delivery_profile_mismatch")
-    inputs, cover, views = verify_render(root, render, slides, historical=historical)
+    inputs, cover, views = verify_render(root, render, slides, historical=historical or old)
     inputs |= verify_pdf(root, pdf, input_file(root, "deck.pdf"), slides)
     if native:
         inputs |= native_pptx_artifacts(root, reports[NATIVE_PPTX["report"]], slides)

@@ -15,7 +15,7 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 from proof_identity import digest
-from release_admission import REPORTS, REVIEW, input_file, reviewed_inputs, validate_document
+from release_admission import REVIEW, input_file, reviewed_inputs, validate_document
 
 
 def review_deck(root: Path, *, bind: bool, expect_slides: int | None) -> dict:
@@ -28,7 +28,7 @@ def review_deck(root: Path, *, bind: bool, expect_slides: int | None) -> dict:
     slides = validate_document(input_file(root, "deck.html"), expect_slides)["slide_count"]
     review = reviewed_inputs(root, slides, draft=bind).review
     if bind:
-        for name in REPORTS:
+        for name in review["sha256"]:
             if (root / name).stat().st_mtime_ns > written:
                 raise ValueError(f"{name} is newer than the review; inspect the outputs and write a fresh review")
         with tempfile.TemporaryDirectory(dir=path.parent) as scratch:

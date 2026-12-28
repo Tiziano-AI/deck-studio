@@ -122,10 +122,25 @@ class ReviewCommandTests(unittest.TestCase):
         self.assertIs(receipt["ok"], ok)
         return receipt
 
-    def test_refuses_to_bind_a_draft_older_than_any_report(self):
+    def link_appendix(self):
+        """A page the deck links to, which neither capture loaded."""
+        appendix = self.root / "appendix.html"
+        appendix.write_text("<p>Reviewed appendix</p>")
+        html = self.root / "deck.html"
+        html.write_text(html.read_text().replace("</section>", '<a href="appendix.html">More</a></section>'))
+        for name in ("proof/report.json", "proof/pdf-report.json"):
+            path = self.root / name
+            report = json.loads(path.read_bytes())
+            report["source"]["files"] = [row(self.root, "deck.html")]
+            write_json(path, report)
+        write_json(self.review, self.draft)
+        return appendix
+
+    def test_refuses_to_bind_a_draft_older_than_anything_it_binds(self):
+        self.link_appendix()
         original = self.review.read_bytes()
         written = self.review.stat().st_mtime_ns
-        for name in admission.REPORTS:
+        for name in (*admission.REPORTS, "proof/navigation.log", "appendix.html"):
             path = self.root / name
             with self.subTest(name=name):
                 os.utime(path, ns=(written, written + 1_000_000_000))
@@ -151,16 +166,7 @@ class ReviewCommandTests(unittest.TestCase):
         self.assertEqual(json.loads(self.review.read_bytes()), self.draft)
 
     def test_bind_includes_a_linked_appendix_neither_capture_loaded(self):
-        appendix = self.root / "appendix.html"
-        appendix.write_text("<p>Reviewed appendix</p>")
-        html = self.root / "deck.html"
-        html.write_text(html.read_text().replace("</section>", '<a href="appendix.html">More</a></section>'))
-        for name in ("proof/report.json", "proof/pdf-report.json"):
-            path = self.root / name
-            report = json.loads(path.read_bytes())
-            report["source"]["files"] = [row(self.root, "deck.html")]
-            write_json(path, report)
-        write_json(self.review, self.draft)
+        appendix = self.link_appendix()
         self.command("--bind")
         self.assertEqual(json.loads(self.review.read_bytes())["sha256"]["appendix.html"], admission.digest(appendix))
         self.command()
@@ -543,14 +549,15 @@ class ReleaseAdmissionTests(unittest.TestCase):
         self.assertEqual(json.loads(result.stdout)["code"], "validator_unavailable")
         self.assertEqual(result.stderr, "")
 
-    def test_old_profile_and_multiple_views_still_pass_historical_consistency(self):
+    def test_views_sharing_a_screenshot_stay_selectable_and_an_old_profile_only_readable(self):
         self.root = Path(self.tmp.name) / "old-native"
         self.manifest = make_release(self.root, historical=True)
-        for name in ("proof/report.json", "proof/pdf-report.json"):
-            self.modify_json(name, lambda value: value.pop("delivery_profile"))
         self.modify_json("proof/report.json", lambda report: report["viewports"].append(
             {**report["viewports"][0], "name": "phone"}))
         self.modify_json("proof/visual-review.json", lambda review: review["inspected_viewports"].append("phone"))
+        self.assertTrue(admission.admit_release(self.root)["ok"])
+        for name in ("proof/report.json", "proof/pdf-report.json"):
+            self.modify_json(name, lambda value: value.pop("delivery_profile"))
         admission.validate_manifest(self.root, self.manifest, allow_historical=True)
         with self.assertRaises(admission.AdmissionError) as raised:
             admission.admit_release(self.root)

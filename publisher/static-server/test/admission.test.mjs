@@ -1,7 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { once } from "node:events";
 import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import http from "node:http";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { LIBRARY_DELIVERY } from "../../../skills/deck-studio/scripts/delivery_profile.mjs";
@@ -376,6 +378,25 @@ test("admission subprocess receives fixed arguments and no management credential
   assert.equal(baseline.status, 0, baseline.stderr);
   assert.deepEqual(observed.env, JSON.parse(baseline.stdout));
   assert.ok(!JSON.stringify(observed).includes(f.managementToken));
+  assert.equal((await f.api("decks/sample/access")).json.data.release_id, "r2");
+});
+
+test("a publish holds its deck before its body has arrived", async t => {
+  const f = await selectedFixture(t);
+  writeRelease(f.libraryRoot, "sample", "r3");
+  const input = JSON.stringify({ release_id: "r2" });
+  const slow = http.request(`${f.base}/api/v1/decks/sample/publish`, { method: "POST", headers: {
+    authorization: `Bearer ${f.managementToken}`, "content-type": "application/json",
+    "content-length": input.length, expect: "100-continue" } });
+  const answered = once(slow, "response");
+  slow.flushHeaders();
+  await once(slow, "continue"); // The gateway has begun this request and waits for its body.
+  const overlapping = await f.api("decks/sample/publish", { release_id: "r3" });
+  slow.end(input);
+  const [response] = await answered;
+  response.resume();
+  assert.equal(overlapping.json.error?.code, "publish_in_progress");
+  assert.equal(response.statusCode, 200);
   assert.equal((await f.api("decks/sample/access")).json.data.release_id, "r2");
 });
 
