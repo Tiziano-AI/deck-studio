@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { once } from "node:events";
@@ -27,7 +27,20 @@ export function rewriteArtifact(release, path, value) {
   writeFileSync(join(release.directory, "deck-manifest.json"), JSON.stringify(release.manifest));
 }
 
-export function writeRelease(root, deckId, releaseId = "r1", { schema = 3, title = `Title-${deckId}`, native = schema === 3 } = {}) {
+// Synthetic receipts only. Real reviews must come from the person or agent
+// who inspected the outputs; repointing a hash is not renewed acceptance.
+export function rebindReview(release) {
+  const sha256 = {};
+  for (const name of ["proof/report.json", "proof/pdf-report.json", "proof/pptx-report.json"]) {
+    sha256[name] = fileIdentity(name, readFileSync(join(release.directory, name))).sha256;
+  }
+  rewriteArtifact(release, "proof/visual-review.json", JSON.stringify({
+    schema_version: 3, reviewer: "Synthetic fixture", verdict: "accepted", look: syntheticReview,
+    hardest_slide: syntheticReview, tradeoff: syntheticReview, unchecked: "Appearance.", sha256,
+  }));
+}
+
+export function writeRelease(root, deckId, releaseId = "r1", { schema = 3, title = `Title-${deckId}`, native = schema === 3, historical = false } = {}) {
   const directory = join(root, "decks", deckId, releaseId);
   mkdirSync(join(directory, "assets"), { recursive: true });
   mkdirSync(join(directory, "proof", "screenshots"), { recursive: true });
@@ -53,12 +66,14 @@ export function writeRelease(root, deckId, releaseId = "r1", { schema = 3, title
     viewports: [{ name: "desktop", slideCount: 3, slides }] });
   files["proof/pdf-report.json"] = JSON.stringify({ schema_version: 2, synthetic: true, ok: true, errors: [], source,
     delivery_profile: LIBRARY_DELIVERY, slideCount: 3, pageCount: 3, pdf: "deck.pdf", artifact: fileIdentity("deck.pdf", files["deck.pdf"]) });
-  const review = { schema_version: 2, synthetic: true, render_report_sha256: fileIdentity("proof/report.json", files["proof/report.json"]).sha256,
-    artifact: "deck.html", status: "pass", inspected_by: "agent", slides_inspected: "all", inspected_viewports: ["desktop"],
-    evidence: ["proof/screenshots/desktop-slide-01.png"], failures: [], warnings: [syntheticReview] };
-  for (const field of ["content_fidelity", "render_mechanics", "de_visu_inspection", "taste_judgment", "metadata_leak"]) review[field] = "pass";
-  for (const field of ["visual_thesis", "template_fit", "density_fit", "weakness", "residual_risk"]) review[field] = syntheticReview;
-  files["proof/visual-review.json"] = JSON.stringify(review);
+  if (!native || historical) {
+    const review = { schema_version: 2, synthetic: true, render_report_sha256: fileIdentity("proof/report.json", files["proof/report.json"]).sha256,
+      artifact: "deck.html", status: "pass", inspected_by: "agent", slides_inspected: "all", inspected_viewports: ["desktop"],
+      evidence: ["proof/screenshots/desktop-slide-01.png"], failures: [], warnings: [syntheticReview] };
+    for (const field of ["content_fidelity", "render_mechanics", "de_visu_inspection", "taste_judgment", "metadata_leak"]) review[field] = "pass";
+    for (const field of ["visual_thesis", "template_fit", "density_fit", "weakness", "residual_risk"]) review[field] = syntheticReview;
+    files["proof/visual-review.json"] = JSON.stringify(review);
+  }
   const artifacts = Object.entries(files).map(([path, value]) => {
     writeFileSync(join(directory, path), value);
     return fileIdentity(path, value);
@@ -76,7 +91,15 @@ export function writeRelease(root, deckId, releaseId = "r1", { schema = 3, title
     const helper = fileURLToPath(new URL("../../../scripts/native_pptx_test_fixture.py", import.meta.url));
     const made = spawnSync(process.env.DECKS_TEST_PYTHON ?? "python3", ["-B", helper, directory], { encoding: "utf8" });
     if (made.status !== 0) throw new Error(`Native fixture failed: ${made.stdout}${made.stderr}`);
-    return { directory, manifest: JSON.parse(readFileSync(join(directory, "deck-manifest.json"), "utf8")) };
+    const release = { directory, manifest: JSON.parse(readFileSync(join(directory, "deck-manifest.json"), "utf8")) };
+    if (!historical) {
+      const { pptx } = release.manifest;
+      unlinkSync(join(directory, pptx.review));
+      release.manifest.artifacts = release.manifest.artifacts.filter(row => row.path !== pptx.review);
+      pptx.review = "proof/visual-review.json";
+      rebindReview(release);
+    }
+    return release;
   }
   return { directory, manifest };
 }

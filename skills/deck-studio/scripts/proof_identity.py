@@ -65,7 +65,7 @@ def safe_relative(name: object) -> str:
     return name
 
 
-def load_json(path: Path):
+def load_json(path: Path, data: bytes | None = None):
     def unique_object(pairs):
         result = {}
         for key, value in pairs:
@@ -78,17 +78,17 @@ def load_json(path: Path):
         raise ValueError(f"non-finite JSON number: {value}")
 
     try:
-        return json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_object,
+        return json.loads((path.read_bytes() if data is None else data).decode("utf-8"), object_pairs_hook=unique_object,
                           parse_constant=reject_constant)
     except (OSError, UnicodeError, ValueError) as exc:
         raise ValueError(f"{path.name}: invalid or unreadable JSON: {exc}") from exc
 
 
-def load_object(path: Path) -> dict:
-    data = load_json(path)
-    if not isinstance(data, dict):
+def load_object(path: Path, data: bytes | None = None) -> dict:
+    record = load_json(path, data)
+    if not isinstance(record, dict):
         raise ValueError(f"{path.name}: root must be a JSON object")
-    return data
+    return record
 
 
 def verify_files(root: Path, rows: object) -> set[str]:

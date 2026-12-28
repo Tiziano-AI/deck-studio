@@ -22,8 +22,8 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.dont_write_bytecode = True  # Keep the package's scripts identical to their source.
 sys.path.insert(0, str(REPO_ROOT / "skills/deck-studio/scripts"))
-from proof_identity import digest, load_json, verify_evidence_file
-from release_admission import NATIVE_PPTX, html_artifacts, library_delivery_profile, local_assets, native_pptx_artifacts
+from proof_identity import digest, load_json
+from release_admission import NATIVE_PPTX, ensure_clean_text, reviewed_inputs
 from release_store import automatic_release_id, promote_release, safe_component, staging_directory
 
 
@@ -89,13 +89,9 @@ def package_release(source_dir: Path, deck_id: str, audience: str, desired_actio
     commit = current_commit()
     source_dir = source_dir.resolve()
     check_pdf(source_dir)
-    inputs, cover = html_artifacts(source_dir, expected_slides, library_delivery_profile())
-    inputs |= native_pptx_artifacts(source_dir, expected_slides) | local_assets(source_dir)
+    inputs, cover, _ = reviewed_inputs(source_dir, expected_slides)
     if "cover.png" in inputs or "deck-manifest.json" in inputs:
         raise ValueError("cover.png and deck-manifest.json are reserved release outputs")
-    for name in inputs:
-        if name.startswith("proof/"):
-            verify_evidence_file(source_dir / name)
     # A cover is a dedicated public copy, never an arbitrary proof citation.
     with staging_directory(library_root) as stage:
         for name in sorted(inputs):
@@ -135,6 +131,8 @@ def parse_row(row: object) -> dict:
         if not isinstance(value, str) or not value.strip() or "\0" in value:
             raise ValueError(f"{field} must be a non-empty string without NUL")
         value.encode("utf-8")
+        if field != "source_dir":
+            ensure_clean_text(value, field)
     safe_component(row.get("deck_id"))
     if "release_id" in row:
         safe_component(row["release_id"])
@@ -153,7 +151,13 @@ def main() -> int:
     identity = {}
 
     def progress(status, **extra):
-        print(json.dumps({"spec_index": index, **identity, "status": status, **extra}), file=sys.stderr, flush=True)
+        try:
+            print(json.dumps({"spec_index": index, **identity, "status": status, **extra}), file=sys.stderr, flush=True)
+        except (OSError, ValueError):
+            # Never start unannounced. Once stored, a lost progress channel
+            # cannot turn a completed release into a failure in the receipt.
+            if status == "planned":
+                raise
 
     def planned(manifest):
         identity.update(deck_id=manifest["deck_id"], release_id=manifest["release_id"])

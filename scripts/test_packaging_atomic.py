@@ -26,7 +26,7 @@ sys.path.insert(0, str(ROOT / "skills/deck-studio/scripts"))
 import release_admission as admission
 import release_store as store
 import package_deck_release as packager
-from test_release_admission import make_release, write_json, row
+from test_release_admission import make_release, write_json, row, synthetic_review
 
 
 def concurrent_promote(stage, library, barrier, output):
@@ -122,7 +122,7 @@ class AtomicPackagingTests(unittest.TestCase):
         self.assertTrue(admission.admit_release(release)["ok"])
         manifest = json.loads((release / "deck-manifest.json").read_text())
         self.assertEqual(manifest["pptx"], admission.NATIVE_PPTX)
-        for name in ("deck.pptx", "proof/pptx-report.json", "proof/pptx-visual-review.json", "proof/pptx/slide-01.png"):
+        for name in ("deck.pptx", "proof/pptx-report.json", "proof/visual-review.json", "proof/pptx/slide-01.png"):
             self.assertEqual((release / name).read_bytes(), (self.source / name).read_bytes())
         self.assertFalse((release / "author.mjs").exists())
         before = {p.relative_to(release): (p.read_bytes(), p.stat().st_ino) for p in release.rglob("*") if p.is_file()}
@@ -132,8 +132,7 @@ class AtomicPackagingTests(unittest.TestCase):
         self.assertEqual(before, {p.relative_to(release): (p.read_bytes(), p.stat().st_ino) for p in release.rglob("*") if p.is_file()})
 
     def test_missing_native_output_refuses_packaging_before_any_promotion(self):
-        self.source = self.root / "html-pdf-only-source"
-        make_release(self.source, native=False)
+        (self.source / "deck.pptx").unlink()
         with self.assertRaisesRegex(ValueError, "deck.pptx"):
             self.package()
         self.assertFalse((self.library / "decks").exists())
@@ -205,10 +204,7 @@ class AtomicPackagingTests(unittest.TestCase):
             report = json.loads(path.read_text())
             report["source"]["files"] = [row(self.source, file) for file in ("deck.html", "style.css", asset)]
             write_json(path, report)
-        path = self.source / "proof/visual-review.json"
-        review = json.loads(path.read_text())
-        review["render_report_sha256"] = admission.digest(self.source / "proof/report.json")
-        write_json(path, review)
+        synthetic_review(self.source)
         with patch.object(packager, "copy_file", wraps=packager.copy_file) as copy:
             result = self.package()
         names = {item["path"] for item in result["manifest"]["artifacts"]}
@@ -434,7 +430,7 @@ class AtomicPackagingTests(unittest.TestCase):
 
     def test_malformed_second_spec_stops_before_first_promotion(self):
         for bad in (None, {}, {"release_id": None}, {"release_id": "../r2"}, {"audience": None},
-                    {"title": ""}, {"source_dir": 1}, {"deck_id": []}, {"desired_action": False},
+                    {"title": ""}, {"source_dir": 1}, {"deck_id": []}, {"desired_action": False}, {"title": "/Users/private"},
                     *({"expected_slides": count} for count in (None, "1", True, 1.9, 0, -1))):
             row = {**self.spec, **bad} if bad else bad
             with self.subTest(row=row):
@@ -444,6 +440,22 @@ class AtomicPackagingTests(unittest.TestCase):
         self.assertIn("duplicate JSON key", result["error"])
         self.assertEqual(events, [])
         self.assertEqual(list(self.library.iterdir()), [])
+
+    def test_lost_progress_after_rename_does_not_reverse_the_final_receipt(self):
+        class ClosedAfterPlan(StringIO):
+            def write(self, text):
+                if self.getvalue().endswith("\n"):
+                    raise BrokenPipeError()
+                return super().write(text)
+
+        spec = self.root / "spec.json"
+        write_json(spec, [self.spec])
+        output = StringIO()
+        argv = ["package_deck_release.py", "--spec", str(spec), "--library-root", str(self.library)]
+        with patch.object(sys, "argv", argv), redirect_stdout(output), redirect_stderr(ClosedAfterPlan()):
+            self.assertEqual(packager.main(), 0)
+        self.assertEqual(json.loads(output.getvalue())["completed"][0]["status"], "promoted")
+        self.assertTrue(admission.admit_release(self.library / "decks/fixture/r1")["ok"])
 
     def test_planned_automatic_identity_is_visible_even_if_killed_waiting_for_the_lock(self):
         path = self.root / "spec.json"
