@@ -152,8 +152,12 @@ export class ArtifactLibrary {
     }
   }
 
-  audience(deck) {
+  audience(deck, { viewing = false } = {}) {
     const release = this.release(deck.deck_id, deck.release_id);
+    // Omit unreadable entry points from listings. Only hash the full HTML
+    // when actually opening it, using the same manifest as the viewer title.
+    const file = viewing ? this.#verifiedFile(release, "deck.html") : this.containedFile(`${release.prefix}/deck.html`);
+    closeSync(file.fd);
     const base = presentationBase(deck.deck_id, deck.release_id);
     const cover = [...release.artifacts.keys()].find(path => /^cover\.(png|webp|jpe?g|avif)$/i.test(path));
     return { deck_id: deck.deck_id, title: release.manifest.title, slide_count: release.manifest.slide_count,
@@ -161,15 +165,22 @@ export class ArtifactLibrary {
       cover: cover ? `${base}${cover}` : null };
   }
 
+  #verifiedFile(release, path) {
+    const file = this.containedFile(`${release.prefix}/${path}`);
+    try {
+      if (!matchesBytes(file, release.artifacts.get(path))) throw new GatewayError("invalid_release", "Artifact bytes differ from their immutable manifest.", 503);
+      return file;
+    } catch (error) {
+      closeSync(file.fd);
+      throw error;
+    }
+  }
+
   openArtifact(deckId, releaseId, path, management = false) {
     const release = this.release(deckId, releaseId);
     if (path === "deck-manifest.json" && management) return { ...this.containedFile(`${release.prefix}/${path}`), contentType: "application/json; charset=utf-8" };
     if (!release.artifacts.has(path) || (!management && !audienceArtifact(path))) throw new GatewayError("not_found", "Artifact not found.", 404);
-    const file = this.containedFile(`${release.prefix}/${path}`);
-    if (!matchesBytes(file, release.artifacts.get(path))) {
-      closeSync(file.fd);
-      throw new GatewayError("invalid_release", "Artifact bytes differ from their immutable manifest.", 503);
-    }
+    const file = this.#verifiedFile(release, path);
     return { ...file, contentType: presentationType(path) ?? "application/octet-stream",
       downloadName: path === "deck.pptx" ? "deck.pptx" : null };
   }

@@ -107,7 +107,12 @@ function deckCard(deck, index, keyed) {
   return `<li class="deck"><article>${visual}<div class="deck-copy"><div class="deck-meta">${slides ? `<span>${slides}</span>` : '<span></span>'}<span class="deck-downloads">${downloads}</span></div><h2>${html ? `<a href="${escapeHtml(html)}">${title}</a>` : title}</h2></div></article></li>`;
 }
 
-export function renderGallery({ decks = [], collection = null, authenticated = false, site = {}, csrf = '' } = {}) {
+export function renderUnavailable(reader) {
+  const body = '<section class="empty-state"><h1>This deck is temporarily unavailable.</h1><p>Try again later or contact the person who shared it.</p><a class="text-link" href="/">Public decks →</a></section>';
+  return shell({ ...reader, page: 'unavailable', title: 'Deck unavailable', body });
+}
+
+export function renderGallery({ decks = [], collection = null, authenticated = false, site = {}, csrf = '', unavailable = false } = {}) {
   const keyed = collection !== null;
   const name = typeof collection === 'string' ? collection.trim() : '';
   const title = keyed ? name || 'Your collection' : 'Public decks';
@@ -116,7 +121,9 @@ export function renderGallery({ decks = [], collection = null, authenticated = f
   const layoutControls = selected.length > 2
     ? `<div class="layouts" role="group" aria-label="Gallery layout" data-enhance hidden><button class="icon-button" type="button" aria-label="Editorial layout" aria-pressed="false" data-layout="editorial">${icon('editorial')}</button><button class="icon-button" type="button" aria-label="Uniform grid" aria-pressed="true" data-layout="grid">${icon('grid')}</button></div>`
     : '';
-  const empty = keyed
+  const empty = unavailable
+    ? '<h2>Decks temporarily unavailable.</h2><p>Try again later or contact the person who shared them.</p>'
+    : keyed
     ? '<h2>No decks in this collection.</h2><p>You can try another key or browse the public gallery.</p><div class="empty-actions"><a class="button primary" href="/login">Change key</a><a class="text-link" href="/">Public decks <span aria-hidden="true">→</span></a></div>'
     : '<h2>No public decks yet.</h2><a class="text-link" href="/login">Enter an access key <span aria-hidden="true">→</span></a>';
   const body = `<section class="gallery" aria-labelledby="gallery-title">

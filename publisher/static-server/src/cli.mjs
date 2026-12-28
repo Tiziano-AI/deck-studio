@@ -32,6 +32,9 @@ Example: node src/cli.mjs keys issue --label North --url http://127.0.0.1:3000
 Publish checks a complete schema v3 bundle already in the configured library.
 A new deck is private and unassigned;
 selecting a newer release preserves its public flag and key assignments.
+After a lost publish reply, the selection may still change. Wait and check
+decks access DECK_ID before publishing again. A publish_in_progress response
+means the overlapping request was refused, not that the earlier one failed.
 
 Issue/rotate disclose a new secret ONCE in the successful JSON response. Keep
 that result private. Ordinary lists contain no secret or verifier. Never retry
@@ -148,7 +151,10 @@ export async function runCli(argv, { env = process.env, stdin = () => readFileSy
     const mutation = request.method === "POST";
     return { schema_version: 1, ok: false, command: request.command, target: { origin: endpoint.origin }, error: {
       code: mutation ? "outcome_unknown" : "unavailable", effect: mutation ? "unknown" : "none",
-      message: mutation ? "The response was not established. Do not blindly repeat issue/rotate; inspect the same keys or deck state first. See --help recovery guidance." : "The gateway response was unavailable or invalid. Check this exact endpoint and credential source." } };
+      message: request.command === "decks publish"
+        ? `Publish of ${words[2]}/${request.input.release_id} may still be running. Wait and check decks access ${words[2]} before retrying; the current selection may still change.`
+        : mutation ? "The response was not established. Do not blindly repeat issue/rotate; inspect the same keys or deck state first. See --help recovery guidance."
+        : "The gateway response was unavailable or invalid. Check this exact endpoint and credential source." } };
   }
   return { schema_version: 1, ...result, command: request.command, target: { origin: endpoint.origin }, http_status: response.status };
 }

@@ -1,14 +1,14 @@
 #!/usr/bin/env node
-import { closeSync, createReadStream, readFileSync, realpathSync, statSync } from "node:fs";
+import { createReadStream, readFileSync, realpathSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { timingSafeEqual } from "node:crypto";
 import { ArtifactLibrary } from "./library.mjs";
-import { artifactPath, DECK_CSP } from "../../../skills/deck-studio/scripts/delivery_profile.mjs";
+import { artifactPath, DECK_CSP, presentationBase } from "../../../skills/deck-studio/scripts/delivery_profile.mjs";
 import { requireSupportedNode } from "./node-floor.mjs";
 import { GatewayError, PolicyStore, verifier } from "./policy.mjs";
-import { renderGallery, renderLogin } from "./gallery.mjs";
+import { renderGallery, renderLogin, renderUnavailable } from "./gallery.mjs";
 import { renderViewer } from "./viewer.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -134,6 +134,7 @@ export function createGateway({ libraryRoot, policyPath, managementToken, origin
   const loginRate = new RateLimit(now, loginLimit);
   const globalLoginRate = new RateLimit(now, loginLimit * 10, 1);
   const managementRate = new RateLimit(now, 300);
+  const publishing = new Set();
   const siteInfo = { title: site.title || "Decks", brand: site.brand || "decks" };
   const server = createServer((request, response) => {
     response.setHeader("cache-control", "no-store");
@@ -196,6 +197,23 @@ export function createGateway({ libraryRoot, policyPath, managementToken, origin
       returnTo: returnPath(target, ""), csrf: csrfToken(state.value) }));
   }
 
+  async function publish(request, deckId) {
+    // Reserve the deck before reading the body. A lost connection does not
+    // mean an earlier request has finished (or failed) its admission.
+    if (publishing.has(deckId)) {
+      throw new GatewayError("publish_in_progress", "Another publish for this deck is still running. Wait, check decks access, then retry only if needed.", 409);
+    }
+    publishing.add(deckId);
+    try {
+      const input = keysOf(await body(request, "application/json"), ["release_id"]);
+      const admitted = await library.verifyForPublication(deckId, input.release_id);
+      library.recheckPublication(admitted);
+      return policy.transaction(() => policy.publish(deckId, input.release_id));
+    } finally {
+      publishing.delete(deckId);
+    }
+  }
+
   async function api(request, response, pathname) {
     // Management is a non-browser bearer surface. Viewing cookies never grant it.
     if (!management(request) || request.headers.origin) throw new GatewayError("unauthorized", "A management bearer credential is required outside the browser viewer.", 401);
@@ -211,6 +229,11 @@ export function createGateway({ libraryRoot, policyPath, managementToken, origin
       if (match) { send(response, 200, { ok: true, data: policy.effective(match[1]) }); return; }
     }
     if (request.method !== "POST") throw new GatewayError("not_found", "Management operation not found.", 404);
+    const selection = /^\/api\/v1\/decks\/([^/]+)\/publish$/.exec(pathname);
+    if (selection) {
+      send(response, 200, { ok: true, data: await publish(request, selection[1]) });
+      return;
+    }
     const input = await body(request, "application/json");
     let result;
     if (pathname === "/api/v1/keys") {
@@ -218,23 +241,25 @@ export function createGateway({ libraryRoot, policyPath, managementToken, origin
       result = policy.transaction(() => policy.issueKey(input.label, input.scope));
     } else {
       const key = /^\/api\/v1\/keys\/([^/]+)\/(rotate|revoke)$/.exec(pathname);
-      const deck = /^\/api\/v1\/decks\/([^/]+)\/(publish|public|grant|revoke)$/.exec(pathname);
+      const deck = /^\/api\/v1\/decks\/([^/]+)\/(public|grant|revoke)$/.exec(pathname);
       if (key) {
         keysOf(input, []);
         result = policy.transaction(() => key[2] === "rotate" ? policy.rotateKey(key[1]) : policy.revokeKey(key[1]));
       } else if (deck) {
         const [ , deckId, action ] = deck;
-        keysOf(input, action === "publish" ? ["release_id"] : action === "public" ? ["public"] : ["key_id"]);
-        const admitted = action === "publish" ? await library.verifyForPublication(deckId, input.release_id) : null;
-        if (admitted) library.recheckPublication(admitted);
+        keysOf(input, action === "public" ? ["public"] : ["key_id"]);
         result = policy.transaction(() => {
-          if (action === "publish") return policy.publish(deckId, input.release_id);
           if (action === "public") return policy.setPublic(deckId, input.public);
           return policy.assign(deckId, input.key_id, action === "grant");
         });
       } else throw new GatewayError("not_found", "Management operation not found.", 404);
     }
     send(response, 200, { ok: true, data: result });
+  }
+
+  function reportUnavailable(deck, error) {
+    console.error(JSON.stringify({ event: "selected_release_unavailable", deck_id: deck.deck_id,
+      release_id: deck.release_id, code: error instanceof GatewayError ? error.code : "unavailable" }));
   }
 
   async function handle(request, response) {
@@ -259,7 +284,7 @@ export function createGateway({ libraryRoot, policyPath, managementToken, origin
         let target = returnPath(input.return_to, "");
         if (!target) {
           const decks = policy.collection(key);
-          target = decks.length === 1 ? library.audience(decks[0]).html : "/collection";
+          target = decks.length === 1 ? presentationBase(decks[0].deck_id, decks[0].release_id) : "/collection";
         }
         const value = policy.transaction(() => { policy.deleteSession(state.value); return policy.createSession(key.key_id); });
         response.writeHead(303, { location: target, "set-cookie": cookie(value, production) }); response.end(); return;
@@ -289,12 +314,17 @@ export function createGateway({ libraryRoot, policyPath, managementToken, origin
       return;
     }
     const state = viewer(request);
+    const reader = { authenticated: Boolean(state.session?.key_id), site: siteInfo, csrf: state.session ? csrfToken(state.value) : "" };
     if (pathname === "/" || pathname === "/collection") {
       if (pathname === "/collection" && !state.session?.key_id) { loginForm(request, response, 401, "", "/collection"); return; }
-      const decks = pathname === "/" ? policy.decks().filter(deck => deck.is_public) : policy.collection(state.session);
-      html(response, 200, renderGallery({ decks: decks.map(deck => library.audience(deck)),
-        collection: pathname === "/collection" ? state.session.label : null,
-        authenticated: Boolean(state.session?.key_id), site: siteInfo, csrf: state.session ? csrfToken(state.value) : "" }));
+      const allowed = pathname === "/" ? policy.decks().filter(deck => deck.is_public) : policy.collection(state.session);
+      const decks = [];
+      for (const deck of allowed) {
+        try { decks.push(library.audience(deck)); }
+        catch (error) { reportUnavailable(deck, error); }
+      }
+      html(response, 200, renderGallery({ ...reader, decks, unavailable: decks.length !== allowed.length,
+        collection: pathname === "/collection" ? state.session.label : null }));
       return;
     }
     if (pathname.startsWith("/decks/")) {
@@ -316,10 +346,16 @@ export function createGateway({ libraryRoot, policyPath, managementToken, origin
       }
       if (!leaf) {
         // Preserve root-route byte integrity before exposing a title or viewer.
-        const file = library.openArtifact(deckId, releaseId, "deck.html");
-        closeSync(file.fd);
+        let entry;
+        try {
+          entry = library.audience(deck, { viewing: true });
+        } catch (error) {
+          reportUnavailable(deck, error);
+          html(response, error instanceof GatewayError ? error.status : 503, renderUnavailable(reader));
+          return;
+        }
         const query = new URL(request.url, actualOrigin()).searchParams;
-        const page = renderViewer({ deck: library.audience(deck), authenticated: Boolean(state.session?.key_id),
+        const page = renderViewer({ deck: entry, authenticated: reader.authenticated,
           returnTo: query.get("return_to"), site: siteInfo });
         html(response, 200, request.method === "HEAD" ? "" : page); return;
       }

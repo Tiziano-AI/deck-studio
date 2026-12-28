@@ -379,8 +379,11 @@ test("admission subprocess receives fixed arguments and no management credential
   assert.equal((await f.api("decks/sample/access")).json.data.release_id, "r2");
 });
 
-test("concurrent admission is bounded while existing reads and policy operations remain available", async t => {
+test("a pending publish excludes only its own deck, subject to the overall admission limit", async t => {
   const f = await selectedFixture(t);
+  writeRelease(f.libraryRoot, "sample", "r3");
+  writeRelease(f.libraryRoot, "second");
+  writeRelease(f.libraryRoot, "third");
   await f.stop();
   const started = join(f.directory, "started.pids");
   const permit = join(f.directory, "permit");
@@ -395,7 +398,7 @@ const timer = setInterval(() => {
 }, 10);
 `);
   await f.start({ admissionPython });
-  const pending = [f.api("decks/sample/publish", { release_id: "r2" }), f.api("decks/sample/publish", { release_id: "r2" })];
+  const pending = [f.api("decks/sample/publish", { release_id: "r2" }), f.api("decks/second/publish", { release_id: "r1" })];
   let outcomes;
   try {
     await new Promise((resolve, reject) => {
@@ -414,7 +417,11 @@ const timer = setInterval(() => {
       }
       check();
     });
-    const rejected = await f.api("decks/sample/publish", { release_id: "r2" });
+    const overlapping = await f.api("decks/sample/publish", { release_id: "r3" });
+    assert.equal(overlapping.status, 409);
+    assert.equal(overlapping.json.error.code, "publish_in_progress");
+    assert.match(overlapping.json.error.message, /wait.*decks access.*retry/i);
+    const rejected = await f.api("decks/third/publish", { release_id: "r1" });
     assert.equal(rejected.status, 503);
     assert.equal(rejected.json.error.code, "admission_busy");
     assert.equal((await f.request("/decks/sample/r1/")).status, 200);
@@ -426,6 +433,13 @@ const timer = setInterval(() => {
   }
   assert.ok(outcomes.every(result => result.status === "fulfilled" && result.value.status === 200));
   assert.equal(readFileSync(started, "utf8").trim().split("\n").length, 2);
+  assert.equal((await f.api("decks/sample/access")).json.data.release_id, "r2");
+  assert.equal((await f.api("decks/sample/publish", { release_id: "missing" })).status, 404);
+  assert.equal((await f.api("decks/sample/publish", { release_id: "r3" })).status, 200);
+  await f.stop();
+  await f.start();
+  assert.equal((await f.api("decks/sample/access")).json.data.release_id, "r3");
+  assert.equal((await f.request("/decks/sample/r3/")).status, 200);
 });
 
 test("release enumeration salvages valid candidates and reports malformed residue without serving staging", async t => {

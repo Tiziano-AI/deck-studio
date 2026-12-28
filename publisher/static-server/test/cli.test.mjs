@@ -139,6 +139,7 @@ test("publish allows for full admission and recheck; a lost reply does not repea
     throw new Error("reply lost");
   } });
   assert.equal(lost.error.code, "outcome_unknown");
+  assert.match(lost.error.message, /sample\/r2.*still be running.*decks access sample.*before retrying/i);
   assert.equal(attempts, 1);
   assert.equal((await f.api("decks/sample/access")).json.data.release_id, "r2");
 });

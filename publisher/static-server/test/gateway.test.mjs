@@ -79,6 +79,49 @@ test("anonymous, North, South, owner and management have distinct real HTTP acce
   assert.equal(readFileSync(f.policyPath).includes(Buffer.from(north.secret)), false);
 });
 
+test("a broken selection leaves authorized neighbors visible and a working key usable", async t => {
+  const f = await fixture(t);
+  const { north, south } = await seed(f);
+  await f.api("decks/gamma/public", { public: true });
+  const manifest = join(f.libraryRoot, "decks/gamma/r1/deck-manifest.json");
+  const original = readFileSync(manifest);
+  writeFileSync(manifest, "{damaged");
+  const log = t.mock.method(console, "error", () => {});
+  const gallery = await f.request("/");
+  assert.equal(gallery.status, 200);
+  titles(gallery.text, ["alpha"], ["beta", "gamma"]);
+  const northLogin = await f.login(north.secret);
+  const collection = await f.request("/collection", { cookie: northLogin.cookie });
+  assert.equal(collection.status, 200);
+  titles(collection.text, ["beta"], ["alpha", "gamma"]);
+  assert.equal(log.mock.callCount(), 2);
+  for (const call of log.mock.calls) {
+    assert.deepEqual(JSON.parse(call.arguments[0]), {
+      event: "selected_release_unavailable", deck_id: "gamma", release_id: "r1", code: "invalid_release",
+    });
+  }
+  await f.api("decks/gamma/public", { public: false });
+  assert.equal((await f.request("/decks/gamma/r1/")).status, 401);
+  const member = await f.login(south.secret, { returnTo: "" });
+  assert.equal(member.status, 303);
+  const target = member.headers.get("location");
+  const page = await f.request(target, { cookie: member.cookie });
+  assert.equal(page.status, 409);
+  assert.match(page.headers.get("content-type"), /^text\/html/);
+  assert.match(page.text, /temporarily unavailable/);
+  titles(page.text, [], ["alpha", "beta", "gamma"]);
+  const only = await f.request("/collection", { cookie: member.cookie });
+  assert.equal(only.status, 200);
+  assert.match(only.text, /temporarily unavailable/);
+  assert.doesNotMatch(only.text, /No decks in this collection/);
+  writeFileSync(manifest, original);
+  const restored = await f.request(target, { cookie: member.cookie });
+  assert.equal(restored.status, 200);
+  titles(restored.text, ["gamma"], ["alpha", "beta"]);
+  unlinkSync(join(f.libraryRoot, "decks/gamma/r1/deck.html"));
+  titles((await f.request("/collection", { cookie: northLogin.cookie })).text, ["beta"], ["alpha", "gamma"]);
+});
+
 test("native PPTX downloads preserve exact bytes and the selected deck's audience policy", async t => {
   const f = await fixture(t);
   const native = writeRelease(f.libraryRoot, "native", "r1", { native: true });
