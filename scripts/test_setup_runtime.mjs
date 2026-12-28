@@ -315,6 +315,7 @@ describe("--install", { concurrency: 4 }, () => {
     assert.equal(value.downloads().length, 1);
     assert.equal(existsSync(join(value.root, extraSkill)), false, "a dependency's skill was left in place");
     assert.deepEqual(value.leftovers(), []);
+    assert.equal(readFileSync(join(value.root, lockFile), "utf8"), "", "the lock file ships empty, so it must stay so");
   });
 
   test("a waiting install takes over from one killed outright, and the orphaned npm cannot reach the new runtime", async (t) => {

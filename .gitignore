@@ -8,5 +8,5 @@ build/
 .tmp/
 .playwright-cli/
 output/playwright/
-# setup_runtime.mjs --install: its lock file and its work directories
-.runtime-*
+# setup_runtime.mjs --install work directories
+.runtime-staging-*

@@ -9,6 +9,8 @@ import { basename, delimiter, dirname, isAbsolute, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { bundledSkillFiles, packageConfiguration, packageRoot, requireSupportedNode, stagingDirectories, stagingName } from "./runtime_check.mjs";
 
+// Ships empty and stays empty: the lock is a transaction that never writes. A host that compares
+// the package with its source finds nothing added.
 const lockPath = join(packageRoot, ".runtime-install.sqlite");
 const sqliteBusy = 5;
 const stopSignals = ["SIGINT", "SIGTERM", "SIGHUP"];
