@@ -258,6 +258,64 @@ test("hosted viewers enhance the existing pill without reducing the viewport or 
   await outsider.close();
 });
 
+test("a visitor gets from the empty public gallery into a private deck by typing a key", async t => {
+  const f = await fixture(t);
+  await selected(f, "solo");
+  await selected(f, "other");
+  const single = (await f.api("keys", { label: "One deck", scope: "collection" })).json.data;
+  const team = (await f.api("keys", { label: "Two decks", scope: "collection" })).json.data;
+  for (const [deck, key] of [["solo", single], ["solo", team], ["other", team]]) {
+    assert.equal((await f.api(`decks/${deck}/grant`, { key_id: key.key_id })).status, 200);
+  }
+  const browser = await launchBrowser();
+  t.after(() => browser.close());
+
+  // No cookie is planted here: every step is one the visitor takes on the page.
+  for (const [entry, options] of [
+    [/^Enter an access key/, { viewport: { width: 1440, height: 1000 } }],
+    ["Enter access key", { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }],
+  ]) {
+    const context = await browser.newContext(options);
+    const page = await context.newPage();
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    const enter = async key => {
+      await page.getByLabel("Your access key", { exact: true }).fill(key);
+      await page.getByRole("button", { name: "Open your collection", exact: true }).click();
+    };
+
+    await page.goto(f.base);
+    assert.equal(await page.getByRole("heading", { name: "No public decks yet.", exact: true }).count(), 1);
+    await page.getByRole("link", { name: entry, exact: true }).click();
+    await enter("not-a-key");
+    await page.getByRole("alert").getByText("This key is not valid.", { exact: true }).waitFor();
+
+    // A key for one deck opens that deck, not the public page it came from.
+    await enter(single.secret);
+    await page.waitForURL(url => url.pathname === "/decks/solo/r1/");
+    await currentSlide(page, 1);
+    await page.keyboard.press("b");
+    await page.waitForURL(`${f.base}/collection`);
+    assert.equal(await page.getByRole("heading", { name: "One deck", exact: true }).count(), 1);
+
+    // A key for several opens the collection to choose from.
+    await page.getByRole("link", { name: "Change key", exact: true }).click();
+    await enter(team.secret);
+    await page.waitForURL(`${f.base}/collection`);
+    assert.equal(await page.getByRole("heading", { name: "Two decks", exact: true }).count(), 1);
+    await page.getByRole("link", { name: "Open Title-other", exact: true }).click();
+    await currentSlide(page, 1);
+    await page.goBack();
+    await page.waitForURL(`${f.base}/collection`);
+
+    await page.getByRole("button", { name: "Sign out", exact: true }).click();
+    await page.waitForURL(`${f.base}/`);
+    assert.equal((await page.goto(`${f.base}/decks/solo/r1/`)).status(), 401, "signing out closes the deck again");
+    assert.deepEqual(errors, []);
+    await context.close();
+  }
+});
+
 test("ordinary evidence links leave the viewer while slide, popup and download links retain their semantics", async t => {
   const f = await fixture(t);
   await selected(f, "links");
