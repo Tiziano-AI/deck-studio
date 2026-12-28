@@ -29,8 +29,8 @@ The viewer's key cannot manage policy. Scope all is owner viewing, not managemen
 
 Example: node src/cli.mjs keys issue --label North --url http://127.0.0.1:3000
 
-Publish first requires validate_product.py --release and a schema v3 bundle
-already present in the configured library. A new deck is private and unassigned;
+Publish checks a complete schema v3 bundle already in the configured library.
+A new deck is private and unassigned;
 selecting a newer release preserves its public flag and key assignments.
 
 Issue/rotate disclose a new secret ONCE in the successful JSON response. Keep
@@ -133,7 +133,8 @@ export async function runCli(argv, { env = process.env, stdin = () => readFileSy
     response = await fetcher(`${endpoint.origin}${request.path}`, { method: request.method,
       headers: { authorization: `Bearer ${token}`, ...(request.input === undefined ? {} : { "content-type": "application/json" }) },
       ...(request.input === undefined ? {} : { body: JSON.stringify(request.input) }),
-      signal: AbortSignal.timeout(15000), redirect: "error" });
+      // Publish includes up to 30s of admission before the final byte check.
+      signal: AbortSignal.timeout(request.command === "decks publish" ? 45000 : 15000), redirect: "error" });
     const chunks = [];
     let size = 0;
     for await (const chunk of response.body) {

@@ -288,17 +288,13 @@ export function createGateway({ libraryRoot, policyPath, managementToken, origin
       else response.end(readFileSync(absolute));
       return;
     }
-    if (pathname === "/catalog.json") {
-      if (!management(request) || request.headers.origin) throw new GatewayError("not_found", "Resource not found.", 404);
-      stream(response, { ...library.containedFile("catalog.json"), contentType: "application/json; charset=utf-8" }, request.method === "HEAD"); return;
-    }
     const state = viewer(request);
     if (pathname === "/" || pathname === "/collection") {
       if (pathname === "/collection" && !state.session?.key_id) { loginForm(request, response, 401, "", "/collection"); return; }
       const decks = pathname === "/" ? policy.decks().filter(deck => deck.is_public) : policy.collection(state.session);
       html(response, 200, renderGallery({ decks: decks.map(deck => library.audience(deck)),
-        collection: pathname === "/collection" ? { label: state.session.label, scope: state.session.scope } : null,
-        authenticated: Boolean(state.session?.key_id), site: siteInfo, csrf: state.session ? csrfToken(state.value) : "", returnTo: pathname }));
+        collection: pathname === "/collection" ? state.session.label : null,
+        authenticated: Boolean(state.session?.key_id), site: siteInfo, csrf: state.session ? csrfToken(state.value) : "" }));
       return;
     }
     if (pathname.startsWith("/decks/")) {

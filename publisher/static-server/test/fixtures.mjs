@@ -9,7 +9,7 @@ import { createGateway } from "../src/server.mjs";
 import { initializePolicy } from "../src/policy.mjs";
 import { LIBRARY_DELIVERY } from "../../../skills/deck-studio/scripts/delivery_profile.mjs";
 
-const runtime = new URL("../../../skills/deck-studio/runtime/", import.meta.url);
+const runtime = join(process.env.DECKS_TEST_SKILL_ROOT ?? fileURLToPath(new URL("../../../skills/deck-studio", import.meta.url)), "runtime");
 const syntheticPng = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==", "base64");
 const syntheticReview = "Synthetic contract fixture; no real visual acceptance is claimed.";
 
@@ -38,8 +38,8 @@ export function writeRelease(root, deckId, releaseId = "r1", { schema = 3, title
     "deck.pdf": `%PDF-1.4\nSynthetic ${deckId}/${releaseId}\n%%EOF`,
     "cover.svg": `<svg xmlns="http://www.w3.org/2000/svg"><title>${title}</title></svg>`,
     "cover.png": syntheticPng,
-    "assets/deck.css": readFileSync(new URL("deck-stage.css", runtime)),
-    "assets/deck.js": readFileSync(new URL("deck-stage.js", runtime)),
+    "assets/deck.css": readFileSync(join(runtime, "deck-stage.css")),
+    "assets/deck.js": readFileSync(join(runtime, "deck-stage.js")),
     "assets/font.woff2": "synthetic-font",
   };
   const source = { files: ["deck.html", "assets/deck.css", "assets/deck.js"].map(path => fileIdentity(path, files[path])), external_resources: [] };
