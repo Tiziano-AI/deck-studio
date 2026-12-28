@@ -213,6 +213,15 @@ class ReleaseAdmissionTests(unittest.TestCase):
         self.assertEqual(result["manifest_sha256"], admission.digest(self.root / "deck-manifest.json"))
         self.assertEqual(result["delivery_profile"], admission.library_delivery_profile())
 
+    def test_manifest_replaced_during_validation_does_not_get_a_receipt(self):
+        validate = admission.validate_document
+        def replace_manifest(path, slides):
+            write_json(self.root / "deck-manifest.json", {**self.manifest, "release_id": "changed"})
+            return validate(path, slides)
+        with patch.object(admission, "validate_document", side_effect=replace_manifest):
+            with self.assertRaisesRegex(admission.AdmissionError, "manifest changed during admission"):
+                admission.admit_release(self.root)
+
     def test_html_pdf_only_is_historical_consistency_not_new_publication(self):
         historical = Path(self.tmp.name) / "historical"
         historical_manifest = make_release(historical, native=False)

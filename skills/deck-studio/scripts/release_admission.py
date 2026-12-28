@@ -148,6 +148,12 @@ def input_file(root: Path, name: str) -> Path:
     return path
 
 
+def bound_object(path: Path) -> tuple[dict, str]:
+    """The digest identifies the very bytes parsed, not a second read."""
+    data = path.read_bytes()
+    return load_object(path, data), hashlib.sha256(data).hexdigest()
+
+
 def verify_render(root: Path, report: dict, slides: int, *, historical: bool = False) -> tuple[set[str], str, set[str]]:
     if type(report.get("schema_version")) is not int or report["schema_version"] != 3 or report.get("errors") != []:
         fail("render report must be schema v3 with an empty errors list")
@@ -211,10 +217,7 @@ def reviewed_inputs(root: Path, slides: int, *, draft: bool = False, historical:
     hashes = {name: digest(root / name) for name in sorted(citations)}
     reports = {}
     for name in REPORTS if native else REPORTS[:2]:
-        path = input_file(root, name)
-        data = path.read_bytes()
-        hashes[name] = hashlib.sha256(data).hexdigest()
-        reports[name] = load_object(path, data)
+        reports[name], hashes[name] = bound_object(input_file(root, name))
     render, pdf = reports["proof/report.json"], reports["proof/pdf-report.json"]
     if not historical:
         profile = library_delivery_profile()
@@ -550,8 +553,7 @@ def admit_release(release_dir: Path, *, deck_id: str | None = None,
         manifest_path = release_dir / "deck-manifest.json"
         if release_dir.is_symlink() or not stat.S_ISREG(manifest_path.lstat().st_mode):
             fail("release requires a real directory and regular manifest", "unsafe_path")
-        manifest_digest = digest(manifest_path)
-        manifest = load_object(manifest_path)
+        manifest, manifest_digest = bound_object(manifest_path)
         profile_before = library_delivery_profile()
         for field, expected in (("deck_id", deck_id), ("release_id", release_id)):
             value = manifest.get(field)
