@@ -8,7 +8,7 @@
 
   const state = {
     index: 0,
-    numberBuffer: "",
+    numberBuffer: null,
     controlsTimer: 0,
     numberTimer: 0,
   };
@@ -78,7 +78,7 @@
     // notification must not cancel number entry begun after the first one.
     if (reason !== "history" || nextIndex !== previousIndex) {
       window.clearTimeout(state.numberTimer);
-      state.numberBuffer = "";
+      state.numberBuffer = null;
     }
     const hash = `#slide-${nextIndex + 1}`;
     if (window.location.hash !== hash) {
@@ -124,12 +124,9 @@
   };
 
   const flushNumberBuffer = () => {
-    if (!state.numberBuffer) return;
-    const target = Number(state.numberBuffer);
-    state.numberBuffer = "";
-    if (Number.isFinite(target) && target >= 1) {
-      goTo(target - 1, "keyboard");
-    }
+    const target = state.numberBuffer;
+    state.numberBuffer = null;
+    if (target > 0) goTo(target - 1, "keyboard");
   };
 
   const handleKeydown = (event) => {
@@ -137,7 +134,7 @@
         event.isComposing || isInteractive(event.target)) return;
 
     if (/^\d$/.test(event.key)) {
-      state.numberBuffer = `${state.numberBuffer}${event.key}`.slice(-3);
+      state.numberBuffer = Math.min((state.numberBuffer ?? 0) * 10 + Number(event.key), slides.length);
       window.clearTimeout(state.numberTimer);
       state.numberTimer = window.setTimeout(flushNumberBuffer, 700);
       showControls();
@@ -146,10 +143,10 @@
     }
 
     if (event.key === "Escape" || event.key === "Enter") {
-      if (!state.numberBuffer) return;
+      if (state.numberBuffer === null) return;
       window.clearTimeout(state.numberTimer);
       if (event.key === "Enter") flushNumberBuffer();
-      else state.numberBuffer = "";
+      else state.numberBuffer = null;
       event.preventDefault();
       return;
     }

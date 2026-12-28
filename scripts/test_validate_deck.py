@@ -1,9 +1,7 @@
 """Structural and local-resource regressions for the Deck Studio validator."""
 from __future__ import annotations
 
-import contextlib
 import importlib.util
-import io
 import subprocess
 import tempfile
 import unittest
@@ -50,13 +48,10 @@ class DeckStructureTests(unittest.TestCase):
             target = self.root / name
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(content)
-        output = io.StringIO()
-        with contextlib.redirect_stdout(output):
-            try:
-                result = self.validator.validate(self.path, 1)
-            except SystemExit:
-                return False, output.getvalue()
-        return True, result
+        try:
+            return True, self.validator.validate_document(self.path, 1)
+        except ValueError as error:
+            return False, str(error)
 
     def test_inline_and_linked_equivalent_with_class_tokens_and_compact_css(self):
         for linked in (False, True):
@@ -140,7 +135,7 @@ class DeckStructureTests(unittest.TestCase):
 
 
 class PythonCompatibilityTests(unittest.TestCase):
-    def test_packager_imports_and_runs_help_with_python39_when_available(self):
+    def test_packager_imports_and_runs_help_with_system_python_when_available(self):
         python = Path("/usr/bin/python3")
         if not python.exists():
             self.skipTest("system Python unavailable")

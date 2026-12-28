@@ -23,8 +23,9 @@ const css = await readFile(join(producer, "runtime/deck-stage.css"), "utf8");
 const js = await readFile(join(producer, "runtime/deck-stage.js"), "utf8");
 const execute = promisify(execFile);
 
-async function fixture(t, { extra = "", script = "", slow = false, local = false, count = 8, delivery = "local", assets = {}, title = "Runtime fixture", slides } = {}) {
+async function files(t, { extra = "", script = "", local = false, count = 8, assets = {}, title = "Runtime fixture", slides } = {}) {
   const root = await mkdtemp(join(tmpdir(), "decks-runtime-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
   await writeFile(join(root, "runtime.css"), css);
   await writeFile(join(root, "runtime.js"), js);
   await writeFile(join(root, "image.svg"), '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect id="square" width="100" height="100" fill="red"/></svg>');
@@ -33,28 +34,47 @@ async function fixture(t, { extra = "", script = "", slow = false, local = false
     await writeFile(join(root, path), bytes);
   }
   const content = slides ?? Array.from({ length: count }, (_, index) => `<h1 style="font-size:80px">Slide ${index+1}</h1>
-      <a href="#slide-3">Jump to three</a><button onclick="window.buttonHits=(window.buttonHits||0)+1">Native button</button>
+      <a href="#slide-3">Jump to three</a><button style="font:inherit" onclick="window.buttonHits=(window.buttonHits||0)+1">Native button</button>
       <div contenteditable="true">Edit here</div>${index === 0 ? extra : ""}`);
   const html = `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><link rel="icon" href="data:,">${local ? '<link rel="stylesheet" href="runtime.css">' : `<style>${css}</style>`}</head>
     <body data-web-slides-studio><div class="deck-viewport"><main class="deck-stage">
     ${content.map((body, index) => `<section class="slide" style="background:rgb(${220-index*15},230,240)">${body}</section>`).join("")}
     </main></div>${local ? '<script src="runtime.js"></script>' : `<script>${js}</script>`}<script>${script}</script></body></html>`;
   await writeFile(join(root, "deck.html"), html);
+  return root;
+}
+
+async function serve(t, options = {}) {
+  const root = await files(t, options);
   const capture = sourceCapture(root);
   const original = capture.read.bind(capture);
   capture.read = async (file) => {
-    if (slow && file.endsWith("image.svg")) await new Promise((done) => setTimeout(done, 900));
+    if (options.slow && file.endsWith("image.svg")) await new Promise((done) => setTimeout(done, 900));
     return original(file);
   };
-  const { server, url } = await createStaticServer(root, "deck.html", capture, { delivery });
-  const browser = await launchBrowser();
-  t.after(async () => {
-    await browser.close();
-    await new Promise((done) => server.close(done));
-    await rm(root, { recursive: true, force: true });
-  });
-  return { browser, url, capture, root };
+  const { server, url } = await createStaticServer(root, "deck.html", capture, options);
+  t.after(() => new Promise((done) => server.close(done)));
+  return { url, capture, root };
 }
+
+async function fixture(t, options) {
+  const serving = await serve(t, options);
+  const browser = await launchBrowser();
+  t.after(() => browser.close());
+  return { browser, ...serving };
+}
+
+test("number entry reaches four-digit slides and clamps instead of wrapping", async t => {
+  const { browser, url } = await fixture(t, { slides: Array(1001).fill("") });
+  const page = await browser.newPage();
+  await page.goto(url);
+  for (const [digits, key, expected] of [["1000", "Enter", 1000], ["2002", "Enter", 1001], ["123", "Escape", 1001]]) {
+    await page.keyboard.type(digits);
+    await page.keyboard.press(key);
+    if (key === "Escape") await page.keyboard.press("Enter");
+    assert.equal(new URL(page.url()).hash, `#slide-${expected}`);
+  }
+});
 
 test("public navigation: numeric timers, native controls, hash and history stay coherent", async (t) => {
   const { browser, url } = await fixture(t);
@@ -174,7 +194,7 @@ test("duplicate history notifications preserve new number entry; real navigation
 });
 
 test("library capture uses nested audience MIME, CSP and backstage exclusions", async (t) => {
-  const { url, root } = await fixture(t, { delivery: "library", assets: {
+  const { url, root } = await serve(t, { delivery: "library", assets: {
     "chart.json": "{}", "untyped.bin": "private", "proof/page.html": "backstage", "deck-manifest.json": "{}", "clip.mp4": "media", "font.ttf": "font",
   } });
   assert.equal(new URL(url).pathname, "/decks/qa/candidate/");
@@ -302,7 +322,7 @@ test("missing images and JavaScript errors cannot produce accepted frames", asyn
 });
 
 test("QA and PDF producers agree on source bytes and invalidate previous success on failure", async (t) => {
-  const { root } = await fixture(t, { local: true, count: 2 });
+  const root = await files(t, { local: true, count: 2 });
   const proof = join(root, "proof");
   await mkdir(proof);
   const renderArgs = [join(producer, "scripts/render_qa.mjs"), join(root, "deck.html"), "--out", proof];
@@ -330,7 +350,7 @@ test("QA and PDF producers agree on source bytes and invalidate previous success
 });
 
 test("QA and PDF library CLI bind the actual delivery contract and fail caught fetch", async (t) => {
-  const { root } = await fixture(t, { local: true, count: 2 });
+  const root = await files(t, { local: true, count: 2 });
   const proof = join(root, "proof");
   const renderArgs = [join(producer, "scripts/render_qa.mjs"), join(root, "deck.html"), "--out", proof, "--delivery", "library"];
   const pdfArgs = [join(producer, "scripts/export_pdf.mjs"), join(root, "deck.html"), join(root, "deck.pdf"), "--proof", join(proof, "pdf-report.json"), "--delivery", "library"];
@@ -357,7 +377,7 @@ test("QA and PDF library CLI bind the actual delivery contract and fail caught f
 const srOnly = "position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0";
 
 async function renderQa(t, slides, assets = {}) {
-  const { root } = await fixture(t, { local: true, slides, assets });
+  const root = await files(t, { local: true, slides, assets });
   const proof = join(root, "proof");
   const passed = await execute(process.execPath, [join(producer, "scripts/render_qa.mjs"), join(root, "deck.html"), "--out", proof]).then(() => true, () => false);
   const report = JSON.parse(await readFile(join(proof, "report.json"), "utf8"));
@@ -541,7 +561,7 @@ const interruptedPdfReport = {
 };
 
 test("PDF export carries the deck title and never overwrites another file as its report", async (t) => {
-  const { root } = await fixture(t, { local: true, count: 2, title: "R&amp;D — Café review" });
+  const root = await files(t, { local: true, count: 2, title: "R&amp;D — Café review" });
   const proof = join(root, "proof");
   await mkdir(proof);
   const pdf = join(root, "deck.pdf");
@@ -573,7 +593,7 @@ test("PDF export carries the deck title and never overwrites another file as its
 });
 
 test("PDF export refuses a report that reaches the output PDF under another spelling", async (t) => {
-  const { root } = await fixture(t, { local: true, count: 2 });
+  const root = await files(t, { local: true, count: 2 });
   const out = join(root, "out");
   await mkdir(out);
   await symlink(out, join(root, "alias"));
