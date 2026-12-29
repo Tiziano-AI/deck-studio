@@ -12,10 +12,11 @@ const HIDE = `[data-ds-lettering] { background: none !important; }
     text-decoration-color: transparent !important; text-emphasis-color: transparent !important; text-shadow: none !important; }
   svg text, svg text * { fill: transparent !important; stroke: transparent !important; }`;
 
-/** What the browser shows of the open slide, with its settled picture. Leaves the page as it was, and a page it cannot
- *  read to `compare` to report. */
-export async function view(page, frame) {
-  const seen = await page.evaluate(look, ".slide.active").catch((error) => ({ error }));
+/** What the browser shows of the open slide, with its settled picture and what it painted of each node. Leaves the page
+ *  as it was, and a page it cannot read to `compare` to report. */
+export async function view(page, frame, paint) {
+  const marks = paint.flatMap(({ marker }, i) => (marker?.text?.trim() ? [[i, marker.text.trim(), marker.at]] : []));
+  const seen = await page.evaluate(look, [".slide.active", marks]).catch((error) => ({ error }));
   const still = await page.addStyleTag({ content: STILL });
   const hide = await page.addStyleTag({ content: HIDE });
   const bare = await page.screenshot();
@@ -55,7 +56,7 @@ export async function compare(views, bytes) {
   for (const [i, { pictures, pieces, boxes }] of views.entries()) {
     const path = `ppt/slides/slide${i + 1}.xml`;
     const { charts, unread } = await twin.evaluate(([xml, links]) => drawSlide(xml, links), [await text(path), await relations(path)]);
-    const file = await twin.evaluate(look, "#slide");
+    const file = await twin.evaluate(look, ["#slide", []]);
     const files = [await twin.screenshot()];
     await twin.evaluate(() => document.body.classList.add("bare"));
     files.push(await twin.screenshot());
@@ -114,7 +115,7 @@ export function record(notes, seen) {
 
 // ---------- in the page: every piece of text with its place, and every box that could be what differs ----------
 
-export function look(selector) {
+export function look([selector, marks]) {
   const root = document.querySelector(selector);
   const boxes = [];
   const index = new Map();
@@ -156,17 +157,26 @@ export function look(selector) {
   const pieces = [];
   const range = document.createRange();
   const pen = new OffscreenCanvas(1, 1).getContext("2d");
+  const takePen = (style) => {
+    pen.font = `${style.fontStyle} ${style.fontWeight} 100px ${style.fontFamily}`;
+    return pen.measureText("x");
+  };
+  // The line box says little about the letters in it: fonts differ in the room they claim above and below.
+  const trim = (piece, { fontBoundingBoxAscent: up, fontBoundingBoxDescent: down }, { actualBoundingBoxAscent: above, actualBoundingBoxDescent: below }) => {
+    const slope = piece.h - ((up + down) * piece.size) / 100; // what a little tilt adds to its height
+    if (slope > -2 && slope < 0.4 * piece.h)
+      [piece.y, piece.h] = [piece.y + ((up - above) * piece.size) / 100, Math.max(2, ((above + below) * piece.size) / 100 + slope)];
+  };
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   while (walker.nextNode()) {
     const node = walker.currentNode;
     const parent = node.parentElement;
-    if (!node.data.trim() || parent.closest("[data-mark], script, style, title, desc") || !parent.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
+    if (!node.data.trim() || parent.closest("script, style, title, desc") || !parent.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
     const style = getComputedStyle(parent);
     const size = parseFloat(style.fontSize);
     const gap = Math.max(0, parseFloat(style.letterSpacing) || 0);
     const lined = style.textDecorationLine !== "none";
-    pen.font = `${style.fontStyle} ${style.fontWeight} 100px ${style.fontFamily}`;
-    const { fontBoundingBoxAscent: up, fontBoundingBoxDescent: down } = pen.measureText("x");
+    const line = takePen(style);
     let block = parent;
     while (block !== root && getComputedStyle(block).display.startsWith("inline")) block = block.parentElement;
     for (const { 0: word, index: from } of node.data.matchAll(/[\p{sc=Han}\p{sc=Hira}\p{sc=Kana}\p{sc=Hang}]|[^\s\p{sc=Han}\p{sc=Hira}\p{sc=Kana}\p{sc=Hang}]+/gu)) {
@@ -189,16 +199,27 @@ export function look(selector) {
         piece.signs.push([r.x, c]);
       }
     }
-    // The line box says little about the letters in it: fonts differ in the room they claim above and below.
     for (const piece of pieces.filter((one) => one.ink)) {
-      const { actualBoundingBoxAscent: above, actualBoundingBoxDescent: below } = piece.ink;
-      const slope = piece.h - ((up + down) * size) / 100; // what a little tilt adds to its height
-      if (slope > -2 && slope < 0.4 * piece.h)
-        [piece.y, piece.h] = [piece.y + ((up - above) * size) / 100, Math.max(2, ((above + below) * size) / 100 + slope)];
+      trim(piece, line, piece.ink);
       piece.shown = piece.signs.sort((a, b) => a[0] - b[0]).map(([, c]) => c).join("");
       delete piece.ink;
       delete piece.signs;
     }
+  }
+  // The numbers and other marks of a list belong to no node: the browser's own record says where they are.
+  const nodes = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+  let at = 0;
+  for (const [index, text, [x, y, w, h]] of marks) {
+    for (; at < index; at++) nodes.nextNode();
+    const el = nodes.currentNode;
+    const style = getComputedStyle(el, "::marker");
+    const size = parseFloat(style.fontSize);
+    const line = takePen(style);
+    const ink = pen.measureText(text);
+    const wide = (ink.width * size) / 100;
+    const piece = { text, shown: text, x: style.direction === "rtl" ? x + w - wide : x, y, w: wide, h, box: box(el), card: cardOf(el), size, mark: true };
+    trim(piece, line, ink);
+    pieces.push(piece);
   }
   return { pieces, boxes };
 }
@@ -418,7 +439,7 @@ async function judge({ pages, files, seen, file, charts }) {
     const pale = most(clear.filter((p) => p.is.contrast < 0.5 * p.was.contrast));
     say("pale", pale);
     if (!pale.length) say("color", most(clear.filter((p) => far(p.was.color, p.is.color) > 60)));
-    say("order", pairs.filter(({ a, b }) => plain(a.shown) !== plain(b.shown)), ({ a, b }) => `“${a.shown}” reads “${b.shown}”`);
+    say("order", pairs.filter(({ a, b }) => !a.mark && plain(a.shown) !== plain(b.shown)), ({ a, b }) => `“${a.shown}” reads “${b.shown}”`);
     const ratio = wide(pairs, "b") / wide(pairs, "a");
     if (ratio > 1.25 || ratio < 0.8) say(ratio > 1 ? "wide" : "narrow", pairs);
     // Reflow within a block is ordinary; a block that has gone somewhere else as a whole is not.
@@ -427,6 +448,7 @@ async function judge({ pages, files, seen, file, charts }) {
     const { size } = pairs[0].a;
     const along = pairs.filter((pair) => Math.abs(shift(pair)[0] - dx) < size && Math.abs(shift(pair)[1] - dy) < size / 2);
     if ((Math.abs(dy) > 1.1 * size || Math.abs(dx) > 1.5 * size) && along.length > 0.8 * pairs.length) say("moved", pairs);
+    else say("moved", pairs.filter((pair) => pair.a.mark && Math.abs(shift(pair)[0]) > 1.5 * size));
     say("out", pairs.filter(({ a, b }) => {
       if (a.card === undefined) return false;
       const [x, y, w, h] = seen.boxes[a.card].at;

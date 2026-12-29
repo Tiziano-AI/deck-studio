@@ -962,6 +962,10 @@ class NativeProducerIntegrationTests(unittest.TestCase):
             "gradient": '<div style="width:400px;height:90px;background:linear-gradient(90deg,#000,#fff)"></div>'
                 '<div style="width:400px;height:90px;background:linear-gradient(90deg,#f00,rgba(0,0,255,.25))"></div>',
             "list": '<ol style="font-weight:400"><li><b>Bold</b> start</li><li>Plain <b>end</b></li><li><b>All</b></li></ol>',
+            "marks": """<div style="position:absolute;left:300px;top:100px;width:500px;padding:20px;background:#123456;color:white;font:32px Arial">
+                <ol style="margin:0;padding-left:1.2em"><li>Close to the edge</li></ol></div>
+                <ol style="margin:300px 0 0;padding:0;list-style-position:inside;font:32px Arial"><li>Within</li></ol>
+                <ol style="width:900px;text-align:center;font:32px Arial"><li>Middle</li></ol>""",
             "table": """<table style="border-spacing:0;width:800px">
                 <tr style="background:linear-gradient(90deg,#ff0000,#0000ff)"><td style="width:400px">Left</td><td>Right</td></tr></table>
                 <table style="border-spacing:0;width:800px"><colgroup><col><col style="background:#ffcc00"></colgroup>
@@ -1021,6 +1025,17 @@ class NativeProducerIntegrationTests(unittest.TestCase):
             self.assertEqual([[(r.findtext("a:t", namespaces=ns), r.find("a:rPr", ns).get("b")) for r in p.findall("a:r", ns)][0] for p in items],
                              [("\u200b", "0"), ("Plain ", "0"), ("\u200b", "0")])
             self.assertEqual(len(slides["list"].findall(".//a:buFontTx", ns)), 3)
+        with self.subTest("a number stands as far from its words as in the browser, or is named"):
+            close = saying("marks", "Close")
+            hung = close.find(".//a:pPr", ns)
+            start = left(close) + int(close.find(".//a:bodyPr", ns).get("lIns")) + int(hung.get("marL")) + int(hung.get("indent"))
+            self.assertAlmostEqual(start / 6350, 300 + 20 + 1.2 * 32 - 1.112 * 32, delta=2)
+            within = saying("marks", "Within")
+            self.assertEqual("".join(t.text for t in within.iterfind(".//a:t", ns)), "1. Within")
+            self.assertEqual(within.find(".//a:pPr", ns).get("indent"), "0")
+            self.assertNotIn("list-style-position", notes["marks"])
+            [moved] = [note["elements"] for note in report["slides"][list(cases).index("marks")]["notes"] if note["what"].startswith("Words in another place")]
+            self.assertIn("“1.”", " ".join(moved))
         with self.subTest("a cell shows its row, section and column"):
             fills = [colors(list(cell.find("a:tcPr", ns))[-1]) for cell in slides["table"].findall(".//a:tc", ns)]
             self.assertEqual([fills[0][0], fills[0][-1], fills[1][0], fills[1][-1]], ["FF0000", "800080", "800080", "0000FF"])

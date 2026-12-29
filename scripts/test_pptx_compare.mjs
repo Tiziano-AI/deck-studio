@@ -15,6 +15,7 @@ const root = process.env.DECKS_TEST_SKILL_ROOT;
 if (!root) throw new Error("Set DECKS_TEST_SKILL_ROOT to a prepared Deck Studio package");
 const script = (name) => join(resolve(root), "scripts", name);
 const { compare, view } = await import(pathToFileURL(script("pptx/compare.mjs")));
+const { snapshot } = await import(pathToFileURL(script("pptx/paint.mjs")));
 const { captureDeck, DESKTOP } = await import(pathToFileURL(script("capture_runtime.mjs")));
 const JSZip = createRequire(script("export_pptx.mjs"))("jszip");
 
@@ -45,6 +46,8 @@ const cases = {
     (xml) => xml.replace("$2,400", "$2,400\u00a0\u00a0\u00a0"), [/runs on/, /“\$2,400”/]],
   "a letter cut in half": ['<p style="position:absolute;left:200px;top:300px;margin:0;font:700 300px/1 Arial">09</p>',
     (xml) => xml.replace("</p:spTree>", covering(200, 490, 400, 110, "FFFFFF")), [/cut off/, /“09”/]],
+  "a list's numbers out of their panel": [`<div style="${card};background:#14213d;color:white"><ol style="margin:0;padding-left:40px"><li>Boil water</li><li>Add salt</li></ol></div>`,
+    (xml) => xml.replace(/indent="-\d+"/g, `indent="-${190 * 6350}"`), [/Words hidden/, /“1\.”/, /“2\.”/]],
   "a card three pixels to the right": [`<div style="${card};background:#14213d;color:white">Hardly moved</div>`,
     (xml) => xml.replace(/<a:off x="(\d+)"/g, (_, x) => `<a:off x="${+x + 3 * 6350}"`), null],
   "large letters close above a line, hung a little askew": ['<div style="position:absolute;left:200px;top:300px;font:800 132px/.85 Arial">2026<div style="font:800 42px/1 Arial">14 MAGGIO</div></div>',
@@ -71,7 +74,8 @@ before(async () => {
   const exported = promisify(execFile)(process.execPath, [script("export_pptx.mjs"), deck, join(folder, "deck.pptx")], { maxBuffer: 1 << 24 });
   views = [];
   await captureDeck(deck, DESKTOP, "pptx", async (page, total, settled) => {
-    for (let i = 0; i < total; i++) views.push(await view(page, await settled(i)));
+    const cdp = await page.context().newCDPSession(page);
+    for (let i = 0; i < total; i++) views.push(await view(page, await settled(i), await snapshot(cdp, i)));
   });
   report = JSON.parse((await exported).stdout);
   file = await readFile(join(folder, "deck.pptx"));

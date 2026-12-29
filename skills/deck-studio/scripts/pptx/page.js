@@ -1062,20 +1062,24 @@
     if (s.display !== "list-item" || !label) return items;
     if ([...el.children].some((child) => child.matches("ul,ol") && getComputedStyle(child).float !== "none"))
       note(el, "A floating list inside a list item", "The bullet follows the text, not the edge of the inner list");
+    // How far the browser sets the mark beside the words. Inside them it is a part of the text.
+    const [x, , w] = marker.at;
+    const out = p.rtl ? x + w - text.sides.right + p.left : text.sides.left + p.left - x;
+    const beside = p.align === (p.rtl ? "r" : "l") || p.align === "just";
+    const inside = s.listStylePosition === "inside";
     const kind = s.listStyleType;
     const place = parseInt(label, 10);
-    if (kind === "decimal" && /^\d+\.$/.test(label) && !el.parentElement.reversed && place >= 1 && place <= 32767) {
+    if (!inside && kind === "decimal" && /^\d+\.$/.test(label) && !el.parentElement.reversed && place >= 1 && place <= 32767) {
       p.bullet = { number: "arabicPeriod", start: place, place };
       marker.auto = true;
-    } else if (BULLETS[kind] && getComputedStyle(el, "::marker").content === "normal") {
+    } else if (!inside && BULLETS[kind] && getComputedStyle(el, "::marker").content === "normal") {
       p.bullet = { char: BULLETS[kind] };
       marker.text = p.bullet.char;
     } else {
       note(el, "A custom or nonsequential list marker", "The marker is editable text, not automatic numbering");
       const first = p.runs.find((run) => !run.stop);
-      const width = Math.max(1.4, label.length * 0.65) * size;
-      hang(text, width);
-      p.runs.unshift({ ...first, color: color(getComputedStyle(el, "::marker").color), text: `${label} ` });
+      p.runs.unshift({ ...first, color: color(getComputedStyle(el, "::marker").color), text: marker.text.replace(/\S$/, "$& ") });
+      hang(text, beside ? out : Math.max(1.4, label.length * 0.65) * size, inside);
       return items;
     }
     p.bullet.color = color(getComputedStyle(el, "::marker").color);
@@ -1085,18 +1089,18 @@
     const type = ({ font, size }) => JSON.stringify([size, p.bullet.number && font]);
     if (type(own) !== type(first))
       p.runs.unshift({ ...own, text: "\u200b", underline: undefined, strike: undefined });
-    hang(text, (p.bullet.number ? 1.4 : 0.95) * size);
+    hang(text, beside ? out : (p.bullet.number ? 1.4 : 0.95) * size);
     return items;
   }
-  // Moves the box's edge out to the marker, with the words indented by as much.
-  function hang(text, by) {
+  // Moves the box's edge out to the marker, with the words indented by as much. A marker inside the text is its first word.
+  function hang(text, by, inside) {
     if (text.paragraphs[0].rtl) text.sides.right += by;
     else text.sides.left -= by;
     text.least += by;
     text.most += by;
     text.paragraphs.forEach((p, i) => {
-      p.left += by;
-      if (!i) p.indent = -by;
+      if (i || !inside) p.left += by;
+      if (!i) p.indent = inside ? undefined : -by;
     });
   }
 
@@ -2545,7 +2549,7 @@
     font-optical-sizing font-variant-numeric font-kerning -webkit-text-stroke-color -webkit-text-stroke-width
     -webkit-text-fill-color text-decoration-color text-decoration-style text-shadow text-overflow -webkit-line-clamp
     text-emphasis-color column-rule-color row-rule-color content counter-reset counter-increment counter-set quotes -webkit-box-orient
-    list-style-type border-collapse table-layout caption-side -webkit-border-horizontal-spacing -webkit-border-vertical-spacing
+    list-style-type list-style-position border-collapse table-layout caption-side -webkit-border-horizontal-spacing -webkit-border-vertical-spacing
     x y cx cy d r rx ry fill fill-opacity fill-rule stroke stroke-opacity stroke-width stroke-linecap stroke-linejoin
     stroke-dasharray vector-effect marker-start marker-mid marker-end text-anchor dominant-baseline
   `.trim().split(/\s+/));
