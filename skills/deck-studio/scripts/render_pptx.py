@@ -46,7 +46,8 @@ def runtime() -> dict:
 
 def run(command: list[str], *, environment: dict | None = None) -> str:
     result = subprocess.run(command, env=environment, stdin=subprocess.DEVNULL,
-                            capture_output=True, text=True, check=False, timeout=180)
+                            capture_output=True, encoding="utf-8", errors="replace",  # A font may carry its name in any bytes.
+                            check=False, timeout=180)
     if result.returncode:
         raise ValueError(f"{Path(command[0]).name} failed ({result.returncode}): {result.stderr.strip()[:800]}")
     return result.stdout

@@ -181,6 +181,10 @@ class RenderFontTests(unittest.TestCase):
             self.assertIn("<dir>/Applications/Microsoft PowerPoint.app/Contents/Resources/DFonts</dir>",
                           Path(environment["FONTCONFIG_FILE"]).read_text(encoding="utf-8"))
 
+    def test_a_font_name_in_another_encoding_stops_nothing(self):
+        listing = "import sys; sys.stdout.buffer.write(b'Garamond Italiqu\\xe9\\nArial\\n')"
+        self.assertEqual(renderer.run([sys.executable, "-c", listing]).splitlines()[1], "Arial")
+
     def test_a_family_is_found_only_under_its_own_name(self):
         # Arial Narrow installed without Arial must not hide that Arial was replaced.
         listed = "Arial Narrow\nAvenir Next,Avenir Next Demi Bold\n"
