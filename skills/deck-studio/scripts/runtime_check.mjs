@@ -164,8 +164,7 @@ async function probeBrowser(prepared) {
     if (!switches) throw failure("package_invalid", "Chrome for Testing did not show the switches it was started with");
     const disabled = switches.find((name) => /sandbox\b/.test(name));
     if (disabled) throw failure("package_invalid", `This package's launcher started Chrome for Testing with${disabled}`);
-  } catch (cause) {
-    const error = launcher?.namedRefusal(cause) ?? cause;
+  } catch (error) {
     throw failure(missingModuleReason(error) ?? error.reason ?? "launch_failed", `Chrome for Testing could not render the probe: ${error.message}`);
   } finally {
     await browser?.close().catch(() => {});

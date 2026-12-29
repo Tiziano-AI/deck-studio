@@ -15,22 +15,23 @@ const startTimeout = 60000;
 // Chromium's own sandbox refusals and Playwright's rewrite of them. An
 // operating-system refusal is reported for the host administrator, never retried.
 // The zygote is Chromium's first sandboxed process: that it ended can be all that
-// shows. A path counts only as the source of a fatal message, because a missing
-// library can lie under a similar one.
+// shows, unless it lacked a library. A path counts only as the source of a fatal
+// message, because a missing library can lie under a similar one.
 const sandboxMarks = ["Chromium sandboxing failed!", "No usable sandbox", "crbug.com/357670", "crbug.com/638180",
   "Failed to move to new namespace", "Zygote process exited prematurely", "message from zygote", ":FATAL:sandbox/"];
-const sandboxRefused = (text) => sandboxMarks.some((mark) => text.includes(mark));
+const sandboxRefused = (text) => !text.includes("error while loading shared libraries") && sandboxMarks.some((mark) => text.includes(mark));
 
 // Errors about the browser's files carry the reason that setup_runtime.mjs --check reports.
 const failure = (reason, message) => Object.assign(new Error(message), { reason });
 
-// Only the lines that report the refusal. The rest is a crash dump, with advice from Chromium and
-// Playwright to switch the sandbox off, which nobody may follow here.
-const refusal = (text) => failure("sandbox_refused", `The operating system refused the browser's sandbox, and only this computer's administrator can change that. ${
-  text.split("\n").filter(sandboxRefused).map((line) => line.trim()).join(" ")}`);
-
-/** The same error, or the refusal it reports. Also for what fails later: a page needs a sandboxed process of its own. */
-export const namedRefusal = (error) => sandboxRefused(String(error?.message)) ? refusal(error.message) : error;
+// Only the lines that report the refusal, without the sentences in which Chromium and Playwright advise
+// to switch the sandbox off: nobody may follow that here. The rest is a crash dump.
+function refusal(text) {
+  const reported = text.split("\n").filter(sandboxRefused).flatMap((line) => line.trim().split(/(?<=[.!])\s+/));
+  const cause = text.includes("crbug.com/638180") ? "The browser's sandbox doesn't work for the root user: run this as an ordinary user."
+    : "The operating system refused the browser's sandbox, and only this computer's administrator can change that.";
+  return failure("sandbox_refused", [cause, ...reported.filter((sentence) => !/no-sandbox|chromiumSandbox/.test(sentence))].join(" "));
+}
 
 /** The path of the browser, once it is a file in this package that this user can run. Starts nothing. */
 export function requireBrowserFile() {
@@ -47,7 +48,7 @@ export function requireBrowserFile() {
 
 function requireBrowserVersion() {
   const version = spawnSync(browserPath, ["--version"], { encoding: "utf8", timeout: startTimeout });
-  const output = [version.stderr, version.stdout].filter(Boolean).join("").trim();
+  const output = [version.stderr, version.stdout].filter(Boolean).join("\n").trim();
   // Before anything else: a refusal can come on either stream, with any exit status.
   if (sandboxRefused(output)) throw refusal(output);
   if (version.error || version.status !== 0) {
@@ -62,7 +63,14 @@ function requireBrowserVersion() {
 export async function launchBrowser() {
   requireBrowserFile();
   requireBrowserVersion();
+  let browser;
   try {
-    return await chromium.launch({ executablePath: browserPath, headless: true, chromiumSandbox: true });
-  } catch (error) { throw namedRefusal(error); }
+    browser = await chromium.launch({ executablePath: browserPath, headless: true, chromiumSandbox: true });
+    // A page needs a sandboxed process of its own, which can be refused although the browser has started.
+    await (await browser.newPage()).close();
+    return browser;
+  } catch (error) {
+    await browser?.close().catch(() => {});
+    throw sandboxRefused(String(error?.message)) ? refusal(error.message) : error;
+  }
 }

@@ -1,6 +1,7 @@
 """Structural and local-resource regressions for the Deck Studio validator."""
 from __future__ import annotations
 
+import json
 import subprocess
 import sys
 import tempfile
@@ -123,25 +124,72 @@ class DeckStructureTests(unittest.TestCase):
 
 
 class PythonCompatibilityTests(unittest.TestCase):
-    def test_every_linked_file_must_exist_and_scripts_are_not_read_as_css(self):
-        script = """const near = new URL("images/", document.currentScript.src), made = URL.createObjectURL(blob);
-            box.innerHTML = `<img src="${name}">`; box.style.background = `url(${near}a.png) url(images/bed.webp)`;"""
-        page = deck().replace("</main>", '</main><a href="deck.pdf">PDF</a> <a href="talk.pptx">Slides</a>')
-        page = page.replace(CSS, CSS + "@font-face{font-family:Unused;src:url(fonts/face.woff2)}").replace("</body>", '<script src="bed.js"></script></body>')
+    def write(self, root, files):
+        for name, content in files.items():
+            (root / name).parent.mkdir(parents=True, exist_ok=True)
+            (root / name).write_text(content, encoding="utf-8")
+
+    def check(self, path):
+        command = [sys.executable, "-EsB", str(ROOT / "skills/deck-studio/scripts/validate_deck.py"), str(path)]
+        return json.loads(subprocess.run(command, capture_output=True, text=True).stdout)
+
+    def test_every_file_a_deck_names_must_exist(self):
+        named = {
+            "fonts/face.woff2": "<style>@font-face{font-family:Unused;src:url(fonts/face.woff2)}</style>",
+            "images/bed.webp": "<p style=\"background:url('images/bed.webp')\">x</p>",
+            "images/inner.png": '<svg><image xlink:href="images/inner.png"/></svg>',
+            "images/one.png": '<img srcset="images/one.png 1x, images/two.png 2x" alt="">',
+            "images/two.png": '<img srcset="images/one.png, images/two.png 2x" alt="">',
+            "images/grain.svg": '<svg><rect mask="url(images/grain.svg#g)"/></svg>',
+            "café photo.png": '<img src="caf%C3%A9%20photo.png" alt="">',
+            "notes.txt": '<a href="notes.txt#top">Notes</a>',
+            "part.mjs": '<script type="module">import "./part.mjs";</script>',
+        }
+        page = deck().replace("</body>", "".join(named.values()) + "</body>")
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder).resolve()
-            files = {"deck.html": page, "bed.js": script, "images/bed.webp": "", "fonts/face.woff2": ""}
-            for name, content in files.items():
-                (root / name).parent.mkdir(exist_ok=True)
-                (root / name).write_text(content)
-            self.assertEqual(local_assets(root, exported=False), set(files))
-            with self.assertRaisesRegex(ValueError, "deck.html needs talk.pptx"):
-                local_assets(root)
-            (root / "fonts/face.woff2").unlink()
-            command = [sys.executable, "-EsB", str(ROOT / "skills/deck-studio/scripts/validate_deck.py"), str(root / "deck.html")]
-            result = subprocess.run(command, capture_output=True, text=True)
-            self.assertEqual(result.returncode, 1)
-            self.assertIn("deck.html needs fonts/face.woff2", result.stdout)
+            self.write(root, {"deck.html": page, **dict.fromkeys(named, "")})
+            self.assertEqual(local_assets(root), {"deck.html", *named})
+            for name in named:
+                (root / name).rename(root / "away")
+                self.assertRegex(self.check(root / "deck.html")["error"], f"deck.html needs {name}|missing local .*{name}")
+                (root / "away").rename(root / name)
+            self.write(root, {"images/grain.svg": '<svg xmlns:xlink="x"><image xlink:href="gone.png"/></svg>'})
+            self.assertIn("images/grain.svg needs images/gone.png", self.check(root / "deck.html")["error"])
+
+    def test_scripts_comments_and_words_name_no_files(self):
+        script = """const near = new  URL("images/", document.currentScript.src), made = URL.createObjectURL(blob);
+            box.innerHTML = '<img src="images/' + name + '.png">'; box.style.background = "url(" + near + ")"; // URL(s)
+            box.style.mask = `url(${near}a.png)`; map.url("items"); function url(name) { return name; }"""
+        page = deck().replace("</body>", f"""<script src="bed.js"></script><script>{script}</script>
+            <style>/* .old {{ background: url(images/draft.png) }} */</style><a href="notes.txt">Notes</a>
+            <p>Share the public URL(s).</p><pre><code>import React from "react";\nimport "./theme.css";</code></pre></body>""")
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder).resolve()
+            self.write(root, {"deck.html": page, "bed.js": script, "notes.txt": "See the URL(s) below.\nimport './x.js'"})
+            self.assertEqual(local_assets(root), {"deck.html", "bed.js", "notes.txt"})
+
+    def test_a_placeholder_in_an_address_hides_nothing(self):
+        for url in ("/admin/logout#${x}", "../../other/deck.html?${x}", "missing.html#${x}"):
+            for markup in (f'<a href="{url}">x</a>', f"<style>.unused{{background:url({url})}}</style>"):
+                with self.subTest(markup=markup), tempfile.TemporaryDirectory() as folder:
+                    root = Path(folder).resolve()
+                    self.write(root, {"deck.html": deck().replace("</body>", markup + "</body>")})
+                    with self.assertRaisesRegex(ValueError, "unsafe asset URL|needs missing.html"):
+                        local_assets(root)
+
+    def test_a_link_to_an_export_that_is_still_to_come_is_a_warning(self):
+        page = deck().replace("</body>", '<a href="deck.pdf">PDF</a> <a href="talk.pptx">Slides</a> <a href="pitch.html">Start</a></body>')
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder).resolve()
+            self.write(root, {"real/pitch.html": page})
+            (root / "alias.html").symlink_to("real/pitch.html")
+            for path in ("real/pitch.html", "alias.html"):
+                self.assertEqual(self.check(root / path)["warnings"], ["The deck links to talk.pptx, which isn't there yet."])
+            with self.assertRaisesRegex(ValueError, "pitch.html needs talk.pptx"):
+                local_assets(root / "real", "pitch.html")
+            (root / "real/pitch.html").rename(root / "real/other.html")
+            self.assertIn("other.html needs pitch.html", self.check(root / "real/other.html")["error"])
 
     def test_packager_imports_and_runs_help_with_system_python_when_available(self):
         python = Path("/usr/bin/python3")

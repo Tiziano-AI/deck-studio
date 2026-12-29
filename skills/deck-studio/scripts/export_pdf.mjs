@@ -58,7 +58,8 @@ async function destination(path) {
   return file;
 }
 
-// Replace only an export nobody has changed since: by its seal or, for versions that wrote none, by its report.
+// Replace only an export nobody has changed since: by its seal or, for versions that wrote none, by its report,
+// which goes on naming that export while a new one fails.
 async function preflight(pdf, proof) {
   let earlier;
   if (proof && await destination(proof)) {
@@ -66,13 +67,13 @@ async function preflight(pdf, proof) {
     if (!isExportReport(earlier)) throw new Error("Choose a different --proof path: not an earlier PDF export report.");
   }
   const target = await destination(pdf);
-  if (!target) return;
+  if (!target) return {};
   const bytes = await readFile(pdf);
-  const bound = earlier?.ok && earlier.pdf === basename(pdf) && earlier.artifact?.path === earlier.pdf &&
-    earlier.artifact.bytes === bytes.length && earlier.artifact.sha256 === identity(earlier.pdf, bytes).sha256;
+  const artifact = identity(basename(pdf), bytes);
+  const bound = earlier?.pdf === artifact.path && Object.entries(artifact).every(([field, value]) => earlier.artifact?.[field] === value);
   if (!bound && !isSealed(bytes))
-    throw new Error("Choose a new PDF name: the destination may contain someone’s notes or edits.");
-  return target;
+    throw new Error("Choose a new PDF name: the destination may contain someone’s notes or edits. An export older than 0.3.0 is recognized by its report: name that with --proof.");
+  return { target, artifact };
 }
 
 async function run() {
@@ -82,7 +83,8 @@ async function run() {
     schema_version: 2, ok: false, deck: basename(deck), pdf: basename(pdf), delivery_profile: LIBRARY_DELIVERY,
     compact, viewport, slideCount: 0, pageCount: 0, bytes: 0, errors: ["capture_incomplete"],
   };
-  const target = await preflight(pdf, proof);
+  const { target, artifact } = await preflight(pdf, proof);
+  if (artifact) report.artifact = artifact;
   const save = () => replaceFile(proof, `${JSON.stringify(report, null, 2)}\n`);
   if (proof) {
     await mkdir(dirname(proof), { recursive: true });

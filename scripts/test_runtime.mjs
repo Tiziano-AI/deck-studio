@@ -16,7 +16,7 @@ if (!installed) throw new Error("Set DECKS_TEST_SKILL_ROOT to an installed Deck 
 const producer = resolve(installed);
 const { launchBrowser } = await import(pathToFileURL(join(producer, "scripts/browser_runtime.mjs")));
 const { createStaticServer, observeErrors, prepareDeck, captureSlide } = await import(pathToFileURL(join(producer, "scripts/capture_runtime.mjs")));
-const { sourceCapture } = await import(pathToFileURL(join(producer, "scripts/proof_identity.mjs")));
+const { identity, sourceCapture } = await import(pathToFileURL(join(producer, "scripts/proof_identity.mjs")));
 const { LIBRARY_DELIVERY, DECK_CSP, presentationType } = await import(pathToFileURL(join(producer, "scripts/delivery_profile.mjs")));
 const { PDFDocument } = createRequire(join(producer, "scripts/export_pdf.mjs"))("pdf-lib");
 const css = await readFile(join(producer, "runtime/deck-stage.css"), "utf8");
@@ -362,10 +362,38 @@ test("QA's summary names what fails on a slide, where it belongs and by how much
       + '<p style="position:absolute;margin:0;left:1820px;top:600px;width:160px;height:80px;font-size:40px">Out</p>',
     '<p style="font-size:24px">Fine</p>',
     `<p>${Array.from({ length: 7 }, (_, index) => `<b style="font-size:14px">Tiny ${index}</b>`).join(" ")}</p>`,
-  ]);
+    '<svg id="chart" class="" width="400" height="400" style="position:absolute;left:0;top:20px;overflow:visible"><g class=""><rect y="-24" width="80" height="80"/><text x="20" y="100" font-size="32">Axis label</text></g></svg>'
+      + '<img src="image.svg" alt="Factory floor" width="100" height="50" style="position:absolute;left:1850px;top:200px">',
+    '<p style="position:absolute;margin:0;left:1820px;top:100px;width:102.4px;height:60px;font-size:32px">Edge</p>'
+      + '<p style="position:absolute;margin:0;left:1760px;top:-2.4px;width:100px;height:60px;white-space:nowrap;font-size:36px">A long line that runs far past the right edge</p>',
+    '<svg width="400" height="400" style="position:absolute;left:0;top:20px;overflow:visible">' + '<rect y="-24" width="80" height="80"/>'.repeat(6) + '</svg>'
+      + '<div style="position:absolute;left:600px;top:300px;width:200px;height:50px;overflow:hidden;font-size:40px;line-height:50px">One<br>Two<br>Three</div><p style="font-size:12px;margin:300px 0 0 900px">Tiny</p>',
+  ], { "image.svg": image });
+  const long = said.failures[3].found.pop();
+  assert.match(long, /^“A long line that runs far past the right edge”: 2 px past the top, \d{3} px past the right$/);
   assert.deepEqual(said.failures, [
     { slide: 1, errors: ["slide_bounds_overflow"], found: ["<g> in <svg> Thirty turns of wool: 4 px past the top", "<rect> in <svg> Thirty turns of wool: 4 px past the top", "“Out”: 60 px past the right"] },
     { slide: 3, errors: ["hard_microtype"], found: [0, 1, 2, 3, 4].map(index => `“Tiny ${index}” is 14 px`).concat("and 2 more in the report") },
+    { slide: 4, errors: ["slide_bounds_overflow"], found: ["<g> in <svg> chart: 4 px past the top", "<rect> in <svg> chart: 4 px past the top", "<img> Factory floor: 30 px past the right"] },
+    { slide: 5, errors: ["slide_bounds_overflow"], found: ["“Edge”: 2 px past the right"] },
+    { slide: 6, errors: ["slide_bounds_overflow", "internal_clipping", "hard_microtype"], found: [...Array(3).fill("<rect>: 4 px past the top"), "“OneTwoThree” is 100 px too tall for its own box", "“Tiny” is 12 px", "and 3 more in the report"] },
+  ]);
+});
+
+test("QA's warnings name what covers a text and tell an unused font from a broken one", async (t) => {
+  const font = await readFile(join(producer, "styles/tulip-beds/fonts", (await readdir(join(producer, "styles/tulip-beds/fonts"))).find(name => /\.(?:ttf|woff2)$/.test(name))));
+  const { said } = await renderQa(t, [
+    `<style>${[["Shown", ""], ["Shown", ";font-weight:900"], ["Shown", ";unicode-range:U+400-4FF"], ["Forgotten", ""]].map(([family, more]) => `@font-face{font-family:${family};src:url(face.ttf)${more}}`).join("")}</style>
+      <p style="font:40px Shown;margin:100px">Shown</p>`,
+    '<p style="position:absolute;margin:0;left:100px;top:100px;font-size:40px">Hidden words</p><div class="scrim" style="position:absolute;left:0;top:0;width:900px;height:400px;background:#fff"></div>'
+      + '<p style="margin:600px 0 0;font-size:18px">Small</p><p style="font-size:20px">Less small</p>',
+    `<p style="font-size:24px">${"word ".repeat(181)}</p>`,
+  ], { "face.ttf": font });
+  assert.deepEqual(said.warnings, [
+    "Slide 2: type under 24 px, the smallest 18 px: “Small”, and 1 more",
+    "Slide 2: “Hidden words” is covered by <div> scrim",
+    "Slide 3: 181 words, 904 characters: dense; split it rather than set smaller type",
+    "Nothing uses the font Forgotten: a misspelt name, or a declaration to delete",
   ]);
 });
 
@@ -424,7 +452,7 @@ test("QA counts each visible text once and reports only real text overlaps", asy
   // The command's own summary names them, so nobody has to dig for a collision.
   assert.ok(report.warnings.includes("Slide 4: “Overlapping headline” and “Second block on top” overlap"));
   assert.ok(report.warnings.some((warning) => /^Slide 9: 200 words/.test(warning)));
-  assert.deepEqual(report.warnings.filter((warning) => /^Slide 1:/.test(warning)), ["Slide 1: type under 24 px, the smallest 16 px: “word1 word2 word3 word4 word5 word6 word7 word8 word9 word10…”"]);
+  assert.deepEqual(report.warnings.filter((warning) => /^Slide 1:/.test(warning)), ["Slide 1: type under 24 px, the smallest 16 px: “word1 word2 word3 word4 word5 word6 word7 word8 word9 word10…”, and 6 more"]);
   assert.deepEqual(report.warnings.filter((warning) => /^Slide (2|3|5|6|10|13):/.test(warning)), []);
   assert.equal(nested.textChars, counted.length);
   assert.deepEqual(nested.densityWarnings, []);
@@ -521,7 +549,7 @@ test("QA exempts a declared graphic bleed and still fails text or undeclared ove
   assert.equal(declared.ok, true);
   assert.deepEqual(declared.probe.hardFailures, []);
   assert.deepEqual(declared.probe.overflowElements, []);
-  assert.deepEqual(declared.probe.bleedElements.map(row => [row.tag, row.className]), [["svg", "orb"], ["img", ""], ["div", ""], ["div", "ring"], ["svg", "mark"], ["svg", "arrow"], ["div", "masked"]], `every declared bleed is listed`);
+  assert.deepEqual(declared.probe.bleedElements.map(row => [row.tag, row.name ?? ""]), [["svg", "orb"], ["img", ""], ["div", ""], ["div", "ring"], ["svg", "mark"], ["svg", "arrow"], ["div", "masked"]], `every declared bleed is listed`);
   for (const [index, slide] of failed.entries()) {
     assert.equal(slide.ok, false, `slide ${slide.index}`);
     assert.deepEqual(slide.probe.hardFailures, ["slide_bounds_overflow"], `slide ${slide.index}`);
@@ -646,6 +674,19 @@ test("PDF export carries the deck title and never overwrites another file as its
     assert.deepEqual(await readFile(pdf), noted);
     assert.equal(await readFile(pdfReport, "utf8"), report);
   }
+  await writeFile(pdf, before);
+
+  // An export from before the seal is known by its report, also after a new one has failed.
+  const older = before.subarray(0, before.lastIndexOf("\n%"));
+  await writeFile(pdf, older);
+  await assert.rejects(execute(process.execPath, [join(producer, "scripts/export_pdf.mjs"), join(root, "deck.html"), pdf]), /name that with --proof/);
+  await writeFile(pdfReport, JSON.stringify({ ...JSON.parse(report), bytes: older.length, artifact: identity("deck.pdf", older) }));
+  const page = await readFile(join(root, "deck.html"), "utf8");
+  await writeFile(join(root, "deck.html"), page.replace("</body>", '<img src="gone.png"></body>'));
+  await assert.rejects(exportTo(pdfReport));
+  assert.deepEqual(await readFile(pdf), older);
+  await writeFile(join(root, "deck.html"), page);
+  await exportTo(pdfReport);
   await writeFile(pdf, before);
 
   // A dynamic request, absent from the source markup, turns even our own PDF

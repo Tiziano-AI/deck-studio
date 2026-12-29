@@ -11,10 +11,11 @@ python3 "$S/validate_deck.py" deck.html
 node "$S/render_qa.mjs" deck.html --out proof
 ```
 
-The first reads the source: structure, every file it names, whether used or not,
-paths from your computer, names of secrets. The second opens the deck in the package's own browser and
-writes `proof/report.json`, one screenshot a slide in `proof/screenshots/` and
-`proof/contact-sheet.html`.
+The first reads the source: structure, every file its HTML and CSS name, whether
+used or not, paths from your computer, names of secrets. A linked PDF or
+PowerPoint that isn't there yet is only a warning. The second opens the deck in
+the package's own browser and writes `proof/report.json`, one screenshot a slide
+in `proof/screenshots/` and `proof/contact-sheet.html`.
 
 `"ok": false` means something certain is wrong; the command's own summary says
 what, on which slide.
@@ -26,7 +27,7 @@ what, on which slide.
 | `page_javascript_error`, `browser_console_error` | Open the deck in a browser and read its console. |
 | `failed_font`, `failed_image` | The file is damaged or isn't what its name says. |
 | `continuous_animation_has_no_final_frame`, `render_frame_did_not_stabilize`, `render_readiness_timeout` | Something never stops moving or loading. |
-| `slide_bounds_overflow` | An element, or its text, runs past the slide. If a picture is meant to, or a clip already hides that part of a drawing, mark the picture or drawing `data-bleed`. |
+| `slide_bounds_overflow` | An element, or its text, runs past the slide. If a picture is meant to, or a clip already hides that part of a drawing, mark it `data-bleed`. That works only on something without words: in a labelled drawing, mark the group that runs out. |
 | `internal_clipping` | A box cuts off its own text. |
 | `hard_microtype` | Text is under 16 px on the 1920-pixel slide. If it only imitates texture, not something to read, mark it `aria-hidden="true"` or `data-decorative`. |
 | `stage_not_fitted`, `viewport_scrollbars`, `capture_slide_state_mismatch` | The deck's own CSS or script changes the stage or which slide shows. |
@@ -34,7 +35,7 @@ what, on which slide.
 
 Its `warnings` don't fail the check: type under 24 px, text that overlaps or is
 covered, slides with more than 180 words or 1,200 characters, and fonts that
-didn't load. Look at each one and decide: repair it, or know why it is right for
+nothing uses. Look at each one and decide: repair it, or know why it is right for
 this audience.
 
 ## Look
@@ -119,8 +120,9 @@ python3 "$S/review_deck.py" . --bind
 ```
 
 This adds the SHA-256 of the three reports, which hold those of the deck, the PDF
-and the PowerPoint. From then on the review holds for exactly those files: change one, and look again, delete the record and write
-a new one. The same command without `--bind` tells you whether it still holds. A
+and the PowerPoint, and of every linked file and piece of evidence they don't
+cover. From then on the review holds for exactly those files: change one, and
+look again, delete the record and write a new one. The same command without `--bind` tells you whether it still holds. A
 gallery's library refuses a deck without it. If the person wanted fewer than
 three formats, there is nothing to bind: say in your answer what you looked at.
 

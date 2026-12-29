@@ -50,7 +50,7 @@ export const chromium = { async launch({ executablePath, chromiumSandbox }) {
   const args = ["--headless", ...(chromiumSandbox ? [] : ["--no-sandbox"])];
   const run = spawnSync(executablePath, args, { encoding: "utf8" });
   if (run.status !== 0) throw new Error("browserType.launch: " + run.stderr);
-  const page = { async setContent() {}, async screenshot() {}, async goto() {}, locator: () => ({ textContent: async () => [executablePath, ...args].join(" ") }) };
+  const page = { async setContent() {}, async screenshot() {}, async goto() {}, async close() {}, locator: () => ({ textContent: async () => [executablePath, ...args].join(" ") }) };
   const newPage = async () => { if (run.stdout) throw new Error("browser.newPage: " + run.stdout); return page; };
   return { newPage, async close() {} };
 } };\n` }],
@@ -330,7 +330,18 @@ describe("--check", { concurrency: 4 }, () => {
       const result = await check(fixture(t, { chrome }));
       assert.equal(result.reason, "sandbox_refused");
       assert.match(result.error, /administrator.*FATAL:.*No usable sandbox!$/);
-      assert.doesNotMatch(result.error, /no-sandbox|chromiumSandbox|dangerously|signal 6|0x63fb/);
+      assert.doesNotMatch(result.error, /administrator.*administrator|no-sandbox|chromiumSandbox|dangerously|signal 6|0x63fb/);
+    }
+    const root = "Running as root without --no-sandbox is not supported. See https://crbug.com/638180.";
+    for (const [chrome, said] of [
+      [{ launchError: root }, /as an ordinary user\. See https:\/\/crbug\.com\/638180\.$/],
+      [{ launchError: "No usable sandbox! You can try using --no-sandbox." }, /No usable sandbox!$/],
+      [{ version: "No usable sandbox!", versionError: "If you want --no-sandbox" }, /No usable sandbox!$/],
+    ]) {
+      const result = await check(fixture(t, { chrome }));
+      assert.equal(result.reason, "sandbox_refused");
+      assert.match(result.error, said);
+      assert.doesNotMatch(result.error, /no-sandbox/);
     }
   });
 
@@ -391,6 +402,7 @@ describe("--check", { concurrency: 4 }, () => {
     ["a browser that lacks a system library", chrome({ versionError: "libnss3.so: cannot open" }), "launch_failed", /exit 127.*libnss3/],
     ["a browser that stops while starting", chrome(broken), "launch_failed", /libgbm/],
     ["a browser that lacks a library under a path like the sandbox's", chrome({ launchError: "/opt/sandbox/linux/libgbm.so.1: cannot open" }), "launch_failed", /libgbm/],
+    ["a browser whose first child lacks a library", chrome({ launchError: "Zygote process exited prematurely with exit code 127 (error while loading shared libraries: libgbm.so.1)" }), "launch_failed", /libgbm/],
     ["a browser that cannot start another process", chrome({ launchError: zygoteHost("Check failed: process.IsValid(). Failed to launch zygote process") }), "launch_failed", /Failed to launch/],
     ["a sandbox refused, in Chromium's words", chrome({ launchError: zygoteHost("No usable sandbox!") }), "sandbox_refused", /No usable sandbox/],
     ["a sandbox refused to the browser's first child", chrome({ launchError: zygoteHost("Zygote process exited prematurely with exit code 133 (namespace sandbox)") }), "sandbox_refused", /Zygote/],

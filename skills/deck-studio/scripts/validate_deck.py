@@ -14,10 +14,12 @@ from html.parser import HTMLParser
 from pathlib import Path, PurePosixPath
 from urllib.parse import unquote, urlsplit
 
-from proof_identity import SECRET_WORDS, TEXT_EVIDENCE_SUFFIXES, safe_relative
+from proof_identity import SECRET_WORDS, safe_relative
 
-# CSS's url(), and not a script's new URL() or createObjectURL().
-CSS_URL_RE = re.compile(r"(?<!new )(?<![\w$])url\(\s*(['\"]?)(.*?)\1\s*\)", re.IGNORECASE)
+CSS_URL_RE = re.compile(r"url\(\s*(['\"]?)(.*?)\1\s*\)", re.IGNORECASE)
+SRCSET_RE = re.compile(r"[\s,]*(\S*[^\s,])[^,]*")
+# Attributes that hold CSS: style, and those with which SVG paints from a file.
+CSS_ATTRIBUTES = {"style", "fill", "stroke", "filter", "mask", "clip-path", "cursor", "marker", "marker-start", "marker-mid", "marker-end"}
 VOID_TAGS = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"}
 
 
@@ -116,10 +118,18 @@ def local_code(root: Path, base: Path, url: str, errors: list[str]) -> tuple[Pat
     return target, code
 
 
+def without_comments(css: str) -> str:
+    return re.sub(r"/\*.*?\*/", "", css, flags=re.DOTALL)
+
+
 def css_imports(code: str) -> list[str]:
-    code = re.sub(r"/\*.*?\*/", "", code, flags=re.DOTALL)
     pattern = r'''@import\s+(?:url\(\s*(?:["']([^"']+)["']|([^\s)]+))\s*\)|["']([^"']+)["'])'''
-    return [next(value for value in match.groups() if value is not None) for match in re.finditer(pattern, code, re.IGNORECASE)]
+    return [next(value for value in match.groups() if value is not None)
+            for match in re.finditer(pattern, without_comments(code), re.IGNORECASE)]
+
+
+def css_urls(code: str) -> list[str]:
+    return css_imports(code) + [match.group(2) for match in CSS_URL_RE.finditer(without_comments(code))]
 
 
 def js_imports(code: str) -> list[str]:
@@ -130,20 +140,35 @@ def js_imports(code: str) -> list[str]:
 
 
 class AssetReferenceParser(HTMLParser):
+    """The files that HTML or SVG names; not what its text says, nor what a script may put together."""
+
     def __init__(self):
         super().__init__()
         self.urls: list[str] = []
+        self.code = {"style": "", "script": ""}
+        self.element = ""
 
     def handle_starttag(self, tag, attrs):
+        self.element = tag
         for key, value in attrs:
-            if key.lower() in {"href", "poster", "src"} and value:
-                self.urls.append(value)
+            if key in {"href", "xlink:href", "poster", "src"}:
+                self.urls.append(value or "")
+            elif key in {"srcset", "imagesrcset"}:
+                self.urls.extend(SRCSET_RE.findall(value or ""))
+            elif key in CSS_ATTRIBUTES:
+                self.urls.extend(css_urls(value or ""))
+
+    def handle_endtag(self, tag):
+        self.element = ""
+
+    def handle_data(self, data):
+        if self.element in self.code:
+            self.code[self.element] += data
 
 
 def normalize_local_url(value: str, label: str, base_dir: PurePosixPath) -> str | None:
     raw = value.strip()
-    # A script completes ${...} later; the renderer sees which file it asks for.
-    if not raw or raw.startswith("#") or "${" in raw:
+    if not raw or raw.startswith("#"):
         return None
     parts = urlsplit(raw)
     if parts.scheme or parts.netloc:
@@ -162,14 +187,21 @@ def normalize_local_url(value: str, label: str, base_dir: PurePosixPath) -> str 
         raise ValueError(f"{label} contains unsafe asset URL {raw}") from None
 
 
-def referenced_local_assets(text: str, label: str, base_dir: PurePosixPath) -> list[str]:
-    parser = AssetReferenceParser()
-    parser.feed(text)
-    urls = parser.urls + [match.group(2) for match in CSS_URL_RE.finditer(text)]
-    urls.extend(css_imports(text))
-    urls.extend(js_imports(text))
-    refs = {normalize_local_url(url, label, base_dir) for url in urls}
-    return sorted(ref for ref in refs if ref and ref not in {"deck.html", "deck.pdf"})
+def referenced_local_assets(text: str, name: str) -> set[str]:
+    """What one file names by the rules of its own type. What a script asks for later, the renderer sees."""
+    suffix = PurePosixPath(name).suffix.lower()
+    urls = []
+    if suffix in {".html", ".svg"}:
+        parser = AssetReferenceParser()
+        parser.feed(text)
+        parser.close()
+        urls = parser.urls + css_urls(parser.code["style"]) + js_imports(parser.code["script"])
+    elif suffix == ".css":
+        urls = css_urls(text)
+    elif suffix in {".js", ".mjs"}:
+        urls = js_imports(text)
+    refs = {normalize_local_url(url, name, PurePosixPath(name).parent) for url in urls}
+    return refs - {None, "deck.pdf"}  # The PDF has a report of its own.
 
 
 def input_file(root: Path, name: str, reader: str = "the review") -> Path:
@@ -179,20 +211,22 @@ def input_file(root: Path, name: str, reader: str = "the review") -> Path:
     return path
 
 
-def local_assets(root: Path, deck: str = "deck.html", *, exported: bool = True) -> set[str]:
-    """Follow authored links even when neither capture visited them. Before the export a deck may already
-    link to the PDF and PowerPoint it will be delivered with."""
+def local_assets(root: Path, deck: str = "deck.html", *, unexported: list[str] | None = None) -> set[str]:
+    """Follow authored links even when neither capture visited them. A deck may link to a PDF or PowerPoint
+    before it is exported: `unexported` collects those, and without it they must be there."""
     pending = [(deck, "the check")]
     seen: set[str] = set()
     while pending:
         name, reader = pending.pop()
-        if name in seen or (not exported and name.lower().endswith((".pdf", ".pptx"))):
+        if name in seen:
+            continue
+        if unexported is not None and name.lower().endswith((".pdf", ".pptx")) and not (root / name).exists():
+            unexported.append(name)
             continue
         path = input_file(root, name, reader)
         seen.add(name)
-        if path.suffix.lower() in TEXT_EVIDENCE_SUFFIXES:
-            text = path.read_text(encoding="utf-8")
-            pending.extend((asset, name) for asset in referenced_local_assets(text, name, PurePosixPath(name).parent))
+        if path.suffix.lower() in {".html", ".svg", ".css", ".js", ".mjs"}:
+            pending.extend((asset, name) for asset in referenced_local_assets(path.read_text(encoding="utf-8"), name))
     return seen
 
 
@@ -235,7 +269,7 @@ def validate_document(path: Path, expect_slides: int | None = None) -> dict[str,
         elif kind == "js":
             pending.extend(("js", target.parent, url) for url in js_imports(code))
 
-    css = re.sub(r"/\*.*?\*/", "", "\n".join(parser.css), flags=re.DOTALL)
+    css = without_comments("\n".join(parser.css))
     fixed_stage = False
     for selectors, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css):
         selectors = selectors.split(",")
@@ -264,7 +298,9 @@ def main() -> None:
     args = parser.parse_args()
     try:
         result = validate_document(args.deck, args.expect_slides)
-        local_assets(args.deck.resolve().parent, args.deck.name, exported=False)
+        deck, unexported = args.deck.resolve(), []
+        local_assets(deck.parent, deck.name, unexported=unexported)
+        result["warnings"] += [f"The deck links to {name}, which isn't there yet." for name in sorted(set(unexported))]
         print(json.dumps(result, indent=2))
     except (OSError, UnicodeError, ValueError) as exc:
         print(json.dumps({"ok": False, "error": str(exc)}, indent=2))
