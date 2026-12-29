@@ -183,6 +183,8 @@ export function safeError(error) {
   if (missing) return `${missing}: Check relative filenames, supported types and symlinks.`;
   if (message === "pdf_target_is_a_source_file") return "pdf_target_is_a_source_file: Export to a different PDF; the deck loads this one.";
   if (message === "slide_count_mismatch" || message === "capture_slide_state_mismatch") return `${message}: Keep the same .slide elements in order and activate only the requested one.`;
+  if (message === "editable_text_behind_opaque_shape") return `${message}: The converter would put a box over words that the browser shows in front. Move those words after the box in the page.`;
+  if (message === "layout_changed_during_measurement") return `${message}: A script still rebuilds this slide; let it finish while the deck loads.`;
   if (error?.name === "TimeoutError") return "capture_timeout: Check for stalled requests or a script that never finishes.";
   if (["ENOENT", "EACCES", "ENOTDIR", "ENOSPC"].includes(error?.code)) return `${error.code}: Check input and output paths, permissions and free space.`;
   if (/^[a-z][a-z0-9_-]*(?:, [a-z][a-z0-9_-]*)*$/.test(message)) return message.slice(0, 512);
