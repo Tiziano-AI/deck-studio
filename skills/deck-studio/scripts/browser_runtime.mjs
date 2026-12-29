@@ -19,10 +19,9 @@ const startTimeout = 60000;
 // retried. A path counts only as the source of a fatal message, because a missing
 // library can lie under a similar one. That a first process ended says nothing
 // about the sandbox: it can lack memory, a library or a file of its own.
-const macMarks = ["sandbox initialization failed", "Failed to initialize sandbox"];
-const sandboxMarks = ["Chromium sandboxing failed!", "No usable sandbox", "crbug.com/357670", "crbug.com/638180",
-  "Failed to move to new namespace", ":FATAL:sandbox/", ...macMarks];
-const sandboxRefused = (text) => sandboxMarks.some((mark) => text.includes(mark));
+const onMac = /sandbox initialization failed|Failed to initialize sandbox|MachPortRendezvousServer\S*: Permission denied/;
+const elsewhere = /Chromium sandboxing failed!|No usable sandbox|crbug\.com\/(357670|638180)|Failed to move to new namespace|:FATAL:sandbox\//;
+const sandboxRefused = (text) => onMac.test(text) || elsewhere.test(text);
 
 // Errors about the browser's files carry the reason that setup_runtime.mjs --check reports.
 const failure = (reason, message) => Object.assign(new Error(message), { reason });
@@ -30,9 +29,9 @@ const failure = (reason, message) => Object.assign(new Error(message), { reason 
 // Only the lines that report the refusal, without the sentences in which Chromium and Playwright advise
 // to switch the sandbox off: nobody may follow that here. The rest is a crash dump.
 function refusal(text) {
-  const reported = text.split("\n").filter(sandboxRefused).flatMap((line) => line.trim().split(/(?<=[.!])\s+/));
+  const reported = text.split("\n").filter(sandboxRefused).flatMap((line) => line.replace(/^[-\s]+/, "").split(/(?<=[.!])\s+/));
   const cause = text.includes("crbug.com/638180") ? "The browser's sandbox doesn't work for the root user: run this as an ordinary user."
-    : macMarks.some((mark) => text.includes(mark)) ? "This command itself runs inside a sandbox, perhaps an agent's, where macOS allows the browser none of its own. Whoever runs it decides whether it may run outside."
+    : onMac.test(text) ? "This command itself runs inside a sandbox, perhaps an agent's, where macOS allows the browser none of its own. Whoever runs it decides whether it may run outside."
     : "The operating system refused the browser's sandbox, and only this computer's administrator can change that.";
   return failure("sandbox_refused", [...new Set([cause, ...reported])].filter((sentence) => !/no-sandbox|chromiumSandbox/.test(sentence)).join(" "));
 }
