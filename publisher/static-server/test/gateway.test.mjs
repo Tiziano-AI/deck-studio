@@ -142,7 +142,9 @@ test("native PPTX downloads preserve exact bytes and the selected deck's audienc
   const download = await fetch(`${f.base}${path}`, { headers: { cookie: member.cookie }, redirect: "manual" });
   assert.equal(download.status, 200);
   assert.equal(download.headers.get("content-type"), "application/vnd.openxmlformats-officedocument.presentationml.presentation");
-  assert.equal(download.headers.get("content-disposition"), 'attachment; filename="deck.pptx"');
+  assert.equal(download.headers.get("content-disposition"), 'attachment; filename="native.pptx"');
+  const pdf = await f.request("/decks/native/r1/deck.pdf", { cookie: member.cookie });
+  assert.equal(pdf.headers.get("content-disposition"), 'inline; filename="native.pdf"');
   assert.deepEqual(Buffer.from(await download.arrayBuffer()), readFileSync(join(native.directory, "deck.pptx")));
   const gallery = await f.request("/collection", { cookie: member.cookie });
   assert.match(gallery.text, /href="\/decks\/native\/r1\/deck.pptx" download/);
@@ -272,6 +274,56 @@ test("browser mutations require origin and CSRF, replace active keys, and invali
   const redirect = await f.login(north.secret, { returnTo: "//evil.test" });
   assert.equal(redirect.headers.get("location"), "/collection");
   assert.equal((await f.request("/api/v1/keys", { headers: { authorization: `Bearer ${f.managementToken}`, origin: f.base } })).status, 401);
+});
+
+test("a visitor's browser gets a page and a way on where a program gets JSON", async t => {
+  const f = await fixture(t, { loginLimit: 100 });
+  const { north, south } = await seed(f);
+  const visit = (path, options = {}) => f.request(path, { ...options, headers: { accept: "text/html,*/*;q=0.8", ...options.headers } });
+  const program = async (path, options) => JSON.parse((await f.request(path, options)).text).error.code;
+  const { cookie } = await f.login(south.secret);
+
+  // Somebody else's deck: their own key is named and another can be typed, on the deck's page as on its files.
+  for (const path of ["/decks/beta/r1/", "/decks/beta/r1/deck.pdf"]) {
+    const refused = await visit(path, { cookie });
+    assert.equal(refused.status, 403);
+    assert.match(refused.text, new RegExp(`but not this deck\\..*name="return_to" value="${path}"`, "s"));
+    assert.doesNotMatch(refused.text, /Title-beta/);
+    assert.equal(await program(path, { cookie }), "forbidden");
+  }
+  assert.equal((await f.login(north.secret, { returnTo: "/decks/beta/r1/" })).headers.get("location"), "/decks/beta/r1/");
+
+  for (const path of ["/nowhere", "/decks/beta/gone/", "/decks/beta", "/decks/"]) {
+    const missing = await visit(path, { cookie });
+    assert.equal(missing.status, 404, path);
+    assert.match(missing.text, /There&#39;s nothing at this address\..*href="\/collection"/s, path);
+    assert.equal(await program(path, { cookie }), "not_found", path);
+  }
+  for (const path of ["/api/v1/keys", "/ui/none.css"]) assert.ok(JSON.parse((await visit(path)).text).error, path);
+
+  // A dropped last slash is put back, whoever asks, and says nothing about the deck.
+  for (const path of ["/decks/beta/r1", "/decks/unknown/r9"]) {
+    const bare = await visit(`${path}?return_to=%2F`);
+    assert.equal(bare.status, 308);
+    assert.equal(bare.headers.get("location"), `${path}/?return_to=%2F`);
+  }
+
+  // A key copied with the spaces and line breaks of the message around it.
+  const wrapped = ` \t${south.secret.slice(0, 20)}\r\n ${south.secret.slice(20)}\u00a0\u200b\n`;
+  assert.equal((await f.login(wrapped)).status, 303);
+
+  // A form that outlived its session: the key can be typed again; signing out twice is signing out.
+  const form = new URLSearchParams({ key: south.secret, csrf: "outlived", return_to: "/decks/beta/r1/" }).toString();
+  const post = { method: "POST", headers: { origin: f.base, "content-type": "application/x-www-form-urlencoded" } };
+  const late = await visit("/login", { ...post, body: form });
+  assert.equal(late.status, 403);
+  assert.match(late.text, /name="return_to" value="\/decks\/beta\/r1\/".*This page was open too long\./s);
+  assert.doesNotMatch(late.headers.get("set-cookie") ?? "", new RegExp(south.secret));
+  const again = await visit("/logout", { ...post, body: "csrf=outlived" });
+  assert.equal(again.status, 303);
+  assert.equal(again.headers.get("location"), "/?signed_out");
+  assert.equal((await visit("/logout", { ...post, cookie, body: "csrf=outlived" })).status, 403, "a living session ends only by its own form");
+  assert.equal((await f.request("/collection", { cookie })).status, 200);
 });
 
 test("only an implicit login opens the sole assigned deck; explicit destinations and collection remain navigable", async t => {

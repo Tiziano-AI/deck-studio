@@ -44,6 +44,10 @@ for (const button of layoutButtons) {
   });
 }
 
+// A link to one slide still opens it after the key: a browser carries the form's fragment through the redirect.
+const keyForm = document.querySelector('.key-form');
+if (keyForm && /^#slide-[1-9]\d*$/.test(location.hash)) keyForm.action = `/login${location.hash}`;
+
 const reveal = document.querySelector('[data-reveal-key]');
 const key = document.getElementById('access-key');
 if (reveal && key) {

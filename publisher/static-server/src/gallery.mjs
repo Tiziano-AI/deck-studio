@@ -6,6 +6,7 @@ const icons = {
   editorial: '<rect x="3" y="3" width="18" height="8" rx="1"/><rect x="3" y="15" width="7" height="6" rx="1"/><rect x="14" y="15" width="7" height="6" rx="1"/>',
   eye: '<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
   arrow: '<path d="M6 18 18 6M6 6h12v12"/>',
+  download: '<path d="M12 4v11m-5-4.5 5 5 5-5M5 20h14"/>',
 };
 
 function icon(name) {
@@ -102,17 +103,23 @@ function deckCard(deck, index, keyed) {
     : `<div class="cover">${image}</div>`;
   const downloads = [
     pdf ? `<a href="${escapeHtml(pdf)}" aria-label="${escapeHtml(`PDF: ${deck.title || 'Untitled deck'}`)}">PDF ${icon('arrow')}</a>` : '',
-    pptx ? `<a href="${escapeHtml(pptx)}" download aria-label="${escapeHtml(`PowerPoint: ${deck.title || 'Untitled deck'}`)}">PPTX ${icon('arrow')}</a>` : '',
+    pptx ? `<a href="${escapeHtml(pptx)}" download aria-label="${escapeHtml(`PowerPoint: ${deck.title || 'Untitled deck'}`)}">PPTX ${icon('download')}</a>` : '',
   ].filter(Boolean).join('');
   return `<li class="deck"><article>${visual}<div class="deck-copy"><div class="deck-meta">${slides ? `<span>${slides}</span>` : '<span></span>'}<span class="deck-downloads">${downloads}</span></div><h2>${html ? `<a href="${escapeHtml(html)}">${title}</a>` : title}</h2></div></article></li>`;
 }
 
-export function renderUnavailable(reader) {
-  const body = '<section class="empty-state"><h1>This deck is temporarily unavailable.</h1><p>Try again later or contact the person who shared it.</p><a class="text-link" href="/">Public decks →</a></section>';
-  return shell({ ...reader, page: 'unavailable', title: 'Deck unavailable', body });
+function homeLink(className, authenticated) {
+  return authenticated ? `<a class="${className}" href="/collection">Open your collection <span aria-hidden="true">→</span></a>`
+    : `<a class="${className}" href="/">Back to the public gallery <span aria-hidden="true">→</span></a>`;
 }
 
-export function renderGallery({ decks = [], collection = null, authenticated = false, site = {}, csrf = '', unavailable = false } = {}) {
+/** A page for whoever followed a link that can't be shown. */
+export function renderProblem({ title, text, ...reader }) {
+  const body = `<section class="empty-state problem"><h1>${escapeHtml(title)}</h1><p>${escapeHtml(text)}</p>${homeLink('text-link', reader.authenticated)}</section>`;
+  return shell({ ...reader, page: 'problem', title: title.replace(/\.$/, ''), body });
+}
+
+export function renderGallery({ decks = [], collection = null, authenticated = false, site = {}, csrf = '', unavailable = false, signedOut = false } = {}) {
   const keyed = collection !== null;
   const name = typeof collection === 'string' ? collection.trim() : '';
   const title = keyed ? name || 'Your collection' : 'Public decks';
@@ -125,29 +132,37 @@ export function renderGallery({ decks = [], collection = null, authenticated = f
     ? '<h2>Decks temporarily unavailable.</h2><p>Try again later or contact the person who shared them.</p>'
     : keyed
     ? '<h2>No decks in this collection.</h2><p>You can try another key or browse the public gallery.</p><div class="empty-actions"><a class="button primary" href="/login">Change key</a><a class="text-link" href="/">Public decks <span aria-hidden="true">→</span></a></div>'
-    : '<h2>No public decks yet.</h2><a class="text-link" href="/login">Enter an access key <span aria-hidden="true">→</span></a>';
+    : `<h2>No public decks yet.</h2>${authenticated ? homeLink('text-link', true)
+      : '<a class="text-link" href="/login">Enter an access key <span aria-hidden="true">→</span></a>'}`;
   const body = `<section class="gallery" aria-labelledby="gallery-title">
+    ${signedOut ? '<p class="notice" role="status">You’re signed out. This browser no longer opens your collection.</p>' : ''}
     <div class="gallery-top"><h1 id="gallery-title">${escapeHtml(heading)}</h1><span class="count">${String(selected.length).padStart(2, '0')} ${selected.length === 1 ? 'DECK' : 'DECKS'}</span></div>
-    <div class="tools"><span class="collection"><span class="dot" aria-hidden="true"></span>${escapeHtml(keyed ? name || 'Private collection' : 'Open to everyone')}</span>${layoutControls}</div>
+    <div class="tools"><span class="collection"><span class="dot" aria-hidden="true"></span>${keyed ? 'Private collection' : 'Open to everyone'}</span>${layoutControls}</div>
     ${selected.length ? `<ul class="cards" data-deck-gallery>${selected.map((deck, index) => deckCard(deck, index, keyed)).join('')}</ul>` : `<div class="empty-state">${empty}</div>`}
   </section>`;
   return shell({ site, authenticated, csrf, page: keyed ? 'collection' : 'public', title, body });
 }
 
-export function renderLogin({ authenticated = false, site = {}, error = '', returnTo = '', csrf = '' } = {}) {
+/** `refused`: the visitor's own key works, but not for this deck. */
+export function renderLogin({ authenticated = false, label = '', site = {}, error = '', refused = false, returnTo = '', csrf = '' } = {}) {
   const hasTarget = Boolean(resourcePath(returnTo));
   const title = hasTarget ? 'Open this deck.' : authenticated ? 'Change your key.' : 'Your collection.';
+  const current = label || 'your collection';
+  const note = refused ? `The key you used opens ${current}, but not this deck. Enter the key that came with it.`
+    : authenticated ? `You’re in ${current}. A new key takes its place.`
+    : hasTarget ? 'The person who shared this deck has the key.' : '';
   const body = `<section class="login" aria-labelledby="login-title">
     <div class="entry">
       <h1 id="login-title">${title}</h1>
+      ${note ? `<p class="key-note" id="key-note">${escapeHtml(note)}</p>` : ''}
       <form action="/login" method="post" class="key-form">
         ${hiddenFields(csrf, returnTo)}
         <label class="key-label" for="access-key">Your access key</label>
-        <div class="keybox"><input id="access-key" name="key" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" required maxlength="256"${error ? ' aria-invalid="true" aria-describedby="key-error"' : ''}><button class="reveal icon-button" type="button" aria-label="Show key" aria-controls="access-key" aria-pressed="false" data-reveal-key data-enhance hidden>${icon('eye')}</button></div>
+        <div class="keybox"><input id="access-key" name="key" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" required maxlength="256"${error ? ' aria-invalid="true" aria-describedby="key-error" autofocus' : note ? ' aria-describedby="key-note"' : ''}><button class="reveal icon-button" type="button" aria-label="Show key" aria-controls="access-key" aria-pressed="false" data-reveal-key data-enhance hidden>${icon('eye')}</button></div>
         ${error ? `<p class="error" id="key-error" role="alert">${escapeHtml(error)}</p>` : ''}
-        <button class="button primary" type="submit">${hasTarget ? 'Open deck' : 'Open your collection'} ${icon('arrow')}</button>
+        <button class="button primary" type="submit">${hasTarget ? 'Open deck' : authenticated ? 'Use this key' : 'Open your collection'} ${icon('arrow')}</button>
       </form>
-      <a class="public-link" href="/">Back to the public gallery <span aria-hidden="true">→</span></a>
+      ${homeLink('public-link', authenticated)}
     </div>
     <div class="art" aria-hidden="true"><div class="stack"><div class="sheet one"></div><div class="sheet two"></div><div class="sheet three"><span class="abstract">decks<span>.</span></span><span class="rule"></span></div></div></div>
   </section>`;

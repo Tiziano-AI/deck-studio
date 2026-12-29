@@ -183,6 +183,18 @@ test("hosted viewers enhance the existing pill without reducing the viewport or 
     await page.keyboard.press("Enter");
     await page.waitForURL(`${f.base}/`);
     assert.equal(await page.getByRole("heading", { name: "Public decks.", exact: true }).count(), 1);
+    await page.goto(`${f.base}/decks/public/r1/`);
+    await currentSlide(page, 1);
+    const printer = deckFrame(page).getByRole("link", { name: "Print or save the PDF", exact: true });
+    assert.equal(await printer.evaluate(link => [link.href, link.target, link.rel].join(" ")), `${f.base}/decks/public/r1/deck.pdf _blank noopener`);
+    const pill = await deckFrame(page).locator(".deck-controls").boundingBox();
+    assert.ok(pill.x >= 0 && pill.x + pill.width <= viewport.width, "the pill fits the window");
+    await page.emulateMedia({ media: "print" });
+    assert.match(await page.locator("body").innerText(), /^This page doesn’t print\. .* a PDF with all 3 slides, one to a page\.$/);
+    await page.emulateMedia({ media: "screen" });
+    await deckFrame(page).getByRole("button", { name: "Next slide", exact: true }).focus();
+    await page.keyboard.press("b");
+    await page.waitForURL(`${f.base}/`);
     await page.goto(`${f.base}/decks/public/r1/#slide-2`);
     await currentSlide(page, 2);
     await page.keyboard.press("b");
@@ -279,16 +291,17 @@ test("a visitor gets from the empty public gallery into a private deck by typing
     const page = await context.newPage();
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
-    const enter = async key => {
+    const enter = async (key, button = "Open your collection") => {
       await page.getByLabel("Your access key", { exact: true }).fill(key);
-      await page.getByRole("button", { name: "Open your collection", exact: true }).click();
+      await page.getByRole("button", { name: button, exact: true }).click();
     };
 
     await page.goto(f.base);
     assert.equal(await page.getByRole("heading", { name: "No public decks yet.", exact: true }).count(), 1);
     await page.getByRole("link", { name: entry, exact: true }).click();
     await enter("not-a-key");
-    await page.getByRole("alert").getByText("This key is not valid.", { exact: true }).waitFor();
+    await page.getByRole("alert").getByText("That key doesn't work.").waitFor();
+    assert.equal(await page.evaluate(() => document.activeElement.id), "access-key", "the next try starts in the field");
 
     // A key for one deck opens that deck, not the public page it came from.
     await enter(single.secret);
@@ -300,7 +313,8 @@ test("a visitor gets from the empty public gallery into a private deck by typing
 
     // A key for several opens the collection to choose from.
     await page.getByRole("link", { name: "Change key", exact: true }).click();
-    await enter(team.secret);
+    await page.getByText("You’re in One deck. A new key takes its place.", { exact: true }).waitFor();
+    await enter(team.secret, "Use this key");
     await page.waitForURL(`${f.base}/collection`);
     assert.equal(await page.getByRole("heading", { name: "Two decks", exact: true }).count(), 1);
     await page.getByRole("link", { name: "Open Title-other", exact: true }).click();
@@ -309,8 +323,20 @@ test("a visitor gets from the empty public gallery into a private deck by typing
     await page.waitForURL(`${f.base}/collection`);
 
     await page.getByRole("button", { name: "Sign out", exact: true }).click();
-    await page.waitForURL(`${f.base}/`);
+    await page.waitForURL(`${f.base}/?signed_out`);
+    await page.getByRole("status").getByText("You’re signed out.").waitFor();
     assert.equal((await page.goto(`${f.base}/decks/solo/r1/`)).status(), 401, "signing out closes the deck again");
+
+    // A link to one slide, its last slash lost, then the wrong letter's key, then the right one with a space.
+    await page.goto(`${f.base}/decks/other/r1#slide-2`);
+    await enter(single.secret, "Open deck");
+    await page.getByText("The key you used opens One deck, but not this deck.").waitFor();
+    await enter(` ${team.secret} `, "Open deck");
+    await currentSlide(page, 2);
+    assert.equal(page.url(), `${f.base}/decks/other/r1/#slide-2`);
+    assert.equal((await page.goto(`${f.base}/decks/other`)).status(), 404);
+    await page.getByRole("link", { name: "Open your collection", exact: true }).click();
+    await page.waitForURL(`${f.base}/collection`);
     assert.deepEqual(errors, []);
     await context.close();
   }
@@ -347,7 +373,7 @@ test("ordinary evidence links leave the viewer while slide, popup and download l
         ["external", "https://evidence.invalid/source", {}],
         ["blank", "https://evidence.invalid/new-tab", { target: "_blank" }],
         ["modified", "/", {}],
-        ["download", "deck.pdf", { download: "evidence.pdf" }],
+        ["download", "assets/deck.js", { download: "evidence.txt" }],
         ["prevented", "/", {}],
       ]) {
         const link = document.createElement("a");
@@ -392,7 +418,7 @@ test("ordinary evidence links leave the viewer while slide, popup and download l
   const pendingDownload = page.waitForEvent("download");
   await frame.locator("#test-download").click();
   const download = await pendingDownload;
-  assert.equal(download.suggestedFilename(), "evidence.pdf");
+  assert.equal(download.suggestedFilename(), "evidence.txt");
   assert.equal(await download.failure(), null);
   assert.equal(page.url(), `${viewerUrl}#slide-2`, "downloads must not navigate the viewer");
   assert.equal(new URL(frame.url()).pathname, "/decks/links/r1/deck.html");

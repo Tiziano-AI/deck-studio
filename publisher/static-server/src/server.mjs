@@ -8,7 +8,7 @@ import { ArtifactLibrary } from "./library.mjs";
 import { artifactPath, DECK_CSP, presentationBase } from "../../../skills/deck-studio/scripts/delivery_profile.mjs";
 import { requireSupportedNode } from "./node-floor.mjs";
 import { GatewayError, PolicyStore, verifier } from "./policy.mjs";
-import { renderGallery, renderLogin, renderUnavailable } from "./gallery.mjs";
+import { renderGallery, renderLogin, renderProblem } from "./gallery.mjs";
 import { renderViewer } from "./viewer.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -94,7 +94,7 @@ function html(response, status, value, headers = {}) {
 
 function stream(response, file, head = false, headers = {}) {
   response.writeHead(200, { "content-type": file.contentType, "content-length": file.size,
-    ...(file.downloadName === "deck.pptx" ? { "content-disposition": 'attachment; filename="deck.pptx"' } : {}), ...headers });
+    ...(file.disposition ? { "content-disposition": file.disposition } : {}), ...headers });
   const source = createReadStream(null, { fd: file.fd, autoClose: true });
   source.on("error", () => response.destroy());
   if (head) { source.destroy(); response.end(); }
@@ -110,6 +110,18 @@ function routePath(rawTarget) {
     throw new GatewayError("forbidden", "Invalid request path.", 403);
   }
   return decoded;
+}
+
+// What a visitor reads when a page can't be shown. Programs, and /api/, get JSON.
+const PROBLEMS = {
+  403: ["This page can't be opened.", "Go back, reload the page and try again."],
+  404: ["There's nothing at this address.", "Check that you have the whole link. If you do, the deck may have been replaced or taken down: ask the person who shared it."],
+  429: ["Too many tries.", "Wait a minute, then try again."],
+  503: ["This page is temporarily unavailable.", "Try again in a few minutes."],
+};
+
+function readsPages(request) {
+  return (request.headers.accept ?? "").includes("text/html") && !/^\/(?:api|ui)\//.test(request.url ?? "");
 }
 
 function keysOf(input, allowed) {
@@ -148,6 +160,12 @@ export function createGateway({ libraryRoot, policyPath, managementToken, origin
       const status = known ? error.status : 503;
       if (status === 429) response.setHeader("retry-after", "60");
       // No request targets, credential bodies, SQL errors or raw secrets enter logs/results.
+      if (readsPages(request)) {
+        const [title, text] = PROBLEMS[status] ?? ["That didn't work.", "Go back and try again."];
+        let reader = { site: siteInfo };
+        try { reader = readerOf(viewer(request)); } catch { /* Without a policy there is no session to show. */ }
+        html(response, status, renderProblem({ ...reader, title, text })); return;
+      }
       send(response, status, { ok: false, error: { code: known ? error.code : "unavailable", message: known ? error.message : "Gateway dependency unavailable; no access granted." } });
     });
   });
@@ -185,16 +203,18 @@ export function createGateway({ libraryRoot, policyPath, managementToken, origin
       throw new GatewayError("forbidden", "A same-origin browser submission is required.", 403);
     }
   }
-  function checkCsrf(request, input) {
+  /** The session a form was made for, or null when that session has ended since. */
+  function formState(request, input) {
     sameOrigin(request);
     const state = viewer(request);
-    if (!state.session || !equal(input.csrf, csrfToken(state.value))) throw new GatewayError("forbidden", "Session form expired; open the form again.", 403);
-    return state;
+    return state.session && equal(input.csrf, csrfToken(state.value)) ? state : null;
   }
-  function loginForm(request, response, status, error, target) {
-    const state = loginState(request, response);
-    html(response, status, renderLogin({ site: siteInfo, authenticated: Boolean(state.session.key_id), error,
-      returnTo: returnPath(target, ""), csrf: csrfToken(state.value) }));
+  function readerOf(state) {
+    return { authenticated: Boolean(state.session?.key_id), label: state.session?.label ?? "", site: siteInfo,
+      csrf: state.session ? csrfToken(state.value) : "" };
+  }
+  function loginForm(request, response, status, target, { error = "", refused = false } = {}) {
+    html(response, status, renderLogin({ ...readerOf(loginState(request, response)), error, refused, returnTo: returnPath(target, "") }));
   }
 
   async function publish(request, deckId) {
@@ -273,14 +293,18 @@ export function createGateway({ libraryRoot, policyPath, managementToken, origin
     if (pathname === "/login") {
       if (request.method === "GET") {
         const query = new URL(request.url, actualOrigin()).searchParams;
-        loginForm(request, response, 200, "", query.get("return_to")); return;
+        loginForm(request, response, 200, query.get("return_to")); return;
       }
       if (request.method === "POST") {
         admitLogin(request);
         const input = keysOf(await body(request, "application/x-www-form-urlencoded"), ["key", "csrf", "return_to"]);
-        const state = checkCsrf(request, input);
-        const key = policy.authenticate(input.key);
-        if (!key) { loginForm(request, response, 401, "This key is not valid.", input.return_to); return; }
+        const state = formState(request, input);
+        if (!state) { loginForm(request, response, 403, input.return_to, { error: "This page was open too long. Enter your key once more." }); return; }
+        // Copied from a message, a key brings spaces and line breaks with it.
+        const key = policy.authenticate(input.key?.replace(/[\s\u200b-\u200d\u2060]+/g, ""));
+        if (!key) {
+          loginForm(request, response, 401, input.return_to, { error: "That key doesn't work. Check that you copied all of it, or ask the person who sent it for the current one." }); return;
+        }
         let target = returnPath(input.return_to, "");
         if (!target) {
           const decks = policy.collection(key);
@@ -294,9 +318,10 @@ export function createGateway({ libraryRoot, policyPath, managementToken, origin
     if (pathname === "/logout") {
       if (request.method !== "POST") throw new GatewayError("method_not_allowed", "Logout requires POST.", 405);
       const input = keysOf(await body(request, "application/x-www-form-urlencoded"), ["csrf", "return_to"]);
-      const state = checkCsrf(request, input);
-      policy.deleteSession(state.value);
-      response.writeHead(303, { location: "/", "set-cookie": cookie("", production, true) }); response.end(); return;
+      const state = formState(request, input);
+      if (state) policy.deleteSession(state.value);
+      else if (viewer(request).session) throw new GatewayError("forbidden", "Session form expired; open the form again.", 403);
+      response.writeHead(303, { location: "/?signed_out", "set-cookie": cookie("", production, true) }); response.end(); return;
     }
     if (!["GET", "HEAD"].includes(request.method)) throw new GatewayError("method_not_allowed", "This route is read-only.", 405);
     if (pathname === "/favicon.ico") { response.writeHead(204); response.end(); return; }
@@ -314,9 +339,9 @@ export function createGateway({ libraryRoot, policyPath, managementToken, origin
       return;
     }
     const state = viewer(request);
-    const reader = { authenticated: Boolean(state.session?.key_id), site: siteInfo, csrf: state.session ? csrfToken(state.value) : "" };
+    const reader = readerOf(state);
     if (pathname === "/" || pathname === "/collection") {
-      if (pathname === "/collection" && !state.session?.key_id) { loginForm(request, response, 401, "", "/collection"); return; }
+      if (pathname === "/collection" && !state.session?.key_id) { loginForm(request, response, 401, "/collection"); return; }
       const allowed = pathname === "/" ? policy.decks().filter(deck => deck.is_public) : policy.collection(state.session);
       const decks = [];
       for (const deck of allowed) {
@@ -324,11 +349,15 @@ export function createGateway({ libraryRoot, policyPath, managementToken, origin
         catch (error) { reportUnavailable(deck, error); }
       }
       html(response, 200, renderGallery({ ...reader, decks, unavailable: decks.length !== allowed.length,
-        collection: pathname === "/collection" ? state.session.label : null }));
+        collection: pathname === "/collection" ? state.session.label : null,
+        signedOut: !reader.authenticated && new URL(request.url, actualOrigin()).searchParams.has("signed_out") }));
       return;
     }
     if (pathname.startsWith("/decks/")) {
       const match = /^\/decks\/([^/]+)\/([^/]+)\/(.*)$/.exec(pathname);
+      const bare = /^\/decks\/([A-Za-z0-9_-]+)\/([A-Za-z0-9._-]+)$/.exec(pathname);
+      // Mail programs and people drop the last slash.
+      if (bare) { response.writeHead(308, { location: `${pathname}/${new URL(request.url, actualOrigin()).search}` }); response.end(); return; }
       if (!match) throw new GatewayError("not_found", "Deck resource not found.", 404);
       const [ , deckId, releaseId, leaf ] = match;
       const path = leaf || "deck.html";
@@ -341,7 +370,8 @@ export function createGateway({ libraryRoot, policyPath, managementToken, origin
         throw new GatewayError("not_found", "Deck resource not found.", 404);
       }
       if (!policy.canRead(deck, state.session)) {
-        if (!state.session?.key_id) { loginForm(request, response, 401, "", pathname); return; }
+        if (!reader.authenticated) { loginForm(request, response, 401, pathname); return; }
+        if (readsPages(request)) { loginForm(request, response, 403, pathname, { refused: true }); return; }
         throw new GatewayError("forbidden", "This key does not grant access to that deck.", 403);
       }
       if (!leaf) {
@@ -351,7 +381,8 @@ export function createGateway({ libraryRoot, policyPath, managementToken, origin
           entry = library.audience(deck, { viewing: true });
         } catch (error) {
           reportUnavailable(deck, error);
-          html(response, error instanceof GatewayError ? error.status : 503, renderUnavailable(reader));
+          html(response, error instanceof GatewayError ? error.status : 503, renderProblem({ ...reader, title: "This deck is temporarily unavailable.",
+            text: "Try again later or contact the person who shared it." }));
           return;
         }
         const query = new URL(request.url, actualOrigin()).searchParams;

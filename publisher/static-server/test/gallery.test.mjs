@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { renderGallery, renderLogin } from '../src/gallery.mjs';
+import { renderGallery, renderLogin, renderProblem } from '../src/gallery.mjs';
 
 const deck = {
   deck_id: 'sample', title: 'Sample deck', slide_count: 7,
@@ -37,7 +37,7 @@ test('public browsing and the keyed collection remain distinct navigation', () =
   const collection = renderGallery({ decks: [deck], collection: 'Research', authenticated: true });
   assert.match(collection, /<h1 id="gallery-title">Research<\/h1>/);
   assert.match(collection, /<title>Research · Decks<\/title>/);
-  assert.match(collection, />Research<\/span>/);
+  assert.match(collection, />Private collection<\/span>/);
   assert.match(collection, /href="\/collection" aria-current="page"/);
   assert.match(collection, /href="\/decks\/sample\/release\/"/);
   assert.doesNotMatch(collection, /return_to=/);
@@ -88,6 +88,21 @@ test('login posts the key and hidden return target with associated field errors'
   assert.doesNotMatch(page, /name="key"[^>]*value=|>private<|Private deck title/);
 });
 
+test('the key page says which key is in use and why another is needed', () => {
+  const label = 'Mill <Road>';
+  const refused = renderLogin({ returnTo: '/decks/a/r1/', authenticated: true, label, refused: true });
+  assert.match(refused, /The key you used opens Mill &lt;Road&gt;, but not this deck\./);
+  assert.match(refused, /class="public-link" href="\/collection">Open your collection/);
+  assert.match(renderLogin({ authenticated: true, label }), /You’re in Mill &lt;Road&gt;\. A new key takes its place\..*Use this key/s);
+  assert.match(renderLogin({ returnTo: '/decks/a/r1/' }), /The person who shared this deck has the key\./);
+});
+
+test('a page that can\'t be shown says so in words and leads back', () => {
+  const page = renderProblem({ title: 'There\'s <nothing> here.', text: 'A & B', site: { title: 'Library' } });
+  assert.match(page, /<h1>There&#39;s &lt;nothing&gt; here\.<\/h1><p>A &amp; B<\/p><a class="text-link" href="\/">/);
+  assert.match(page, /<title>There&#39;s &lt;nothing&gt; here · Library<\/title>/);
+});
+
 test('the UI does not echo invalid redirects or brand HTML', () => {
   const page = renderLogin({ returnTo: 'https://evil.invalid', site: { title: '<script>x</script>', brand: '<img>' } });
   assert.match(page, /name="return_to" value=""/);
@@ -102,6 +117,9 @@ test('empty states and enhancement controls preserve useful non-JavaScript HTML'
   const empty = renderGallery();
   assert.match(empty, /No public decks yet\./);
   assert.match(empty, /<a class="text-link" href="\/login">Enter an access key/);
+  const signedIn = renderGallery({ authenticated: true, label: 'Empty collection' });
+  assert.match(signedIn, /No public decks yet\.<\/h2><a class="text-link" href="\/collection">Open your collection/);
+  assert.match(renderGallery({ signedOut: true }), /role="status">You’re signed out\./);
   const collection = renderGallery({ collection: 'Empty collection', authenticated: true });
   assert.match(collection, /No decks in this collection\./);
   assert.match(collection, /href="\/login">Change key/);

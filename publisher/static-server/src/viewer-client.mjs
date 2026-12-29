@@ -22,16 +22,21 @@ function integrateControls(child) {
   reset.title = 'Reset to first slide (R)';
   reset.setAttribute('aria-keyshortcuts', 'R');
 
-  const link = child.document.createElement('a');
-  link.className = 'deck-button';
+  const button = (href, target, label, path) => {
+    const link = child.document.createElement('a');
+    link.className = 'deck-button';
+    link.setAttribute('href', href);
+    link.target = target;
+    link.title = label;
+    link.setAttribute('aria-label', label);
+    link.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
+    controls.append(link);
+    return link;
+  };
+  button(frame.dataset.pdf, '_blank', 'Print or save the PDF', 'M7 8V3h10v5M7 17H4V8h16v9h-3M7 14h10v7H7z').rel = 'noopener';
+  const link = button(frame.dataset.returnTo, '_top', frame.dataset.returnLabel, 'm3 10 9-7 9 7M5 9v11h5v-6h4v6h5V9');
   link.dataset.viewerReturn = '';
-  link.setAttribute('href', frame.dataset.returnTo);
-  link.target = '_top';
-  link.title = frame.dataset.returnLabel;
-  link.setAttribute('aria-label', frame.dataset.returnLabel);
   link.setAttribute('aria-keyshortcuts', 'B');
-  link.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7M5 9v11h5v-6h4v6h5V9"/></svg>';
-  controls.append(link);
 
   // Existing releases predate icon links. Keep the shared pill's geometry,
   // focus reveal and touch access without changing its auto-hide mechanism.
@@ -40,7 +45,7 @@ function integrateControls(child) {
   child.document.head.append(style);
   child.addEventListener('keydown', event => {
     if (event.defaultPrevented || event.repeat || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.key.toLowerCase() !== 'b') return;
-    if (event.target instanceof child.Element && event.target.closest('a,button,input,textarea,select,summary,video,audio,[contenteditable]:not([contenteditable="false"]),[tabindex]:not([tabindex="-1"]),[role="button"],[role="link"],[role="textbox"],[role="slider"],[role="menu"],[role="tablist"]')) return;
+    if (event.target instanceof child.Element && !controls.contains(event.target) && event.target.closest('a,button,input,textarea,select,summary,video,audio,[contenteditable]:not([contenteditable="false"]),[tabindex]:not([tabindex="-1"]),[role="button"],[role="link"],[role="textbox"],[role="slider"],[role="menu"],[role="tablist"]')) return;
     event.preventDefault();
     location.assign(frame.dataset.returnTo);
   });

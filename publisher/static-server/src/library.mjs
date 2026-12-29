@@ -181,8 +181,10 @@ export class ArtifactLibrary {
     if (path === "deck-manifest.json" && management) return { ...this.containedFile(`${release.prefix}/${path}`), contentType: "application/json; charset=utf-8" };
     if (!release.artifacts.has(path) || (!management && !audienceArtifact(path))) throw new GatewayError("not_found", "Artifact not found.", 404);
     const file = this.#verifiedFile(release, path);
+    // Saved, a file is called after its deck. A browser may show the PDF; the PowerPoint is only for saving.
+    const [, kind] = /^deck\.(pdf|pptx)$/.exec(path) ?? [];
     return { ...file, contentType: presentationType(path) ?? "application/octet-stream",
-      downloadName: path === "deck.pptx" ? "deck.pptx" : null };
+      disposition: kind ? `${kind === "pdf" ? "inline" : "attachment"}; filename="${deckId}.${kind}"` : null };
   }
 
   listReleases() {

@@ -142,7 +142,7 @@ test("a mouse click on the pill leaves the keyboard and a presenter's clicker wo
   await click("reset");
   await page.keyboard.press("ArrowRight");
   assert.equal(await current(), 1);
-  // A button reached with Tab keeps its own keys until the mouse takes over.
+  // A button reached with Tab keeps Space and Enter until the mouse takes over; the other keys still turn pages.
   await page.locator('.deck-button[data-action="reset"]').focus();
   await click("next");
   await page.keyboard.press("PageDown");
@@ -152,6 +152,38 @@ test("a mouse click on the pill leaves the keyboard and a presenter's clicker wo
   await page.keyboard.press("Space");
   await page.keyboard.press("Space");
   assert.equal(await current(), 2);
+  await page.keyboard.press("ArrowRight");
+  assert.equal(await current(), 3);
+  const ends = () => page.locator(".deck-button[aria-disabled=true]").evaluateAll(all => all.map(button => button.dataset.action));
+  assert.deepEqual(await ends(), []);
+  await page.keyboard.press("Home");
+  assert.deepEqual(await ends(), ["prev"]);
+  await page.keyboard.press("End");
+  assert.deepEqual(await ends(), ["next"]);
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.action), "prev", "the pressed button keeps its focus");
+});
+
+test("a sideways swipe turns the page; a short, steep, two-finger or zoomed-in one doesn't", async (t) => {
+  const { browser, url } = await fixture(t);
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  await page.goto(url);
+  const cdp = await page.context().newCDPSession(page);
+  const swipe = async (from, to, fingers = 1) => {
+    const at = ([x, y]) => Array.from({ length: fingers }, (_, id) => ({ x: x + 40 * id, y, id }));
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: at(from) });
+    for (const share of [0.3, 0.7, 1]) {
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at([0, 1].map(i => from[i] + (to[i] - from[i]) * share)) });
+    }
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    return page.evaluate(() => WebSlidesStudio.current());
+  };
+  assert.equal(await swipe([300, 700], [120, 715]), 1);
+  assert.equal(await swipe([100, 700], [290, 690]), 0);
+  assert.equal(await swipe([200, 700], [165, 700]), 0);
+  assert.equal(await swipe([250, 500], [170, 700]), 0);
+  assert.equal(await swipe([250, 700], [100, 700], 2), 0);
+  await cdp.send("Emulation.setPageScaleFactor", { pageScaleFactor: 2 });
+  assert.equal(await swipe([300, 700], [120, 700]), 0);
 });
 
 test("duplicate history notifications preserve new number entry; real navigation still cancels it", async (t) => {

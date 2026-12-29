@@ -35,6 +35,8 @@
   stage.tabIndex = -1;
 
   const currentEl = controls.querySelector("[data-current]");
+  const prevButton = controls.querySelector('[data-action="prev"]');
+  const nextButton = controls.querySelector('[data-action="next"]');
 
   const scaleStage = () => {
     const viewportWidth = window.innerWidth;
@@ -106,6 +108,9 @@
 
     state.index = nextIndex;
     currentEl.textContent = pad2(nextIndex + 1);
+    // Not `disabled`: that would drop the focus of whoever just pressed the button.
+    prevButton.setAttribute("aria-disabled", String(nextIndex === 0));
+    nextButton.setAttribute("aria-disabled", String(nextIndex === slides.length - 1));
     document.documentElement.dataset.currentSlide = String(nextIndex + 1);
     showControls();
     dispatchSlideChange(previousIndex, reason);
@@ -130,8 +135,10 @@
   };
 
   const handleKeydown = (event) => {
+    // On a slide control only Space and Enter are the button's own keys.
+    const taken = controls.contains(event.target) ? event.key === " " || event.key === "Enter" : isInteractive(event.target);
     if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
-        event.isComposing || isInteractive(event.target)) return;
+        event.isComposing || taken) return;
 
     if (/^\d$/.test(event.key)) {
       state.numberBuffer = Math.min((state.numberBuffer ?? 0) * 10 + Number(event.key), slides.length);
@@ -221,6 +228,27 @@
     else if (event.clientX > window.innerWidth * 2 / 3) next("tap");
     else showControls();
   });
+  // A sideways swipe turns the page too, unless the page is zoomed in: then the finger moves the slide.
+  // Touch events, because a browser may cancel the pointer once a finger moves.
+  let swipeStart = null;
+  const zoomedIn = () => {
+    try { return window.top.visualViewport.scale > 1.01; } catch { return false; }
+  };
+  document.addEventListener("touchstart", (event) => {
+    const [touch] = event.touches;
+    swipeStart = event.touches.length === 1 && !isInteractive(event.target) ? { x: touch.clientX, y: touch.clientY } : null;
+  }, { passive: true });
+  document.addEventListener("touchcancel", () => { swipeStart = null; });
+  document.addEventListener("touchend", (event) => {
+    const start = swipeStart;
+    swipeStart = null;
+    if (!start || event.touches.length > 0 || zoomedIn()) return;
+    const [touch] = event.changedTouches;
+    const across = touch.clientX - start.x;
+    if (Math.abs(across) < 50 || Math.abs(across) < 2 * Math.abs(touch.clientY - start.y)) return;
+    if (across < 0) next("swipe");
+    else prev("swipe");
+  }, { passive: true });
   document.addEventListener("pointermove", showControls);
 
   window.WebSlidesStudio = {

@@ -96,9 +96,9 @@ sheet, is in [powerpoint.md](powerpoint.md).
 Right arrow, Space and Page Down go forward; left arrow and Page Up go back;
 Home and End jump to the ends. A slide number, with Enter to skip the short
 wait, jumps to that slide; Escape cancels it. **R** restarts. On a touch screen,
-tapping the left or right third moves between slides and the middle shows the
-controls, a small bar at the bottom that hides itself. `deck.html#slide-7` opens
-on slide 7, and the browser's Back button works.
+swiping sideways or tapping the left or right third moves between slides, and
+tapping the middle shows the controls, a small bar at the bottom that hides
+itself. `deck.html#slide-7` opens on slide 7, and the browser's Back button works.
 
 These keys leave links, buttons, fields and media on a slide alone. Don't build
 your own navigation, or a button back to a gallery: the gallery adds one.

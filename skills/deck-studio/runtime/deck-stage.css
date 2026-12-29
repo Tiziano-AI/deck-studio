@@ -123,6 +123,7 @@ body[data-web-slides-studio] {
 }
 
 .deck-button svg { flex: none; }
+.deck-button[aria-disabled="true"] { opacity: 0.35; }
 
 @media (pointer: coarse) {
   .deck-button { min-width: 44px; height: 44px; }
