@@ -823,8 +823,13 @@ class NativeProducerIntegrationTests(unittest.TestCase):
                            (26, "“Fee”, which the chart"), (27, "“10”, which the chart")]:
                 self.assertIn(why, json.dumps(report["slides"][i-1]["notes"], ensure_ascii=False))
             css = json.dumps(report["slides"][22]["notes"])
-            for fragment in ["::first-letter", "Seven", "text-emphasis", "Priority", "corner-", "Cut tile"]:
+            for fragment in ["text-emphasis", "Priority", "corner-", "Cut tile"]:
                 self.assertIn(fragment, css)
+            self.assertNotIn("first-letter", css)
+            initial = next(r for r in slides[22].iterfind(".//a:r", ns) if r.findtext("a:t", namespaces=ns) == "S")
+            rest = next(r for r in slides[22].iterfind(".//a:r", ns) if r.findtext("a:t", namespaces=ns) == "even")
+            self.assertEqual(initial.find("a:rPr", ns).get("sz"), "3500")
+            self.assertNotEqual(*[r.find(".//a:solidFill/*", ns).get("val") for r in (initial, rest)])
             self.assertIsNotNone(slides[22].find(".//p:pic", ns))
             self.assertIsNotNone(slides[22].find(".//a:buChar[@char='◦']", ns))
             self.assertIsNotNone(slides[23].find(".//a:tc//a:rPr/a:hlinkClick", ns))
@@ -966,6 +971,14 @@ class NativeProducerIntegrationTests(unittest.TestCase):
                 <ol style="margin:0;padding-left:1.2em"><li>Close to the edge</li></ol></div>
                 <ol style="margin:300px 0 0;padding:0;list-style-position:inside;font:32px Arial"><li>Within</li></ol>
                 <ol style="width:900px;text-align:center;font:32px Arial"><li>Middle</li></ol>""",
+            "initial": """<style>#i p{width:520px;margin:60px;font:32px/1.3 Arial} #i p::first-letter{float:left;font-size:120px;line-height:.8;color:#aa2244;padding-right:12px}
+                #i blockquote::before{content:"“"} #i blockquote::first-letter{color:#0000ff}</style><div id="i"><p style="text-align:justify">Last week we went out for lunch near the river,
+                and nobody wanted to go back to the office before the rain had stopped.</p><blockquote>Quoted</blockquote></div>""",
+            "shade": """<svg width="1000" height="700"><defs><filter id="far" x="0" y="0" width="1000" height="700" filterUnits="userSpaceOnUse">
+                <feDropShadow dx="25" dy="48" stdDeviation="20" flood-opacity=".42"/></filter><filter id="tight" x="0" y="0" width="1.1" height="1.2">
+                <feGaussianBlur stdDeviation="20"/></filter></defs><rect x="200" y="200" width="500" height="170" fill="#ff6035" filter="url(#far)"/>
+                <circle cx="900" cy="60" r="20"/><g filter="url(#tight)"><rect x="200" y="500" width="500" height="100" fill="#ff6035"/></g></svg>
+                <img src="icon.png" alt="Lifted" style="position:absolute;left:1200px;top:300px;width:200px;height:200px;filter:drop-shadow(30px 40px 10px #000)">""",
             "table": """<table style="border-spacing:0;width:800px">
                 <tr style="background:linear-gradient(90deg,#ff0000,#0000ff)"><td style="width:400px">Left</td><td>Right</td></tr></table>
                 <table style="border-spacing:0;width:800px"><colgroup><col><col style="background:#ffcc00"></colgroup>
@@ -989,7 +1002,7 @@ class NativeProducerIntegrationTests(unittest.TestCase):
                 emits an estimated 1.18 million tonnes, dominated by tunnel linings and bridge steel. Requiring blended cement cuts upfront carbon by a third, and
                 electrified trains displace 1.9 million annual regional flights alongside a drop in urban fumes along the approach ramps.</p></div>
                 <p style="width:400px;text-align:justify;font:24px/1.3 Arial">Full-corridor construction emits an estimated 1.18 million tonnes, dominated by
-                tunnel linings and bridge steel. Requiring blended cement cuts upfront carbon by a third.</p>""",
+                tunnel linings and bridge steel.<br>Requiring blended cement cuts upfront carbon by a third.</p>""",
             "chart": chart,
             "palette": """<figure data-chart="column" style="margin:0;width:900px;height:400px;background:#112233;color:white"><svg width="900" height="400"></svg>
                 <table hidden><tr><th>Plan</th><th style="color:#5fe0c5">A</th>""" + "".join(f"<th>{name}</th>" for name in "BCDEFGHI") +
@@ -1036,6 +1049,28 @@ class NativeProducerIntegrationTests(unittest.TestCase):
             self.assertNotIn("list-style-position", notes["marks"])
             [moved] = [note["elements"] for note in report["slides"][list(cases).index("marks")]["notes"] if note["what"].startswith("Words in another place")]
             self.assertIn("“1.”", " ".join(moved))
+        with self.subTest("a large first letter stands beside its words, whose lines keep their places"):
+            [letter, first, second] = [saying("initial", word) for word in ("L", "ast week", "near the")]
+            self.assertEqual("".join(t.text for t in letter.iterfind(".//a:t", ns)), "L")
+            self.assertEqual([letter.find(".//a:rPr", ns).get("sz"), colors(letter.find(".//a:rPr", ns))], ["6000", ["AA2244"]])
+            self.assertGreater(left(first), left(letter) + 60 * 6350)
+            self.assertEqual(left(first), left(second))
+            self.assertTrue(any(int(r.get("spc", 0)) > 20 for r in second.iterfind(".//a:rPr", ns)), "a justified line on its own spreads its spaces")
+            self.assertIn("“Quoted", "".join(slides["initial"].itertext()))
+            self.assertIn("::first-letter color: rgb(0, 0, 255)", notes["initial"])
+            self.assertNotIn("font-size", notes["initial"])
+        with self.subTest("a picture has room for all its filter paints, and no more"):
+            frames = []
+            for pic in slides["shade"].iterfind(".//p:pic", ns):
+                at, size = pic.find(".//a:off", ns), pic.find(".//a:ext[@cx]", ns)
+                x, y, w, h = [round(int(v) / 6350) for v in (at.get("x"), at.get("y"), size.get("cx"), size.get("cy"))]
+                frames.append((x, y, x + w, y + h))
+            far, tight, lifted = sorted(frames, key=lambda f: (f[0] > 1000, f[1]))
+            self.assertGreaterEqual(far[3], 60 + 370 + 48 + 50)  # 2.5 deviations below the offset nothing is left to see
+            self.assertLessEqual(far[2], 60 + 1000)
+            self.assertEqual(tight[2:], (60 + 750, 60 + 620))
+            self.assertGreaterEqual(lifted[3], 500 + 40 + 20)
+            self.assertIn("<rect> in <svg> at 260,260 (500\\u00d7170)", notes["shade"])
         with self.subTest("a cell shows its row, section and column"):
             fills = [colors(list(cell.find("a:tcPr", ns))[-1]) for cell in slides["table"].findall(".//a:tc", ns)]
             self.assertEqual([fills[0][0], fills[0][-1], fills[1][0], fills[1][-1]], ["FF0000", "800080", "800080", "0000FF"])
@@ -1065,7 +1100,7 @@ class NativeProducerIntegrationTests(unittest.TestCase):
                 shape = next(n for n in slides["corners"].iterfind(".//p:sp", ns) if paint in colors(n))
                 self.assertIsNotNone(shape.find("p:spPr/a:prstGeom[@prst='roundRect']", ns))
             [square] = [note for note in report["slides"][list(cases).index("corners")]["notes"] if note["what"] == "rounded table corners"]
-            self.assertEqual(square["elements"], ['<table> "Paintedcell" (table 2)'])
+            self.assertEqual(square["elements"], ['<table> "Painted cell" (table 2)'])
         with self.subTest("a table cut to round corners loses its own border's width of the line around it"):
             cut, wider = slides["edges"].findall(".//a:tbl", ns)
             self.assertNotIn("DD0000", colors(slides["edges"]))
@@ -1074,11 +1109,18 @@ class NativeProducerIntegrationTests(unittest.TestCase):
             outer, inner = 4 * 6350, 6 * 6350
             self.assertEqual(widths, [{"L": outer, "R": outer, "T": outer, "B": inner}, {"L": outer, "R": outer, "T": inner, "B": outer}])
             [square] = [note for note in report["slides"][list(cases).index("edges")]["notes"] if note["what"] == "rounded table corners"]
-            self.assertEqual(square["elements"], ['<table> "Widerline" (table 2)'])
+            self.assertEqual(square["elements"], ['<table> "Wider line" (table 2)'])
         with self.subTest("spread lines keep the width of their column, and break by themselves"):
             boxes = [n for n in slides["spread"].iterfind(".//p:sp", ns) if n.find(".//a:pPr[@algn='just']", ns) is not None]
             self.assertEqual([round(int(n.find(".//a:ext[@cx]", ns).get("cx")) / 6350) for n in boxes], [400, 400, 400])
             self.assertEqual(slides["spread"].findall(".//a:br", ns), [])
+            # PowerPoint leaves the last line of a paragraph alone, and spreads a line that ends in a break. The browser does the
+            # opposite where a paragraph goes on in the next column (its spaces are widened) and at a break (a paragraph ends there).
+            carried = [[r.find("a:t", ns).text for r in box.iterfind(".//a:r", ns) if int(r.find("a:rPr", ns).get("spc", 0)) > 20] for box in boxes]
+            self.assertGreater(len(carried[0]), 2)
+            self.assertEqual({text for texts in carried for text in texts}, {" "})
+            self.assertEqual(carried[1:], [[]] * (len(boxes) - 1))
+            self.assertEqual(len(boxes[-1].findall(".//a:p", ns)), 2)
         with self.subTest("a chart keeps its card, its room and the colors asked for"):
             card = next(n for n in slides["chart"].iterfind(".//p:sp", ns) if n.find("p:spPr/a:solidFill", ns) is not None)
             self.assertEqual(colors(card.find("p:spPr/a:solidFill", ns)), ["112233"])

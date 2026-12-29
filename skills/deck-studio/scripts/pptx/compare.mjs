@@ -119,7 +119,21 @@ export function look([selector, marks]) {
   const root = document.querySelector(selector);
   const boxes = [];
   const index = new Map();
-  const label = (el) => (el.textContent.trim().replace(/\s+/g, " ") || el.getAttribute("alt") || el.getAttribute("aria-label") ||
+  // The words somebody sees in it, those of two blocks apart
+  const wordsOf = (el) => {
+    const nodes = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    let words = "";
+    let last;
+    while (nodes.nextNode()) {
+      let block = nodes.currentNode.parentElement;
+      if (!block.checkVisibility()) continue;
+      while (block !== el && getComputedStyle(block).display.startsWith("inline")) block = block.parentElement;
+      words += (block === last ? "" : " ") + nodes.currentNode.data;
+      last = block;
+    }
+    return words.trim().replace(/\s+/g, " ");
+  };
+  const label = (el) => (wordsOf(el) || el.getAttribute("alt") || el.getAttribute("aria-label") ||
     [el.currentSrc, el.getAttribute("href")].find((path) => path && !path.startsWith("data:"))?.split(/[?#]/)[0].split("/").pop() || el.id).slice(0, 60);
   const tag = (el) => `<${el.localName}${[...el.classList].map((name) => `.${name}`).join("")}>`;
   const nameOf = (el) => {
@@ -138,8 +152,12 @@ export function look([selector, marks]) {
       const paints = el === root || filled || sides.length || s.boxShadow !== "none" || s.outlineStyle !== "none" || s.columnRuleStyle !== "none" ||
         el.matches("img, video, canvas, input, textarea, select, meter, progress, hr, svg :not(svg, g, defs, symbol, title, desc)") ||
         ["::before", "::after"].some((part) => !["none", "normal"].includes(getComputedStyle(el, part).content));
-      // A shadow lies outside the box that casts it.
-      const reach = Math.max(3, ...[...`${s.boxShadow} ${s.filter}`.matchAll(/(-?[\d.]+)px/g)].map(([, px]) => Math.abs(px)));
+      // A shadow lies outside the box that casts it. One made by an SVG filter has its sizes there, for a whole group perhaps.
+      const cast = [...`${s.boxShadow} ${s.filter}`.matchAll(/(-?[\d.]+)px/g)].map(([, px]) => Math.abs(px));
+      for (let up = el; up.ownerSVGElement; up = up.parentElement)
+        for (const step of document.getElementById(/^url\("#(.+)"\)$/.exec(getComputedStyle(up).filter)?.[1])?.children ?? [])
+          cast.push(["dx", "dy", "stdDeviation"].reduce((sum, name) => sum + 2 * Math.abs(parseFloat(step.getAttribute(name)) || 0), 0));
+      const reach = Math.max(3, ...cast);
       // Tilted, its edge lies this far inside
       const tilt = Math.min(40, Math.max(0, width - el.offsetWidth || 0, height - el.offsetHeight || 0));
       boxes.push({ name: nameOf(el), at: [x, y, width, height], reach, tilt, paints: Boolean(paints), holds: el !== root && (filled || sides.length === 4) });

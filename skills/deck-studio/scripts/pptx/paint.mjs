@@ -8,6 +8,7 @@ export async function snapshot(cdp, index) {
   const pseudos = new Map(nodes.pseudoType.index.map((id, i) => [id, strings[nodes.pseudoType.value[i]]]));
   const shadow = new Set(nodes.shadowRootType.index);
   const seen = new Map();
+  const data = new Map();
   const result = [];
   let root = -1;
   for (const [i, parent] of nodes.parentIndex.entries()) {
@@ -25,6 +26,7 @@ export async function snapshot(cdp, index) {
       seen.set(i, owner[pseudo]);
     } else if (nodes.nodeType[i] === 1 || nodes.nodeType[i] === 3) {
       const row = { name: strings[nodes.nodeName[i]] };
+      if (nodes.nodeType[i] === 3) data.set(row, strings[nodes.nodeValue[i]] ?? "");
       seen.set(i, row);
       result.push(row);
     }
@@ -43,13 +45,14 @@ export async function snapshot(cdp, index) {
     if (layout.text[i] >= 0) row.text = (row.text ?? "") + strings[layout.text[i]];
     if (pseudos.get(id) === "marker") row.at ??= layout.bounds[i];
   }
-  // Blink gives a styled initial a separate paint record before the remaining text.
+  // Blink gives a styled initial a separate paint record before the remaining text, or the remaining ::before.
   for (const [i, row] of result.entries()) {
     const initial = row["first-letter"]?.text;
-    if (initial) {
-      const rest = result.slice(i + 1).find((next) => next.name === "#text");
-      if (rest) rest.text = initial + (rest.text ?? "");
-    }
+    if (!initial) continue;
+    const text = result.slice(i + 1).find((next) => data.get(next)?.trim());
+    const own = data.get(text)?.trimStart().toLowerCase().startsWith(initial.toLowerCase());
+    const rest = own ? text : (row.before ?? text);
+    if (rest) rest.text = initial + (rest.text ?? "");
   }
   return result;
 }

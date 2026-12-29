@@ -364,8 +364,9 @@ async function fontsDrawn(cdp, page, drawn, notes) {
       addNote(notes, wanted[i].text, `The browser used ${main.familyName} for text set in ${first}`,
         "Check the replacement font and line breaks in PowerPoint");
     }
-    if (others.some((other) => other.familyName !== main.familyName))
-      addNote(notes, wanted[i].text, "The browser combined fonts for these characters",
+    const mixed = new Set(others.map((other) => other.familyName).filter((name) => name !== main.familyName));
+    if (mixed.size)
+      addNote(notes, wanted[i].text, `The browser drew some of these characters in ${[...mixed].join(" and ")}, which ${main.familyName} lacks`,
         "PowerPoint can choose different substitutes for missing letters or symbols");
   }
 }

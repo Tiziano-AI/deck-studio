@@ -15,7 +15,7 @@
   let notes;
   let shots;
   let shotCount = 0;
-  let blends, exceptions, clippedText, painted, raster, floats, words, auditIssues;
+  let blends, exceptions, clippedText, painted, raster, floats, words, auditIssues, initials;
   const sourceOf = new WeakMap();
 
   const note = (el, what, how) => {
@@ -24,12 +24,32 @@
     if (!same) notes.push({ what, how, elements: [name] });
     else if (!same.elements.includes(name)) same.elements.push(name);
   };
+  // The words somebody sees in it, those of two blocks apart.
+  const wordsOf = (el) => {
+    const nodes = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    let words = "";
+    let last;
+    while (nodes.nextNode()) {
+      const parent = nodes.currentNode.parentElement;
+      if (!parent.checkVisibility()) continue;
+      let block = parent;
+      while (block !== el && isInline(getComputedStyle(block))) block = block.parentElement;
+      words += (block === last ? "" : " ") + nodes.currentNode.data;
+      last = block;
+    }
+    return words.trim().replace(/\s+/g, " ");
+  };
   const describe = (el) => {
     const owner = el.dataset?.dsPptxPseudo ? el.parentElement : el;
-    const label = altOf(owner) || owner.dataset.title || owner.textContent.trim().replace(/\s+/g, " ");
+    const label = altOf(owner) || owner.dataset.title || wordsOf(owner);
     const classes = [...owner.classList].map((name) => `.${name}`).join("");
     const tag = owner.localName + (owner.id ? `#${owner.id}` : "") + classes + (el === owner ? "" : `::${el.dataset.dsPptxPseudo}`);
     const index = painted.get(owner)?.ordinal;
+    // A piece of a drawing has neither words nor a number somebody could find. Its place leads there.
+    if (!label && owner.ownerSVGElement) {
+      const { x, y, w, h } = box(owner);
+      return `<${tag}> in <${[owner.ownerSVGElement.localName, ...owner.ownerSVGElement.classList].join(".")}> at ${Math.round(x)},${Math.round(y)} (${Math.round(w)}×${Math.round(h)})`;
+    }
     return `<${tag}>${label ? ` "${label.slice(0, 60)}"` : ""}${index && !owner.id ? ` (${owner.localName} ${index})` : ""}`;
   };
   const linkOf = (el) => el?.getAttribute("href") ? { href: el.getAttribute("href"), element: describe(el) } : undefined;
@@ -104,7 +124,7 @@
     return image;
   }
   function picture(el, area, why, how = "Kept as a picture") {
-    area = cut(withShadow(el, area), SLIDE);
+    area = cut(withFilter(el, withShadow(el, area)), SLIDE);
     if (area.w <= 0 || area.h <= 0) return [];
     if (words.has(el)) {
       exceptions.add(el);
@@ -221,6 +241,49 @@
     const scale = Math.max(1, r.w / (el.offsetWidth || r.w || 1), r.h / (el.offsetHeight || r.h || 1));
     const by = Math.ceil(scale * Math.max(...shadows.map((v) => Math.hypot(v.x, v.y) + v.blur * 1.6 + Math.max(0, v.spread))));
     return { x: r.x - by, y: r.y - by, w: r.w + 2 * by, h: r.h + 2 * by };
+  }
+  // Where a filter can paint: as far around the shape as its offsets and blurs reach together, within its own region.
+  function withFilter(el, r) {
+    const { filter } = getComputedStyle(el);
+    if (filter === "none") return r;
+    const m = el.ownerSVGElement && el.getScreenCTM();
+    const scale = m ? Math.hypot(m.a, m.b) : Math.max(1, r.w / (el.offsetWidth || r.w || 1));
+    const wide = (values) => Math.max(0, ...values.map(Math.abs));
+    let area = r;
+    for (const [, name, args] of filter.matchAll(/([\w-]+)\(((?:[^()]|\([^()]*\))*)\)/g)) {
+      let by = 0;
+      let region = SLIDE;
+      if (name === "url") {
+        const source = document.getElementById(/#([^")]+)/.exec(args)?.[1]);
+        if (!source?.matches("filter")) continue;
+        const steps = [...source.querySelectorAll("*")];
+        const read = (step, key) => (step.getAttribute(key) ?? "").split(/[\s,]+/).map(Number).filter(Number.isFinite);
+        for (const step of steps)
+          by += wide([...read(step, "dx"), ...read(step, "dy")]) + 3 * wide(read(step, "stdDeviation")) + wide(read(step, "radius")) + wide(read(step, "scale")) / 2;
+        const b = m && el.getBBox();
+        if (source.primitiveUnits.baseVal === 2 && b) by *= Math.max(b.width, b.height);
+        if (m) {
+          const [x, y, w, h] = ["x", "y", "width", "height"].map((key, i) => {
+            const length = source[key].baseVal;
+            if (source.filterUnits.baseVal === 1) return length.value;
+            const part = length.unitType === 2 ? length.valueInSpecifiedUnits / 100 : length.value;
+            return part * (i % 2 ? b.height : b.width) + (i ? (i === 1 ? b.y : 0) : b.x);
+          });
+          const at = [[x, y], [x + w, y], [x, y + h], [x + w, y + h]].map(([a, c]) => new DOMPoint(a, c).matrixTransform(m));
+          region = union(at.map((p) => ({ x: p.x, y: p.y, w: 0, h: 0 })));
+        }
+        // Noise, a tile or a plain color covers the whole region unless the shape cuts it out again.
+        if (m && steps.some((step) => step.matches("feTurbulence,feFlood,feImage,feTile")) && !steps.some((step) => step.matches("feComposite")))
+          by = SLIDE.w;
+      } else {
+        const sizes = [...args.replace(/\w+\([^)]*\)/g, "").matchAll(/(-?[\d.]+)px/g)].map((size) => +size[1]);
+        if (name === "blur") by = 3 * sizes[0];
+        if (name === "drop-shadow") by = wide(sizes.slice(0, 2)) + 3 * sizes[2];
+      }
+      by = Math.ceil(by * scale);
+      area = union([area, cut({ x: area.x - by, y: area.y - by, w: area.w + 2 * by, h: area.h + 2 * by }, region)]);
+    }
+    return area;
   }
   function shadowsOf(css, alpha) {
     if (css === "none") return [];
@@ -838,13 +901,15 @@
       lines.forEach((line, i) => {
         // A paragraph has one line spacing, so a break between lines of different size, or further apart than the rest, starts a new one.
         // So does a break before a line moved in on its own: only the first line of a paragraph can start elsewhere.
+        // And so does any break in justified text: PowerPoint spreads the line before a break within a paragraph.
         line.leading = Math.max(0, ...line.chars.map((c) => c.t.leading));
         const own = parts.at(-1)?.lines;
         const next = lines[i + 1];
         if (
           !i ||
           (!line.soft &&
-            ((indents.size && own.length > 1 && !near(startOf(line), startOf(own[1]))) ||
+            (s.textAlign === "justify" ||
+              (indents.size && own.length > 1 && !near(startOf(line), startOf(own[1]))) ||
               (indents.size && next?.soft && !near(startOf(line), startOf(next))) ||
               !near(line.size, lines[i - 1].size, 0.03 * line.size) ||
               !near(line.base - lines[i - 1].base, line.leading, 0.04 * line.size)))
@@ -860,9 +925,13 @@
         line.left = Math.min(...line.chars.map((c) => c.left));
         line.right = Math.max(...line.chars.map((c) => c.right - Math.min(0, c.t.run.spacing)));
         line.width = line.chars.length ? line.right - line.left : 0;
-        // A justified line is as wide as its words before they were spread apart.
-        if (s.textAlign === "justify")
-          for (const c of line.chars) if (c.c === " ") line.width -= Math.max(0, c.right - c.left - c.t.space);
+        // A justified line is as wide as its words before they were spread apart. PowerPoint doesn't spread the last line of a
+        // paragraph, so where the browser did (a line on its own, or one that goes on in the next column), its spaces carry the
+        // width themselves. After other lines it stops just short of the edge, so that rounding can't move a word down.
+        const spread = (c) => (s.textAlign === "justify" && c.c === " " && !c.tab ? Math.max(0, c.right - c.left - c.t.space) : 0);
+        const loose = line.chars.reduce((sum, c) => sum + spread(c), 0);
+        const kept = loose < 1 || next?.soft ? 0 : lines.length > 1 ? Math.max(0, 1 - (0.004 * line.width) / loose) : 1;
+        line.width -= (1 - kept) * loose;
         if (line.soft) {
           const prev = lines[i - 1], endChar = prev.chars.at(-1);
           const hyphen = s.hyphens === "auto" && /\p{L}/u.test(endChar?.c ?? "") && /\p{L}/u.test(line.chars[0].c);
@@ -881,7 +950,7 @@
         });
         for (const c of line.chars) {
           const rise = line.base - c.base;
-          const space = c.tab ? c.right - c.left - c.t.space : /[ \u00a0]/.test(c.c) ? c.t.word : 0;
+          const space = (c.tab ? c.right - c.left - c.t.space : kept * spread(c)) + (/[ \u00a0]/.test(c.c) ? c.t.word : 0);
           say(c.c, c.t, {
             ...(space ? { spacing: c.t.run.spacing + space } : {}),
             ...(c.room ? { spacing: c.room - (c.right - c.left) + c.t.run.spacing } : {}),
@@ -1194,12 +1263,12 @@
         const pen = s.stroke === "none" ? 0 : (px(s.strokeWidth) / 2) * (s.strokeLinejoin === "miter" ? 1.5 : 1);
         const heads = ["marker-start", "marker-mid", "marker-end"].map((name) => markerOf(s, name)).filter(Boolean)
           .map((head) => Math.hypot(head.markerWidth.baseVal.value, head.markerHeight.baseVal.value) * unitOf(head, s));
-        const by = Math.max(pen, ...heads) * Math.sqrt(Math.abs(m.a * m.d - m.b * m.c));
-        return { x: r.x - by, y: r.y - by, w: r.w + 2 * by, h: r.h + 2 * by };
+        const by = Math.max(pen, ...heads) * Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)) + 1;
+        let area = { x: r.x - by, y: r.y - by, w: r.w + 2 * by, h: r.h + 2 * by };
+        for (let up = leaf; up !== svg; up = up.parentElement) area = withFilter(up, area);
+        return area;
       };
-      const spread = kept.some((leaf) => leaf.closest("[filter]") || getComputedStyle(leaf).filter !== "none") ? 40 : 1;
       let area = union(kept.map(edge));
-      area = { x: area.x - spread, y: area.y - spread, w: area.w + 2 * spread, h: area.h + 2 * spread };
       area = cut(area, clipped ? cut(view, SLIDE) : SLIDE);
       if (area.w < 1 || area.h < 1) return [];
       return [{ kind: "picture", ...area, image: shot(kept, area), parts: kept }];
@@ -2122,7 +2191,8 @@
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       if (caption?.contains(node)) continue;
       const text = painted.get(node)?.text?.trim();
-      if (text && !labels.get(text)?.pop()) return fallback(`“${text}”, which the chart would not show`);
+      if (text && !labels.get(text)?.pop())
+        return fallback(`“${text}”, which the chart would not show${!direct && [...values.keys()].some((cell) => says(cell) === text) ? ": it has a scale instead of these numbers" : ""}`);
     }
     exceptions.add(el);
     note(el, "A chart with a data table", "PowerPoint redraws the chart and its labels from the hidden table");
@@ -2617,7 +2687,7 @@
       check(s, "", unknown);
       if (el instanceof HTMLElement && words.has(el) && !isInline(s)) {
         for (const which of ["first-line", "first-letter", "marker"]) {
-          if (which === "marker" && !row?.marker) continue;
+          if (which === "marker" ? !row?.marker : which === "first-letter" && "dsPptxInitial" in el.dataset) continue;
           const pseudo = getComputedStyle(el, `::${which}`);
           check(pseudo, `::${which} `, unknown);
           check(pseudo, `::${which} `, which === "marker" ? face : initialInk, true);
@@ -2641,8 +2711,7 @@
     const { x, y, width, height } = el.getBBox();
     const m = el.getScreenCTM();
     const corners = [x, x + width].flatMap((a) => [y, y + height].map((b) => new DOMPoint(a, b).matrixTransform(m)));
-    const margin = getComputedStyle(el).filter === "none" ? 1 : 36;
-    return union([area, ...corners.map((p) => ({ x: p.x - margin, y: p.y - margin, w: 2 * margin, h: 2 * margin }))]);
+    return withFilter(el, union([area, ...corners.map((p) => ({ x: p.x - 1, y: p.y - 1, w: 2, h: 2 }))]));
   }
 
   // Keep the inks together, not a picture of each plate on transparent paper.
@@ -2761,8 +2830,11 @@
         if (!px(style.fontSize) || style.visibility !== "visible") return;
         range.selectNodeContents(node);
         if (!node.data.trim() || [...range.getClientRects()].some((r) =>
-          r.width > 0 && r.height > 0 && r.right > 0 && r.left < SLIDE.w && r.bottom > 0 && r.top < SLIDE.h))
+          r.width > 0 && r.height > 0 && r.right > 0 && r.left < SLIDE.w && r.bottom > 0 && r.top < SLIDE.h)) {
+          const initial = initials.get(node);
+          if (initial) pieces.push({ el, text: initial.text }, { text: initial.apart ? " " : "" });
           pieces.push({ el, node, text: painted.get(node)?.text ?? (node.data.trim() ? "" : " ") });
+        }
         return;
       }
       if (node.nodeType !== Node.ELEMENT_NODE || node.matches("style,script,template,title,desc,defs,symbol,clipPath,mask,pattern,marker")) return;
@@ -2805,6 +2877,26 @@
     }).join("");
   }
 
+  // The words that begin with a letter of its own style, by their text node. That letter's record is taken out of theirs.
+  function findInitials() {
+    const found = new Map();
+    for (const el of [slide, ...slide.querySelectorAll("*")]) {
+      const row = painted.get(el);
+      const text = row?.["first-letter"]?.text;
+      if (!text) continue;
+      const nodes = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      let node = nodes.nextNode();
+      while (node && !node.data.trim()) node = nodes.nextNode();
+      const from = node && node.data.length - node.data.trimStart().length;
+      const all = painted.get(node)?.text;
+      if (!all?.startsWith(text) || node.data.slice(from, from + text.length).toLowerCase() !== text.toLowerCase()) continue;
+      const s = getComputedStyle(el, "::first-letter");
+      painted.get(node).text = all.slice(text.length);
+      found.set(node, { el, text, from, apart: outOfFlow(s) || margin(s, "Right") });
+    }
+    return found;
+  }
+
   function replaced(el) {
     for (let p = el; p; p = p.parentElement)
       if (exceptions.has(p) && !(p.matches("figure[data-chart]") && el.closest("figcaption"))) return true;
@@ -2818,7 +2910,8 @@
     if (!document.getElementById("ds-pptx-stand-ins"))
       document.head.insertAdjacentHTML(
         "beforeend",
-        "<style id=ds-pptx-stand-ins>[data-ds-pptx-before]::before, [data-ds-pptx-after]::after { content: none !important }</style>",
+        `<style id=ds-pptx-stand-ins>[data-ds-pptx-before]::before, [data-ds-pptx-after]::after { content: none !important }
+          [data-ds-pptx-initial][data-ds-pptx-initial][data-ds-pptx-initial]::first-letter { all: unset !important }</style>`,
       );
     const originals = [slide, ...slide.querySelectorAll("*")];
     const pending = [];
@@ -2844,15 +2937,29 @@
         pending.push({ el, which, stand });
       }
     }
+    for (const [node, { el, text, from }] of initials) {
+      const s = getComputedStyle(el, "::first-letter");
+      const stand = document.createElement("span");
+      for (const name of s) stand.style.setProperty(name, s.getPropertyValue(name));
+      stand.textContent = node.data.slice(from, from + text.length);
+      const row = { ...painted.get(node), text };
+      painted.set(stand, row);
+      painted.set(stand.firstChild, row);
+      words.add(stand);
+      pending.push({ el, which: "initial", stand, node, rest: from + text.length });
+    }
     if (pending.length) {
       // Stand-ins count as children to selectors like :first-child, nth-child
       // and :has(). Restore only changed declarations, not resolved layout
       // sizes: a flex item with width:auto must still be free to flex.
       const computed = (el) => new Map([...el.computedStyleMap()].map(([k, values]) => [k, values.join(", ")]));
       const before = originals.map(computed);
-      for (const { el, which, stand } of pending) {
+      for (const { el, which, stand, node, rest } of pending) {
         el.setAttribute(`data-ds-pptx-${which}`, "");
-        which === "before" ? el.prepend(stand) : el.append(stand);
+        if (node) {
+          node.data = node.data.slice(rest);
+          node.before(stand);
+        } else which === "before" ? el.prepend(stand) : el.append(stand);
       }
       const after = originals.map(computed);
       originals.forEach((el, i) => {
@@ -2918,6 +3025,7 @@
     clippedText = new WeakMap();
     raster = new WeakMap();
     words = new WeakSet();
+    initials = findInitials();
     const visible = visibleText();
     floats = [];
     prepare();

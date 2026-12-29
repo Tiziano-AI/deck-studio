@@ -22,11 +22,14 @@ the browser, for which element, and what became of it. It stayed as a picture, w
 simplified or was left out. If the audience would miss it, change the HTML and
 convert again. Expect that for text along a curve, masks, blended colors and
 filters, several shadows on one thing, a radial or layered gradient inside letters,
-vertical writing and moving parts, of which only the last state remains.
+vertical writing and moving parts, of which only the last state remains. Links to
+web pages, email addresses and other slides stay; any other, such as a phone
+number, becomes plain text.
 
 A number after an element, such as `(input 3)`, counts that kind of element on
-the slide in HTML order. Check prices, signs and punctuation where reading
-directions meet, and the space between labels where another font stands in.
+the slide in HTML order. A piece of a drawing has its place there instead. Check
+prices, signs and punctuation where reading directions meet, and the space between
+labels where another font stands in.
 
 The command also draws the finished file again in the browser and compares it with
 the page. Whatever an audience would see differently, for whatever reason, becomes a
@@ -66,7 +69,9 @@ Series run across, categories down, all in one unit. Give each series' heading c
 the color its series has in the drawing; in a pie or doughnut, which take one
 series, each category's heading cell. Write numbers as the deck's `lang` does, `4.8`
 in English and `4,8` in Italian, with the same unit throughout. Keep negative values
-out of pies and doughnuts. In the drawing, show only the table's names and values.
+out of pies and doughnuts. In the drawing, show only the table's names and, with a
+single series, its values; with several, PowerPoint draws a scale instead of a
+number on each bar.
 Everything else, such as the numbers along an axis, its title or a remark, goes into
 a caption above or below. Otherwise the drawing stays a drawing, and the report names
 the word or number in the way. The exporter checks both the chart and its editable
