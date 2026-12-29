@@ -578,7 +578,9 @@ function seat(text, frame, nameOf) {
   let wide = right - left;
   let wrap = true;
   if (text.paragraphs.some((p) => p.runs.some((run) => run.caps === "small"))) least *= 1.15; // PowerPoint's small capitals are larger than the browser's
-  if (most < least * 1.02) {
+  // Spread lines reach both edges of their box, so it keeps its width. Freezing their breaks would stop the spreading.
+  const spread = most < Infinity && text.paragraphs.some((p) => p.align === "just");
+  if (!spread && most < least * 1.02) {
     // When the tolerance is narrower than Office's advances, keep the browser's
     // breaks. Never freeze a bidi paragraph or split a word at a discretionary wrap.
     for (const p of text.paragraphs)
@@ -591,7 +593,7 @@ function seat(text, frame, nameOf) {
       wide = Math.max(wide, least * 1.02 + 1);
     }
   } else {
-    const room = Math.min(least * 0.02, (most - least) / 2);
+    const room = Math.min(least * (spread ? 0.003 : 0.02), (most - least) / 2);
     wide = clamp(wide, least + room, most - room);
   }
   const x = aligned === "r" ? right - wide : aligned === "ctr" ? (left + right - wide) / 2 : left;

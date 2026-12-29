@@ -283,11 +283,11 @@
   }).filter((item) => (item.w > 0 && item.h > 0) || item.preset === "line");
 
   // The fill, border and shadow of one box: usually one shape, plus a line for each side that differs.
-  function skin(el, s, r, alpha, clip = SLIDE) {
+  function skin(el, s, r, alpha, clip = SLIDE, bordered = true) {
     const cropped = !inside(r, clip, 0.5);
     const round = cornersOf(s, r);
     const sides = ["Top", "Right", "Bottom", "Left"].map((side) => {
-      const w = s[`border${side}Style`] === "none" ? 0 : px(s[`border${side}Width`]);
+      const w = !bordered || s[`border${side}Style`] === "none" ? 0 : px(s[`border${side}Width`]);
       return { w, style: s[`border${side}Style`], color: w ? color(s[`border${side}Color`], alpha) : null };
     });
     const seen = sides.filter((side) => side.color);
@@ -860,6 +860,9 @@
         line.left = Math.min(...line.chars.map((c) => c.left));
         line.right = Math.max(...line.chars.map((c) => c.right - Math.min(0, c.t.run.spacing)));
         line.width = line.chars.length ? line.right - line.left : 0;
+        // A justified line is as wide as its words before they were spread apart.
+        if (s.textAlign === "justify")
+          for (const c of line.chars) if (c.c === " ") line.width -= Math.max(0, c.right - c.left - c.t.space);
         if (line.soft) {
           const prev = lines[i - 1], endChar = prev.chars.at(-1);
           const hyphen = s.hyphens === "auto" && /\p{L}/u.test(endChar?.c ?? "") && /\p{L}/u.test(line.chars[0].c);
@@ -1792,9 +1795,10 @@
     const [gx, gy = gx] = gap;
     const over = [];
     const under = [];
+    const collapsed = s.borderCollapse === "collapse";
     // At a collapsed section border Chrome can leave half the stroke between
     // the header and the body. It is not a blank row.
-    const tolerance = s.borderCollapse === "collapse" ? Math.max(1.5, ...cells.map((cell) => {
+    const tolerance = collapsed ? Math.max(1.5, ...cells.map((cell) => {
       const style = getComputedStyle(cell);
       return Math.max(px(style.borderBottomWidth), px(style.borderTopWidth)) / 2;
     })) : 1.5;
@@ -1829,8 +1833,10 @@
       note(el, paintedCell ? "A cell needs its own picture" : "The cells do not line up in a grid", "Kept as editable text boxes and shapes instead of a table");
       return [...skin(el, s, box(el), ctx.alpha), ...children(el, s, { ...ctx, asBoxes: true, loose: true })];
     }
-    const own = within(skin(el, s, box(el), ctx.alpha), el, ctx.clip);
+    // Collapsed borders belong to the cells' grid. The table's own box paints only its background.
+    const own = within(skin(el, s, box(el), ctx.alpha, SLIDE, !collapsed), el, ctx.clip);
     under.push(...own);
+    const cutRound = s.overflowX !== "visible" && cornersOf(s, box(el)).some(Boolean);
     const columns = [...el.querySelectorAll(":scope > colgroup")].flatMap((group) =>
       group.children.length ? [...group.children].flatMap((col) => Array(col.span).fill([col, group])) : Array(group.span).fill([group]));
     // What is seen behind the words of a cell: its own paint, then that of its row, section and column.
@@ -1862,10 +1868,10 @@
     const side = (cell, name, first, last) => {
       // collapsed borders may be set on the cell, its row, its section or the table
       const list = [cell];
-      if (s.borderCollapse === "collapse") {
+      const outer = collapsed && (first || last);
+      if (collapsed) {
         const tr = cell.parentElement;
         const section = tr.parentElement;
-        const outer = (first && /Top|Left/.test(name)) || (last && /Bottom|Right/.test(name));
         const bottom = name === "Bottom";
         const end = cell.rowSpan ? tr.sectionRowIndex + cell.rowSpan - 1 : section.rows.length - 1;
         const row = bottom ? section.rows[Math.min(end, section.rows.length - 1)] : tr;
@@ -1874,7 +1880,7 @@
             (bottom && row.sectionRowIndex === section.rows.length - 1)) list.push(section);
         if (outer) list.push(el);
       }
-      return list
+      const line = list
         .map((layer) => {
           const ls = getComputedStyle(layer);
           const w = ls[`border${name}Style`] === "none" ? 0 : px(ls[`border${name}Width`]);
@@ -1886,6 +1892,9 @@
         })
         .filter((b) => b.color)
         .sort((a, b) => b.w - a.w)[0];
+      // A table that cuts its content to rounded corners also cuts off its own border's width of the line around it.
+      if (line && outer && cutRound) line.w -= px(s[`border${name}Width`]);
+      return line?.w > 0 ? line : undefined;
     };
     const grid = cells.map((cell, i) => {
       const cs = getComputedStyle(cell);
@@ -1971,7 +1980,9 @@
         }
       }
     }
-    if (painted.length && (px(s.borderTopLeftRadius) || (ctx.clip && trimmed(box(el), ctx.clip).some((radius) => radius > 2))))
+    const lined = grid.some((cell) => (!cell.row && cell.top) || (!cell.column && cell.left) ||
+      (cell.row + cell.rows === ys.length - 1 && cell.bottom) || (cell.column + cell.columns === xs.length - 1 && cell.right));
+    if ((painted.length || lined) && (cutRound || (ctx.clip && trimmed(box(el), ctx.clip).some((radius) => radius > 2))))
       note(el, "rounded table corners", "PowerPoint tables have square corners");
     const result = {
       kind: "table",

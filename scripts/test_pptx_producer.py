@@ -978,6 +978,14 @@ class NativeProducerIntegrationTests(unittest.TestCase):
                 <div style="width:400px;border-radius:40px;overflow:hidden"><p style="margin:0;height:100px;border:4px solid red;background:gold">Lid</p></div>
                 <div style="width:400px;border-radius:40px;overflow:hidden"><table style="border-spacing:0;width:400px;height:80px;background:#abcdef"><tr><td>Ground</td><td>only</td></tr></table></div>
                 <div style="width:400px;border-radius:40px;overflow:hidden"><table style="border-spacing:0;width:400px"><tr><td>Painted</td><td style="background:red">cell</td></tr></table></div>""",
+            "edges": """<style>#e table{border-collapse:collapse;border:2px solid #dd0000;border-radius:14px;overflow:hidden;width:400px}</style>
+                <div id="e"><table><tr><td style="border-bottom:2px solid #0000dd">Cut</td></tr><tr><td style="border-bottom:2px solid #0000dd">off</td></tr></table>
+                <table><tr><td style="border:6px solid #00aa00">Wider</td></tr><tr><td style="border:6px solid #00aa00">line</td></tr></table></div>""",
+            "spread": """<div style="columns:2;column-gap:40px;width:840px;text-align:justify;font:24px/1.5 Arial"><p style="margin:0">Full-corridor construction
+                emits an estimated 1.18 million tonnes, dominated by tunnel linings and bridge steel. Requiring blended cement cuts upfront carbon by a third, and
+                electrified trains displace 1.9 million annual regional flights alongside a drop in urban fumes along the approach ramps.</p></div>
+                <p style="width:400px;text-align:justify;font:24px/1.3 Arial">Full-corridor construction emits an estimated 1.18 million tonnes, dominated by
+                tunnel linings and bridge steel. Requiring blended cement cuts upfront carbon by a third.</p>""",
             "chart": chart,
             "palette": """<figure data-chart="column" style="margin:0;width:900px;height:400px;background:#112233;color:white"><svg width="900" height="400"></svg>
                 <table hidden><tr><th>Plan</th><th style="color:#5fe0c5">A</th>""" + "".join(f"<th>{name}</th>" for name in "BCDEFGHI") +
@@ -1043,6 +1051,19 @@ class NativeProducerIntegrationTests(unittest.TestCase):
                 self.assertIsNotNone(shape.find("p:spPr/a:prstGeom[@prst='roundRect']", ns))
             [square] = [note for note in report["slides"][list(cases).index("corners")]["notes"] if note["what"] == "rounded table corners"]
             self.assertEqual(square["elements"], ['<table> "Paintedcell" (table 2)'])
+        with self.subTest("a table cut to round corners loses its own border's width of the line around it"):
+            cut, wider = slides["edges"].findall(".//a:tbl", ns)
+            self.assertNotIn("DD0000", colors(slides["edges"]))
+            self.assertEqual([[c.tag[-3:] for c in cell.find("a:tcPr", ns) if colors(c)] for cell in cut.iterfind(".//a:tc", ns)], [["lnB"], ["lnT"]])
+            widths = [{c.tag[-1]: int(c.get("w")) for c in cell.find("a:tcPr", ns) if colors(c)} for cell in wider.iterfind(".//a:tc", ns)]
+            outer, inner = 4 * 6350, 6 * 6350
+            self.assertEqual(widths, [{"L": outer, "R": outer, "T": outer, "B": inner}, {"L": outer, "R": outer, "T": inner, "B": outer}])
+            [square] = [note for note in report["slides"][list(cases).index("edges")]["notes"] if note["what"] == "rounded table corners"]
+            self.assertEqual(square["elements"], ['<table> "Widerline" (table 2)'])
+        with self.subTest("spread lines keep the width of their column, and break by themselves"):
+            boxes = [n for n in slides["spread"].iterfind(".//p:sp", ns) if n.find(".//a:pPr[@algn='just']", ns) is not None]
+            self.assertEqual([round(int(n.find(".//a:ext[@cx]", ns).get("cx")) / 6350) for n in boxes], [400, 400, 400])
+            self.assertEqual(slides["spread"].findall(".//a:br", ns), [])
         with self.subTest("a chart keeps its card, its room and the colors asked for"):
             card = next(n for n in slides["chart"].iterfind(".//p:sp", ns) if n.find("p:spPr/a:solidFill", ns) is not None)
             self.assertEqual(colors(card.find("p:spPr/a:solidFill", ns)), ["112233"])
