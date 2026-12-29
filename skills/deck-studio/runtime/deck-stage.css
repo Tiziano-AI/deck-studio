@@ -157,7 +157,7 @@ body[data-web-slides-studio] {
   }
 
   html,
-  body {
+  body[data-web-slides-studio] {
     position: static;
     width: 1920px;
     height: auto;

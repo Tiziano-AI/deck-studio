@@ -286,6 +286,14 @@ test("touch links remain reachable; unobstructed background taps navigate; reduc
   assert.ok(Number.parseFloat(await page.locator(".slide.active").evaluate((el) => getComputedStyle(el).transitionDuration)) < 0.001);
 });
 
+test("printing from the browser gives one page per slide", async t => {
+  const { browser, url } = await fixture(t, { count: 4 });
+  const page = await browser.newPage();
+  await page.goto(url);
+  const pdf = await PDFDocument.load(await page.pdf({ preferCSSPageSize: true, printBackground: true }));
+  assert.deepEqual(pdf.getPages().map(sheet => sheet.getSize()), Array(4).fill({ width: 1440, height: 810 }));
+});
+
 test("shared capture waits for slow images and final transition frames; binds inline/local resources", async (t) => {
   await using browser = await launchBrowser();
   for (const local of [false, true]) {
