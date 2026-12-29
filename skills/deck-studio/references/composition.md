@@ -1,15 +1,15 @@
-# Composition and visual judgment
+# Composition: turning the argument into slides
 
-Use this to turn an argument into slide surfaces or diagnose a deck that reads
-poorly despite technically correct layout. Template choice is only one input.
+Read this before building the first slide, and again when a deck reads poorly
+although nothing is technically broken.
 
 ## Give each slide a job and a dominant relationship
 
 The slide's job may be to establish a fact, explain a mechanism, compare viable
 options, show change, orient a section, or invite an exercise. Choose the visual
 form from that relationship: a timeline for sequence, aligned columns for
-comparable alternatives, an annotated chart for quantitative evidence, a diagram
-for a mechanism, or a large image when a specific thing must be seen.
+comparable alternatives, an annotated chart for quantities, a diagram for a
+mechanism, a large image when a specific thing must be seen.
 
 Make the intended first read evident through scale, position and contrast. The
 headline gives the point, the dominant visual or evidence carries it, and
@@ -24,74 +24,88 @@ for its budget. Where the audience compares amounts, follows a mechanism or
 needs to recognize a real thing, draw that directly, in the deck's own colors
 and lettering, and let the slide be plainer.
 
-## Density depends on use
+## Density and type size
 
 A speaker-led slide can reveal one idea at a time and leave explanation to
 speech. A reading slide needs the claim and its evidence together, and the
-implication when the reader would not draw it.
-High density can be excellent if the hierarchy and reading order stay clear;
-sparse slides can fail a costly decision when the evidence is missing.
+implication when the reader would not draw it. High density can be excellent if
+the hierarchy and reading order stay clear; a sparse slide fails a costly
+decision when the evidence is missing.
 
-Use a limited typographic hierarchy, stable alignment and consistent spacing
-to help a reader distinguish argument from detail. Give tables and charts enough
-room for labels at the intended viewing size. If content does not fit, first
-remove redundancy, redistribute emphasis or split a compound slide without
-losing its sequence. Shrinking everything disguises a structural problem.
-Removing a qualification to fit is a semantic change and must update the source
-within the user's authority. Stating a qualification once, where it applies, is
-not removing it.
+On the 1920×1080 stage, text a room must read is at least about 28 px, and text
+read at a desk about 24 px, labels and chart text included. Only a source line
+that nobody needs from their seat may be a little smaller. The check warns
+under 24 px and fails under 16; passing it doesn't make text comfortable. Use few type sizes, stable
+alignment and consistent spacing, so the reader can tell argument from detail.
 
-## Visual direction and rhythm
+If content does not fit, first remove redundancy, redistribute emphasis or split
+a compound slide without losing its sequence. Shrinking everything disguises a
+structural problem. Removing a qualification to fit changes the meaning, so
+change it in the source first, if that is yours to change. Stating a
+qualification once, where it applies, is not removing it.
 
-A concrete direction is traced to its subject, as the
-[skill's direction steps](../SKILL.md#compose-for-the-real-material) describe:
-a kitchen-hygiene course might color each food group as the kitchen's chopping
-boards already do, while a festival's sponsor pitch might set stage times in the
-running-order grid the festival prints and give each light slide one act at
-poster scale. Restrained typography and high information density can carry
-authority; a cinematic crop and generous silence can make a reveal memorable.
-Neither is universally better. A sparse slide is a few elements at full
-strength, held by scale, proportion, framing or an area of color, not small copy
-left on an empty page.
+## Direction and rhythm
+
+A concrete direction is traced to its subject: a kitchen-hygiene course might
+color each food group as the kitchen's chopping boards already do, while a
+festival's sponsor pitch might set stage times in the running-order grid the
+festival prints and give each light slide one act at poster scale. Restrained
+typography and high information density can carry authority; a cinematic crop and
+generous silence can make a reveal memorable. Neither is universally better. A
+sparse slide is a few elements at full strength, held by scale, proportion,
+framing or an area of color, not small copy left on an empty page.
 
 Lettering carries a subject as much as color does, and a safe system sans is a
-choice too. HTML can ship a licensed font file beside the deck. The PowerPoint
-file does not embed its faces and shows each only where it is installed, so
-choose among those its recipients have for the one nearest the direction, and
-name it on delivery
-([native PowerPoint](native-pptx.md#inspect-what-the-recipient-gets)).
+choice too. Ship a licensed font file beside the deck
+(the PowerPoint [carries it along](powerpoint.md#typefaces) if its license allows
+editing). Check that the face has
+the letters the deck's language needs.
 
 Let rhythm follow the argument: a section change may need a pause; a comparison
-needs stable structure; a sequence may reuse a layout so the changing element
-is unmistakable. Repetition is useful when it teaches how to read the deck.
+needs stable structure; a sequence may reuse a layout so the changing element is
+unmistakable. Repetition is useful when it teaches how to read the deck.
 Variation earns its place when the slide's job changes. Decorative gradients,
-badges, blobs and cards should not replace hierarchy, data semantics or brand.
+badges, blobs and cards should not replace hierarchy, the meaning of the data or
+the brand.
 
-Color must work beyond hue alone. Pair risk or category colors with labels,
-symbols or position. Use motion to stage comprehension, not to conceal the
-static page required by PDF. Check the captured state when a meaningful reveal
-or animation is present.
+Color must work beyond hue alone: pair risk or category colors with labels,
+symbols or position, and keep enough contrast. Use motion to stage
+understanding, and make sure the slide says everything once it stops, because
+the PDF and the PowerPoint show only that state.
 
-## Inspect the actual experience
+## Images, charts and diagrams
 
-Read the deck in order, including headline transitions, to test whether the
-argument survives without your working context. Inspect every slide at the
-intended size, not only a contact-sheet thumbnail. Check navigation, dense
-evidence, crops, source labels, font loading and consistent visual meaning.
-Phone letterbox screenshots establish scaling, not mobile-native readability.
+| Role | Typical form | What it owes the audience |
+| --- | --- | --- |
+| Evidence | Product screenshot, chart, photograph, excerpt | The real thing, with its source, date, scale and context. Never present a generated exhibit as observed. |
+| Explanation | Diagram, workflow, annotated visual | True relationships, with simplifications labeled. |
+| Atmosphere | Photograph, texture, illustration | Support for the direction without implying a fact nobody observed, and without hurting readability. |
+| Identity | Logo, product image, brand color | The original file in its real proportions, not an approximation. |
 
-Reject accidental clipping, overlap, unreadable labels, generic chrome without
-a purpose, internal process language in the audience's frame and changed claims
-disguised as visual polish. A deliberate full bleed is not accidental: mark the
-purely graphic element that runs past the edge with `data-bleed`
-([rendered QA](rendered-qa.md#declared-bleeds) defines what qualifies); text
-never bleeds. A source comparison is necessary because a beautiful
-render can still omit the user's qualification or reverse a comparison.
+An image with two roles owes both. A generated illustration can explain an idea;
+it can't show that a feature, a customer's result or an event exists.
 
-Record the actual visual rationale and remaining trade-off in the acceptance
-record. Do not manufacture a defect to fill the weakness field: an intended
-trade-off such as reading density versus stage impact is useful when real.
-The user can choose taste; the producing agent remains responsible for obvious
-usability and fit defects. [Visual acceptance](visual-acceptance.md) owns the
-byte-bound record, while [rendered QA](rendered-qa.md) explains mechanical
-signals that inform this judgment.
+Start from the person's original or the asset's owner. Make every variant from
+that original, not from the last variant, or identity and facts drift. Draw
+diagrams, charts and icons as inline SVG or HTML rather than as generated
+pictures. Respect usage rights: cropping a private source doesn't make it safe
+to show. Keep a short note of where each asset came from and what was changed,
+beside the source and not in the audience's files; put a credit on the slide
+where one is owed.
+
+Crop around the slide's argument, and don't crop away a date, an axis, a
+disclaimer or the context that would change what the evidence says. If a detail
+is too small, show a marked enlargement instead of an unreadable whole screen.
+`object-fit: cover` often suits atmosphere; evidence and logos usually need
+their whole shape. Look at the placed result at slide size for contrast,
+compression, cut faces and transparent edges.
+
+Charts need units, comparable scales, a baseline and a period wherever those
+affect the reading. Diagrams need a clear order of labels and connectors nobody
+can misread. Give every image and drawing that carries meaning a short text
+alternative.
+
+Fixed slides scale down on a phone; they don't reflow. If people will read on
+one, or need captions, transcripts or assistive reading, plan for that
+([W3C's advice](https://www.w3.org/WAI/teach-advocate/accessible-presentations/))
+or choose [another kind of file](artifact-routing.md).

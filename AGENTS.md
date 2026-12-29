@@ -1,46 +1,97 @@
-# Deck Studio engineering
+# Working on Deck Studio
 
-Start with [README.md](README.md), [VISION.md](VISION.md) and [ARCH.md](ARCH.md).
-This repository owns the skill, local HTML/PDF/native-PPTX producer and optional
-audience gateway. Native hosts own plugin installation; a source change is not
-an installed update or a hosted deployment. Planned, not-started work lives in
-[PLAN.md](PLAN.md); keep it to items still owed and remove each one when it
-ships or is dropped.
+Start with [README.md](README.md) for what it is and [ARCH.md](ARCH.md) for how it
+fits together. [PLAN.md](PLAN.md) holds only work still owed: remove an item when
+it ships or is dropped.
 
-## Product boundaries
+## Boundaries
 
-- Ordinary local deck delivery includes HTML, PDF and native editable PPTX.
-  Preserve one meaning source and inspect each format through its documented
-  production path; mechanical checks do not establish visual acceptance.
-- Keep the canonical doctrine in `DECKS.md` and its packaged copy identical.
-  Author skill behavior at `skills/deck-studio/SKILL.md` and its references,
-  never in an installed plugin cache. Keep `SKILL.md` within 8,000 bytes: when
-  a message names the skill, Codex drops the rest. The product validator
-  enforces it.
-- Use the package-owned, exact-version sandboxed browser through its shared
-  launcher. Installation and recovery follow `docs/DISTRIBUTION.md`; do not
-  add another browser-selection route or bypass an OS-policy refusal.
-- The gateway and local authoring are separate consumers. Library publication,
-  audience grants, credentials and deployment must each be in scope;
-  consult `docs/HOSTED_DEPLOYMENT.md` and the packaged publishing guide.
-- Keep private host paths, operational incidents, security approvals, runtime
-  captures, libraries and secrets outside this public source repository.
-  Product documentation describes portable behavior, not a private fleet.
+- A deck is delivered as HTML, PDF and editable PowerPoint, from one source of
+  meaning and one HTML page. A passing tool never establishes that a deck looks
+  good; somebody has to look.
+- Write the skill in `skills/deck-studio/SKILL.md` and `references/`, never in an
+  installed copy. Each rule lives in one guide. `SKILL.md` stays within 8,000
+  bytes: when a message names the skill, Codex gives the model no more than that.
+- Steps 1–5 of the skill, and the paragraphs of `composition.md` on figures,
+  sparse slides and lettering, won blind comparisons in this wording. Change them
+  only with a new comparison. Adding conditions about what a deck should say was
+  tried twice and crowded the slides.
+- The tools start only the package's own browser, through `browser_runtime.mjs`,
+  with its sandbox on. Don't add another route or a way around a refusal.
+- `delivery_profile.mjs` is part of every stored proof, byte for byte
+  ([why](ARCH.md#proof-is-tied-to-bytes)). Change it only when the rules it holds
+  must change, and tell gallery owners what it costs them.
+- Making decks and running a gallery are separate. Publishing a deck, granting
+  access, using a credential and deploying each need their own permission.
+- This repository is public. Keep out private paths, incidents, approvals,
+  captures, libraries and secrets, and describe the product, not one person's
+  computers.
 
-## Changes and validation
+## Change it
 
-Use English for source, documentation and commits. Run
-`python3 scripts/validate_product.py` and `git diff --check`; the README's
-Development section owns the additional gates for the behavior changed.
-Check touched Markdown links and table structure. Use Biome, not ESLint, for
-JavaScript/TypeScript linting and formatting when needed.
+English for source, documents and commits. Biome, not ESLint, for JavaScript.
+Work in the saved checkout on its current branch and keep other people's changes.
+Check the links and tables in any Markdown you touch; the source check resolves
+the links inside the skill, not their `#anchors`.
 
-Work in the saved checkout on its current branch, preserving other writers'
-changes. Inspect the complete outgoing history, not only its final tree.
-Do not include private recovery refs or bundles in a push.
+After every change:
 
-`origin` is public. One explicit approval can cover the specified pushes, tag,
-catalog pins and installations. Check coverage for each under the shared
-[release convention](https://github.com/Tiziano-AI/plugins/blob/main/AGENTS.md#release-convention);
-do not reopen completed publications. Shipping changes under `skills/` requires
-a new plugin version. A plugin release alone does not authorize a deployment.
+```bash
+python3 scripts/validate_product.py
+git diff --check
+```
+
+Then the tests of what you changed. Those marked * need a prepared package
+(`setup_runtime.mjs --install`), named in
+`DECKS_TEST_SKILL_ROOT=/absolute/prepared/deck-studio`.
+
+| Changed | Run |
+| --- | --- |
+| Source checks, deck validation | `python3 -m unittest scripts/test_validate_product.py scripts/test_validate_deck.py` |
+| Packaging, library, admission | `python3 -m unittest scripts/test_release_admission.py scripts/test_packaging_atomic.py scripts/test_proof_identity.py` * |
+| Setup | `node --test scripts/test_setup_runtime.mjs` |
+| Slide runtime, check, PDF | `node --test scripts/test_runtime.mjs` * |
+| PowerPoint | `DECKS_TEST_NATIVE_PPTX=1 DECKS_TEST_NATIVE_RENDER=1 python3 -m unittest scripts/test_pptx_producer.py` * |
+| Gallery (Node 26 only) | `npm test --prefix publisher/static-server` |
+| What the check and the gallery share | `node --test scripts/test_delivery_profile.mjs scripts/test_delivery_gateway.mjs scripts/test_viewer_gateway.mjs` * |
+
+A new or changed style is finished when somebody has looked at every slide in
+Chrome, in Safari and on Linux. Each has shown faults the other two didn't.
+
+Changing a guide changes what agents do. Before a release that rewrites one, have
+the same requests made with the old and the new text and compared by somebody who
+doesn't know which is which.
+
+## Refresh what is pinned
+
+At every release:
+
+- **Browser.** Move to Chrome for Testing's current Stable when it is newer than
+  the pin; never back. Read that version's official metadata, which must still
+  offer macOS and Linux on both x64 and ARM64. Change version, address and digest
+  together in `browser_contract.mjs`, then render and export real decks and
+  compare.
+- **Node.js.** The minimum versions are security floors. Read Node's
+  vulnerability posts as well as its release index, which has missed one. A new
+  major version is refused until its floor has been reviewed. The floors stand in
+  the two `package.json` files, setup's `runtime_check.mjs` and
+  `setup_runtime.mjs`, the gallery's `node-floor.mjs` and `cli.mjs`, `plugin.json`, README and the install guide.
+- **npm packages.** Latest stable. `npm audit` sees neither the browser nor what
+  Playwright bundles inside `playwright-core`; compare the packages in its
+  license files with the published advisories.
+
+## Release
+
+`origin` is public. One explicit approval can cover the pushes, tag, catalog pins
+and installations it names; check each against the shared
+[release convention](https://github.com/Tiziano-AI/plugins/blob/main/AGENTS.md#release-convention),
+and don't repeat one already done. Read the whole outgoing history, not only the
+final tree, and leave private recovery refs and bundles out of it.
+
+Anything changed under `skills/` needs a new plugin version. The version stands
+in `plugin.json`, `.claude-plugin/plugin.json` and the packages' `package.json`
+and lock files. A pushed commit, an installed plugin, a deployed gallery and a
+published deck are four different things: say which of them happened.
+
+The shared catalog links to `docs/DISTRIBUTION.md#prepare-the-selected-package`.
+Keep that file and heading, or change both repositories together.

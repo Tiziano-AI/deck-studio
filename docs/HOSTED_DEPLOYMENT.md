@@ -1,110 +1,88 @@
-# Hosted gateway deployment
+# Host a gallery
 
-This guide covers building and operating the optional gateway with persistent
-storage. Authoring, release admission and audience commands remain in the
-[publishing guide](../skills/deck-studio/references/publishing.md). A local deck
-is complete without this deployment. Building or pushing source deploys nothing.
+The gallery is an optional web server for finished decks. It shows public decks
+to everybody and opens a private collection to people who hold a viewing key.
+This guide is for whoever runs it: build it, give it storage, put it online, keep
+it safe. Making decks doesn't need it, and publishing one is in the
+[publishing guide](../skills/deck-studio/references/publishing.md).
+[ARCH.md](../ARCH.md) explains why it is built this way.
 
-## Image and build context
+You need Node.js 26.x (26.15.1 or later), Python 3.9 or later, HTTPS in front of
+it, and storage that survives a restart. Run one gallery process per library.
 
-The Dockerfile contains Node 26 (at least 26.15.1), Python 3 with its standard
-library, gateway/UI source, the canonical admission modules and the shared
-delivery profile. Python verifies proof produced elsewhere; the server does not
-render or perform visual review. There is no npm dependency installation,
-Playwright, Chromium, template collection, Git checkout, policy or artifact
-library in the image. The process runs as `node`, UID/GID 1000.
-`server.mjs`, the access CLI and the image build all refuse a Node outside the
-26.x line or older than 26.15.1. The error code is `unsupported_node`, except on
-releases too old to have Node's SQLite module, where loading fails first. Check
-what the moving `node:26-bookworm-slim` tag carries now with
-`docker run --rm --pull=always node:26-bookworm-slim node --version`.
+## What it stores
 
-Build from a reviewed source commit. The source exporter creates a clean build
-context without Git metadata, installed dependencies or runtime data. It reads
-the working tree, so use a stable source snapshot rather than exporting while
-another writer changes it. Run the source/export checks and review the exact
-context before sending it to a builder. Keep artifact libraries, policy and
-secrets outside it.
+```text
+library/
+  .incoming/                 uploads on their way in, never shown
+  decks/<deck>/<release>/    finished releases, never changed
+policy.sqlite                which release is shown, who may see it, keys, sessions
+```
 
-From that accepted source snapshot, choose a new absolute export path:
+The library and the policy file are separate on purpose, and the policy file
+stays outside the library. Losing the first loses decks; losing the second loses
+who may see them. Neither belongs in a container image or in a plugin's folder.
+
+## Try it on this computer
+
+From a checkout, with absolute paths of your own:
 
 ```sh
-python3 scripts/export_public_source.py --out "$EXPORT"
-# These are generated deployment inputs in the export, not new source owners.
-cp "$EXPORT/publisher/static-server/.dockerignore" "$EXPORT/.dockerignore"
+mkdir -p /absolute/gallery/library
+node publisher/static-server/src/cli.mjs policy init \
+  --db /absolute/gallery/policy.sqlite --library-root /absolute/gallery/library
+
+export DECKS_LIBRARY_ROOT=/absolute/gallery/library
+export DECKS_POLICY_PATH=/absolute/gallery/policy.sqlite
+export DECKS_MANAGEMENT_TOKEN="$(openssl rand -hex 32)"
+node publisher/static-server/src/server.mjs
+```
+
+It listens on `http://127.0.0.1:3000`. `policy init` makes an empty policy: no
+deck is shown and no key exists until you say so. It never overwrites one. Don't
+run it to repair a missing or damaged policy: the gallery refuses to start
+without a good one because an invented policy could open or close decks nobody
+decided about.
+
+## Settings
+
+| Variable | Value |
+| --- | --- |
+| `DECKS_LIBRARY_ROOT` | The library folder. The image uses `/data/library`. |
+| `DECKS_POLICY_PATH` | The policy file. The image uses `/data/policy/policy.sqlite`. |
+| `DECKS_MANAGEMENT_TOKEN` | A long random secret, at least 32 characters. It controls everything; no viewing key can. |
+| `DECKS_ORIGIN` | The exact public address, such as `https://decks.example.com`. Required in production, and HTTPS there. |
+| `NODE_ENV` | `production` online (the image sets it). |
+| `HOST`, `PORT` | Where it listens: `127.0.0.1` and 3000 on a computer, `0.0.0.0` and 3000 in the image. |
+| `DECKS_SITE_TITLE` | The gallery's name. Optional. |
+| `DECKS_ADMISSION_PYTHON` | The Python to use, if not `python3`. Optional. |
+
+Give secrets through your provider's secret store, not in arguments, images,
+addresses or logs. The token is read at startup, so a changed one takes effect,
+and the old one stops working, only when the process is replaced.
+
+## Build the image
+
+Build from a commit you have reviewed, unpacked into a new folder outside the
+checkout. That leaves out Git history, local files and anything uncommitted.
+
+```sh
+mkdir "$EXPORT"
+git archive "$COMMIT" | tar -x -C "$EXPORT"
 docker build --platform linux/amd64 \
   -f "$EXPORT/publisher/static-server/Dockerfile" \
   -t decks-gateway:candidate "$EXPORT"
 ```
 
-`EXPORT` must name a new directory outside the source checkout. The context is
-the **export root**, not `publisher/static-server`: the gateway imports canonical
-modules from the skill. Docker ignores a subdirectory `.dockerignore` for a root
-context, hence the explicit copy. The allowlist filter further restricts image
-inputs; review the context before uploading it to Railway. Keep the
-accepted source commit, base-image digest and resulting image ID with release
-evidence. A later rebuild of the moving Node 26 tag is a new artifact to qualify.
+The context is the repository's root, because the server shares its checks with
+the skill; the `.dockerignore` there lets in only the files the server needs. The
+image holds Node, Python and the server, runs as user 1000, and has no browser,
+no deck tools, no library and no secret. Keep the commit and the image's id: the
+base tag moves, so building again later makes a different image to test.
 
-## Railway service configuration
+## Prepare its storage
 
-For Railway source deployment, upload only the reviewed export, with the canonical
-`.dockerignore` copied to its root. Keep the export root as the build context;
-do not scope the service root to `publisher/static-server`. Select the nested
-Dockerfile with the service variable
-`RAILWAY_DOCKERFILE_PATH=publisher/static-server/Dockerfile`, as described in
-Railway's [Dockerfile documentation](https://docs.railway.com/builds/dockerfiles).
-
-Configure the service through Railway's native settings or API. These values are
-installation configuration, not a `railway.json` recipe or a product-owned IaC
-framework. Resolve the exact account, project, environment, service, domain and
-volume before changing them. For this uploaded-source recipe, the intended native
-configuration is:
-
-| Setting | Required value |
-|---|---|
-| Root-directory override (`rootDirectory`) | Unset (`null`); upload the export root |
-| Source override (`source`) | Unset (`null`); no legacy repository or image override |
-| Start-command override (`startCommand`) | Unset (`null`); use the Dockerfile's exec `CMD` |
-| Config-file selector (`railwayConfigFile`) | Unset (`null`); no `railway.json` |
-| `RAILWAY_DOCKERFILE_PATH` service variable | `publisher/static-server/Dockerfile` |
-| Replicas | `1` |
-| Durable volume mount | `/data` |
-| Healthcheck path | `/healthz` |
-| Healthcheck timeout | `120` seconds |
-| Restart policy | `ON_FAILURE`, maximum retries `3` |
-
-Read back the applied native configuration before deployment; an uploaded file
-does not establish that the provider selected it. Confirm the build uses the
-custom Dockerfile and the process uses its command. The gateway must listen on
-the provider's `PORT`. The expected health response is HTTP 200 with
-`{"ok":true}` from `GET /healthz`, including a probe whose Host is
-`healthcheck.railway.app`. That endpoint checks policy availability before the
-audience-host restriction; do not broaden the public origin or send a management
-bearer to make the probe pass. Native configuration and a passing healthcheck
-do not establish hosted audience acceptance.
-
-## Storage and explicit initialization
-
-Use one durable mount at `/data`, one gateway writer and one library writer
-protocol. Keep immutable artifacts and audience policy separate:
-
-```text
-/data/
-  library/
-    .incoming/                 # unselected transfer staging, never audience data
-    decks/<deck>/<release>/    # complete immutable bundles
-    catalog.json              # generated operator index, not an access policy
-  policy/policy.sqlite         # current selections, keys, grants and sessions
-```
-
-Configure the mount directories for UID/GID 1000 before starting the gateway.
-The mounted filesystem replaces image-directory ownership; a Dockerfile `chown`
-does not fix a provider volume. Verify actual reads, SQLite writes and journal
-creation as the runtime user. Do not make the database world-writable, run the
-gateway as root to hide an ownership problem, or store a database in the image.
-
-Initialization is an explicit one-off operation on a new destination. With a
-local Docker volume named by `VOLUME`, prepare directories and initialize:
+The image expects one volume at `/data`, writable by user 1000. For a new volume:
 
 ```sh
 docker run --rm --user 0 --mount "type=volume,src=$VOLUME,dst=/data" \
@@ -115,158 +93,100 @@ docker run --rm --mount "type=volume,src=$VOLUME,dst=/data" \
   policy init --db /data/policy/policy.sqlite --library-root /data/library
 ```
 
-Use the ownership command only for a new, task-owned volume, not recursively on
-existing shared storage. Policy initialization creates an empty store exclusively
-and refuses to overwrite one. It grants no audience access. Missing or corrupt
-policy must refuse startup; do not add startup auto-init, fallback grants or a
-pre-deploy initializer. Railway mounts volumes at runtime, not during image build
-or pre-deploy commands.
+Run the first only on a volume that is new and yours: it changes the owner of
+everything inside. If the server can't write later, repair the ownership; don't
+run it as root or open the file to everybody.
 
-Runtime configuration:
+## On Railway
 
-| Setting | Value or source |
-|---|---|
-| `DECKS_LIBRARY_ROOT` | `/data/library` |
-| `DECKS_POLICY_PATH` | `/data/policy/policy.sqlite` |
-| `DECKS_ORIGIN` | Exact authorized external HTTPS origin |
-| `DECKS_MANAGEMENT_TOKEN` | New independent high-entropy bearer, provided privately |
-| `NODE_ENV`, `HOST` | `production`, `0.0.0.0` (image defaults) |
-| `PORT` | Provider-assigned port, or image default 3000 |
-| `DECKS_SITE_TITLE`, `DECKS_SITE_BRAND` | Optional installation identity |
+Upload the unpacked folder as the source and keep its root as the build context.
 
-Use distinct credentials for management and viewers. Pass
-secrets through private environment/secret input, not arguments, source, image
-build arguments, URLs, screenshots or logs. No startup step creates viewer keys.
+| Setting | Value |
+| --- | --- |
+| Root directory, source, start command, config file | Not set |
+| Variable `RAILWAY_DOCKERFILE_PATH` | `publisher/static-server/Dockerfile` |
+| Replicas | 1 |
+| Volume | mounted at `/data` |
+| Health check | `/healthz`, 120 seconds |
+| Restart | on failure, 3 times |
 
-The gateway reads `DECKS_MANAGEMENT_TOKEN` when the process starts, so
-replacing the stored Railway variable does not revoke a running bearer until a
-deployment replaces the process.
+Read these back from Railway before deploying: an uploaded file doesn't show what
+the service selected. `/healthz` answers `{"ok":true}` to any host name, so the
+health check needs no change to `DECKS_ORIGIN`. It says the policy can be read,
+not that people can see their decks. A volume there can't be shared by two
+running deployments, so a new version means a short interruption.
 
-## Transfer and immutable promotion
+## Add a release from another computer
 
-Transfer only an already admitted v3 bundle to a unique, previously absent
-directory below `/data/library/.incoming/`. It must share the destination
-filesystem and remain outside `decks/`. Directory upload is not an atomic
-transaction; never upload directly into the final immutable path.
-
-After transfer, run the image's canonical `release_store.promote_release`
-function against that staged directory and `/data/library`. It admits the hosted
-copy, acquires the library lock, rechecks bytes and the destination, renames the
-complete bundle and replaces the generated catalog atomically. Do not replace
-this with a second validator or an unchecked SFTP rename. The Python module path
-is `/app/skills/deck-studio/scripts`; the image contains its full import closure.
-No token or audience policy is needed for byte promotion.
-
-For example, on an isolated Docker volume with a completed `NAME` transfer:
+Upload the whole release folder into a new folder directly inside the library's
+`.incoming/`, never into `decks/`: an upload can stop halfway. Then promote it
+where the library is, with the image's own tools:
 
 ```sh
-docker run --rm --mount "type=volume,src=$VOLUME,dst=/data" \
-  -e PYTHONPATH=/app/skills/deck-studio/scripts decks-gateway:candidate \
-  python3 -c 'import json, sys; from pathlib import Path; from release_store import promote_release; print(json.dumps(promote_release(Path(sys.argv[1]), Path(sys.argv[2]))))' \
-  /data/library/.incoming/NAME /data/library
+python3 /app/skills/deck-studio/scripts/release_store.py promote \
+  /data/library/.incoming/NAME --library-root /data/library
 ```
 
-For hosted execution, invoke the same modules in the running qualified image
-through the provider's native command transport, with explicit target IDs.
+It checks every file again, then moves the complete folder into place in one
+step. `already_present` means the same release was there already; different files
+under the same id are refused. Promoting shows the deck to nobody: select it with
+the [publishing guide](../skills/deck-studio/references/publishing.md#select-it-and-choose-who-sees-it).
 
-An identical existing bundle is a successful retry; a reused identity with
-different bytes is a conflict, never an overwrite. A failure after promotion can
-leave a complete release with a stale catalog; inspect the reported result and
-retry the same bytes to repair that derived index. Preserve unknown staging or
-partial destinations for their owner's recovery, rather than deleting them.
-Atomic visibility does not promise crash durability against every storage fault.
+With Railway's command line, a volume path starts at the volume's root, so
+`/library/.incoming/NAME` is `/data/library/.incoming/NAME` inside. After an
+upload that may have failed, look at what is there before sending it again, and
+leave folders you don't recognize to their owner.
 
-Railway CLI supports volume-file upload to a mounted service with an active
-deployment. Paths are relative to the volume root; `/library/.incoming/NAME`
-maps to `/data/library/.incoming/NAME`. Avoid a trailing slash on a new directory
-destination and inspect its resulting shape. Existing directories may acquire
-an extra basename; after uncertain upload, inspect the actual tree and digests
-before retrying. A transport receipt is not admission or promotion.
+## Before people use it
 
-Only after promotion does the management API select the release. It re-runs
-canonical admission against the hosted bytes before its SQLite transaction.
-Helper failure, changed proof or a different delivery profile must retain the
-previous selection and grants. Selection of a new deck starts private and
-unassigned; replacement preserves that deck's existing audience. Packaging and
-catalog reconstruction do not change either.
+Test the running service, in a browser, as each kind of visitor:
 
-## Replacing an existing service
+- Anybody: the public page and a public deck work without a key. A private deck,
+  and every file of it, doesn't.
+- Two keys with different decks: each opens only its own, and neither reaches the
+  other's by its address. Signing in, changing the key and signing out work.
+- An open page stops working after its key is revoked or its deck is taken away.
+- No visitor can open an earlier release, a manifest, the proof or anything under
+  `/api/`, not even with an "all" key.
+- A deck fills the window; the bar at its bottom moves, restarts and leads back;
+  a link ending in `#slide-3` opens slide 3. Try a phone too.
+- The PDF and PowerPoint download and match the stored files.
+- After a restart, the same decks are shown to the same people. With the storage
+  missing or not writable, the service refuses to start.
 
-Before changing a live service, resolve its existing links, viewers, storage,
-policy and deployed image. Preserve the intended audience through the change;
-existing access is not permission to make content public. Historical v1/v2
-bundles remain immutable and cannot be selected by relabeling old proof. New
-selection requires admitted v3 bundles. There is no automatic library, password
-or grant import from another service.
+## Update or replace it
 
-The gateway viewer is service-owned navigation, not a new release format.
-Deploying it extends the existing auto-hiding bottom slide-control pill at
-canonical `/decks/<deck_id>/<release_id>/` URLs for already selected releases without
-republishing or rewriting their accepted artifacts. Its home icon returns to
-the collection or public decks with shortcut **B**; the restart control uses a
-refresh icon with shortcut **R**. The slide frame fills the viewport, with no
-top bar or separate toolbar. Preserve the library, viewing keys and grants;
-this change does not require a policy migration or credential rotation. Exact
-`deck.html` and download paths stay raw.
+Look first at what people use now: address, decks, keys and storage. Then build
+and test the new image, and keep the id of the old one. Stored decks don't need
+republishing: the viewer around them belongs to the gallery, not to the decks.
 
-Retain the exact previous image identity for recovery. A provider rebuild of
-the same source is a new image to qualify, not the previous artifact. Mount and
-verify storage with the new image before treating it as ready. Railway volumes
-do not support replicas or concurrent deployments mounting the same storage;
-keep one replica and do not promise an uninterrupted handoff.
+Compare `skills/deck-studio/scripts/delivery_profile.mjs` in the two versions. If
+it differs, the decks shown now go on being shown, but selecting any stored
+release, even an earlier one, needs a new check with the new version first
+([why](../ARCH.md#proof-is-tied-to-bytes)).
 
-## Qualification and recovery
+**Going back to the old version** needs a step before you switch images, while
+the new one still runs: the old one can't show a release that only the new
+one accepts. For each deck shown from such a release, select an earlier release
+that the old version accepts, then check that the deck opens and that the same
+people can see it. Only then switch. If a deck has no such release, or you have
+already switched and decks don't open, keep visitors out and bring the new
+version back. Don't edit stored releases, and don't restore an old policy file
+to get there: it would bring back keys you have revoked.
 
-Exercise the built image, not only source tests: Node/Python and imports without
-the checkout; explicit initialization and non-root writes; complete release
-admission; interrupted staging, idempotent retry and immutable collision;
-replacement/restart with selections and revocations retained. Missing storage,
-unreadable, unwritable or corrupt policy must refuse startup. An unavailable
-admission helper must refuse selection without changing existing access.
-Startup verifies database and journal writability with a rollback-only SQLite
-write; `/healthz` checks policy identity and read integrity, not continuous write
-readiness. Test its provider Host separately from the exact public-origin checks.
-Do not broaden audience origin to make a health probe pass.
+## Backups and recovery
 
-Use real browser audience paths for anonymous public access, separate A/B
-collections and owner viewing. Test login, invalid key, change-key, sign-out,
-the viewer's **Back to collection** link, direct HTML/PDF/PPTX/cover/resources,
-and revocation in an already-open session. Confirm that slides fill the viewport
-without a top bar or reserved navigation band. Check that the existing bottom
-pill is the only control group and still auto-hides. Exercise its home icon by
-pointer, keyboard and touch at desktop and narrow sizes, plus the **B** shortcut.
-Collection entries return to `/collection`; public-gallery entries return to
-`/` even when signed in. Check the refresh-icon restart and **R** shortcut,
-previous/next arrows and slide count. Raw standalone HTML must have no
-collection return control or **B** shortcut. Open a direct `#slide-N` link and
-navigate inside the frame, checking the viewer URL's current hash. Verify raw
-`deck.html` still matches its admitted digest and receives its own authorization
-check. The viewer adds no Escape shortcut and does not remove the deck's
-slide-history entries.
+A volume isn't a backup. Copy the policy with SQLite's
+[backup](https://sqlite.org/backup.html), or with the service stopped; a plain
+copy of a live file can be broken.
 
-Verify that the gallery offers both PDF and editable PPTX downloads,
-the downloaded bytes match the admitted files, and all three formats obey the
-same selected-release and audience policy.
-Old releases, catalog, manifests, proof and management must remain inaccessible
-to every viewer. Inspect all slides and navigation for the first real release;
-synthetic review fixtures qualify mechanics, not communication quality.
+**Restoring an old policy brings back keys you revoked since.** Revoke them again
+before anybody can reach the service. Going back to an earlier image restores
+neither the library nor the policy.
 
-Record the exact provider deployment and image digest, mounted volume and
-observed audience behavior before calling a cutover complete. Stop task-owned
-local containers after QA. A source push or local image is not hosted delivery.
-
-Contain a failing gateway and repair forward when no compatible safe image
-exists. Application rollback does not roll back the volume or audience policy.
-Restoring old policy can reactivate revoked keys, so reconcile subsequent
-revocations before serving it. Never copy a live SQLite file alone with `cp`;
-use SQLite's coherent backup API or a closed database. Persistence is not backup;
-any provider-volume checkpoint policy needs its own agreed scope, not a second
-permanent library or an archive of the source checkout.
-
-Provider references: [Dockerfiles](https://docs.railway.com/builds/dockerfiles),
-[restart policy](https://docs.railway.com/deployments/restart-policy),
+Railway's pages on [Dockerfiles](https://docs.railway.com/builds/dockerfiles),
 [volumes](https://docs.railway.com/volumes),
-[volume limits](https://docs.railway.com/volumes/reference),
-[volume CLI](https://docs.railway.com/cli/volume),
-[healthchecks](https://docs.railway.com/deployments/healthchecks),
-[SQLite backup](https://sqlite.org/backup.html).
+[their limits](https://docs.railway.com/volumes/reference),
+[volume uploads](https://docs.railway.com/cli/volume),
+[health checks](https://docs.railway.com/deployments/healthchecks) and
+[restarts](https://docs.railway.com/deployments/restart-policy) have the details.

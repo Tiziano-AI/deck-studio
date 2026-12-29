@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>These flowers have to go</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="runtime/deck-stage.css">
+<style>
+@font-face{font-family:Sansita;src:url(fonts/Sansita-Regular.ttf);font-weight:400}
+@font-face{font-family:Sansita;src:url(fonts/Sansita-ExtraBold.ttf);font-weight:800}
+:root{
+  --soil:#2e2019; --canal:#0c3c44; --bank:#6c8a2f; --petal:#fbf8f6; --cut:#3f7f4e;
+  --red:#c4170f; --orange:#ee6d1c; --yellow:#f6b90f; --pink:#ea7391; --magenta:#92125a; --white:#efebe3; --night:#33183c;
+}
+.slide{background:var(--soil);color:#fff;font:400 32px/1.32 Sansita,Georgia,serif}
+.slide *{margin:0;padding:0;box-sizing:border-box}
+.slide h1,.slide h2{font-weight:800;letter-spacing:-.012em;line-height:1.02;text-wrap:balance}
+.slide b{font-weight:800}
+.slide h1,.slide h2,.slide p,.slide table{z-index:1}     /* words above every picture */
+.slide canvas,.slide img,.slide svg,.at{position:absolute;display:block}
+.soil{background:url(images/soil.jpg)} .sand{background:url(images/sand.jpg);color:var(--soil)}
+.canal{background:url(images/canal.jpg)} .bricks{background:url(images/bricks.jpg)}
+
+/* 1  the words stand where the flowers have been cut */
+.s1 h1 span{position:absolute;left:84px;font-size:196px;line-height:206px;white-space:nowrap}
+
+/* 2  the one sideways view */
+.s2{background:linear-gradient(#a9d0de,#e6eee6 610px)}
+.s2 .g{font-weight:800;font-size:92px;line-height:1}
+
+/* 3  bars: 42 px is one tonne */
+.s3 .day,.s3 .val{position:absolute;height:58px;line-height:58px;font-weight:800;font-size:46px}
+.s3 .day{left:96px;width:156px;text-align:right}
+.s3 .val{left:1664px;width:160px;text-align:right}
+
+/* 4  two paragraphs on a petal */
+.s4{background:var(--petal);color:var(--soil)}
+.s4 p{font-size:34px;line-height:1.36}
+
+/* 6 and 7  34 px is one hectare, in the table and in the field */
+.s6 .water{left:0;top:0;width:520px;height:1080px;background:var(--canal)}
+.s6 .verge{left:520px;top:0;width:18px;height:1080px;background:var(--bank)}
+.s6 table{position:absolute;left:566px;top:0;width:1354px;border-collapse:separate;border-spacing:0 12px;table-layout:fixed}
+.s6 th{height:72px;vertical-align:bottom;font-weight:400;font-size:28px;line-height:1.05;text-align:right}
+.s6 td{height:calc(var(--n)*34px);line-height:1;font-size:31px;text-align:right;vertical-align:middle}
+.s6 th:first-child,.s6 td:first-child{text-align:left;padding-left:24px;white-space:nowrap}
+.s6 td:nth-child(2){text-align:left}
+.s6 th:last-child,.s6 td:last-child{padding-right:72px}
+.s6 td:nth-child(-n+2),.s6 td:last-child{font-weight:800;font-size:34px}
+.on-dark td{color:#fff}.on-light td{color:#24150e}
+.s7 .bed{position:absolute;left:1142px;width:234px;display:flex;align-items:center;font-size:29px;line-height:1;white-space:nowrap}
+.s7 .bed b{width:54px;font-size:31px}
+
+/* 8  one of the six people in villagers.webp: --i is 0 to 5 */
+.who{width:396px;height:360px;background:url(images/villagers.webp) calc(var(--i)*-396px) 0}
+</style>
+<script src="bed.js"></script>
+</head>
+<body data-web-slides-studio>
+<div class="deck-viewport"><main class="deck-stage" aria-live="polite">
+
+<section class="slide active soil s1" data-title="These flowers have to go">
+  <canvas data-crop="cut" data-size="34" style="left:-40px;top:34px;width:650px;height:206px"></canvas>
+  <canvas data-crop="red" data-size="34" style="left:612px;top:34px;width:1400px;height:206px"></canvas>
+  <canvas data-crop="cut" data-size="34" style="left:-40px;top:266px;width:870px;height:206px"></canvas>
+  <canvas data-crop="yellow" data-size="34" style="left:832px;top:266px;width:1200px;height:206px"></canvas>
+  <canvas data-crop="cut" data-size="34" style="left:-40px;top:498px;width:830px;height:206px"></canvas>
+  <canvas data-crop="magenta" data-size="34" style="left:792px;top:498px;width:1240px;height:206px"></canvas>
+  <canvas data-crop="cut" data-size="34" style="left:-40px;top:730px;width:960px;height:206px"></canvas>
+  <canvas data-crop="pink" data-size="34" style="left:920px;top:730px;width:1100px;height:206px" aria-label="Four beds of tulips from straight above. A worker in a straw hat is cutting the heads off the last one."></canvas>
+  <canvas data-crop="petals" data-tint="#f27f98" data-count="34" data-size="17" style="left:380px;top:744px;width:560px;height:215px"></canvas>
+  <img src="images/cutter.webp" alt="" data-bleed style="left:712px;top:692px;width:620px">
+  <img src="images/basket.webp" alt="" style="left:560px;top:796px;width:260px">
+  <h1><span style="top:34px">These</span> <span style="top:266px">flowers</span> <span style="top:498px">have to</span> <span style="top:730px">go.</span></h1>
+  <p class="at" style="left:88px;top:968px;width:1560px;font-size:34px">The Dekker farm answers the Oosterhem parade committee, which asked us to leave<br>all 24&nbsp;hectares standing until Sunday 2&nbsp;May 2027.</p>
+</section>
+
+<section class="slide s2" data-title="Flower or bulb">
+  <div class="at soil" style="left:0;top:590px;width:1920px;height:490px"></div>
+  <h2 class="at" style="left:88px;top:84px;width:620px;font-size:104px;color:var(--soil)">A tulip can feed its flower or its bulb.</h2>
+  <p class="at" style="left:92px;top:640px;width:500px;font-size:34px">The leaves make sugar. The flower uses some to make seed. Cut off the flower head and more goes to the new bulbs. At harvest we weigh all the new bulbs from each plant.</p>
+  <svg style="left:640px;top:0" width="1280" height="1080" viewBox="640 0 1280 1080" aria-hidden="true">
+    <path d="M912 580V640M1508 580V640" stroke="#cfd6a0" stroke-width="13"/>
+  </svg>
+  <img src="images/flowering.webp" alt="A tulip left in flower" style="left:662px;top:8px;width:500px">
+  <img src="images/topped.webp" alt="A tulip whose head was cut off" style="left:1258px;top:169px;width:500px">
+  <img src="images/bulb.webp" alt="" style="left:814px;top:616px;width:197px">
+  <img src="images/bulb-2.webp" alt="" style="left:998px;top:694px;width:126px">
+  <img src="images/bulb.webp" alt="" style="left:1404px;top:616px;width:210px">
+  <img src="images/bulb-2.webp" alt="" style="left:1600px;top:684px;width:144px">
+  <img src="images/bulb-2.webp" alt="" style="left:1322px;top:730px;width:100px">
+  <svg style="left:640px;top:0" width="1280" height="1080" viewBox="640 0 1280 1080" fill="none" stroke="#f6b90f" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <g stroke-width="12" stroke-dasharray="0 20">
+      <path d="M738 272C806 308 848 372 868 446C888 528 920 520 925 420L932 226"/><path d="M1108 337C1030 342 966 420 938 500C922 548 912 570 912 640"/>
+      <path d="M1334 272C1402 308 1444 372 1466 446C1482 500 1494 524 1500 548"/><path d="M1704 337C1626 342 1562 420 1534 500C1526 524 1520 536 1514 552"/></g>
+    <path d="M1508 580V640" stroke-width="17" stroke-dasharray="0 24"/>
+    <g stroke-width="10"><path d="M913 228l19-26 19 26"/><path d="M893 640l19 26 19-26"/></g><path d="M1483 636l25 34 25-34" stroke-width="14"/>
+  </svg>
+  <p class="at" style="left:776px;top:226px;width:120px;color:var(--soil)"><b>sugar</b></p>
+  <p class="at g" style="left:834px;top:862px;width:300px">29 g</p><p class="at" style="left:836px;top:974px;width:480px">flower cut on day 24</p>
+  <p class="at g" style="left:1330px;top:862px;width:300px">40 g</p><p class="at" style="left:1332px;top:974px;width:480px">flower cut on day 3</p>
+</section>
+
+<section class="slide sand s3" data-title="Every day we wait">
+  <h2 class="at" style="left:96px;top:60px;width:1240px;font-size:92px">We lose 400&nbsp;kilos a hectare<br>a day, on average.</h2>
+  <p class="at" style="left:96px;top:284px;width:300px"><b>Cut on day</b></p>
+  <p class="at" style="left:1520px;top:284px;width:304px;text-align:right"><b>Tonnes a hectare</b></p>
+  <svg style="left:1538px;top:324px" width="24" height="706" viewBox="0 0 24 706" aria-hidden="true"><path d="M12 12V694" stroke="#2e2019" stroke-width="3"/><circle cx="12" cy="12" r="9" fill="#9c6b3f" stroke="#2e2019" stroke-width="3"/><circle cx="12" cy="694" r="9" fill="#9c6b3f" stroke="#2e2019" stroke-width="3"/></svg>
+  <p class="day" style="top:352px">3</p><canvas data-crop="bulbs" data-size="29" data-seed="3" style="left:290px;top:352px;width:1260px;height:58px"></canvas><p class="val" style="top:352px">30.0</p>
+  <p class="day" style="top:436px">6</p><canvas data-crop="bulbs" data-size="29" data-seed="4" style="left:290px;top:436px;width:1213.8px;height:58px"></canvas><canvas data-crop="prints" data-size="29" data-seed="41" style="left:1503.8px;top:436px;width:46.2px;height:58px"></canvas><p class="val" style="top:436px">28.9</p>
+  <p class="day" style="top:520px">9</p><canvas data-crop="bulbs" data-size="29" data-seed="5" style="left:290px;top:520px;width:1155px;height:58px"></canvas><canvas data-crop="prints" data-size="29" data-seed="42" style="left:1445px;top:520px;width:105px;height:58px"></canvas><p class="val" style="top:520px">27.5</p>
+  <p class="day" style="top:604px">12</p><canvas data-crop="bulbs" data-size="29" data-seed="6" style="left:290px;top:604px;width:1113px;height:58px"></canvas><canvas data-crop="prints" data-size="29" data-seed="43" style="left:1403px;top:604px;width:147px;height:58px"></canvas><p class="val" style="top:604px">26.5</p>
+  <p class="day" style="top:688px">15</p><canvas data-crop="bulbs" data-size="29" data-seed="7" style="left:290px;top:688px;width:1054.2px;height:58px"></canvas><canvas data-crop="prints" data-size="29" data-seed="44" style="left:1344.2px;top:688px;width:205.8px;height:58px"></canvas><p class="val" style="top:688px">25.1</p>
+  <p class="day" style="top:772px">18</p><canvas data-crop="bulbs" data-size="29" data-seed="8" style="left:290px;top:772px;width:1003.8px;height:58px"></canvas><canvas data-crop="prints" data-size="29" data-seed="45" style="left:1293.8px;top:772px;width:256.2px;height:58px"></canvas><p class="val" style="top:772px">23.9</p>
+  <p class="day" style="top:856px">21</p><canvas data-crop="bulbs" data-size="29" data-seed="9" style="left:290px;top:856px;width:961.8px;height:58px"></canvas><canvas data-crop="prints" data-size="29" data-seed="46" style="left:1251.8px;top:856px;width:298.2px;height:58px"></canvas><p class="val" style="top:856px">22.9</p>
+  <p class="day" style="top:940px">24</p><canvas data-crop="bulbs" data-size="29" data-seed="10" style="left:290px;top:940px;width:907.2px;height:58px"></canvas><canvas data-crop="prints" data-size="29" data-seed="47" style="left:1197.2px;top:940px;width:352.8px;height:58px"></canvas><p class="val" style="top:940px">21.6</p>
+  <p class="at" style="left:1330px;top:60px;width:494px;line-height:1.25">Eight trial plots of one variety, spring 2026. Only the day of cutting differs. The hollows are the bulbs we never got: 8.4&nbsp;tonnes by day&nbsp;24.</p>
+</section>
+
+<section class="slide s4" data-title="The dearest tulips were ill">
+  <img src="images/flames.svg" alt="A white petal with crimson flames, seen from very close" style="left:0;top:0;width:1920px;height:1080px">
+  <h2 class="at" style="left:96px;top:92px;width:1080px;font-size:116px">The dearest tulips ever sold were ill.</h2>
+  <p class="at" style="left:96px;top:600px;width:560px">In the 1630s a single bulb with flames like these was said to cost as much as a house on an Amsterdam canal. Nobody knew what broke the colour. It was a virus, carried by greenfly, and it weakened the bulbs every year until the famous ones died out.</p>
+  <p class="at" style="left:716px;top:600px;width:560px">So we do let our flowers open, for three days. We walk every row and pull up any plant with a streak in it, because the petals show the illness plainly. After the third day the flower has told us all it knows. From then on it only costs us.</p>
+</section>
+
+<section class="slide canal s5" data-title="Eighteen million flowers">
+  <h2 class="at" style="left:88px;top:76px;width:1300px;font-size:138px">Eighteen million<br>flowers leave<br>by boat.</h2>
+  <p class="at" style="left:1310px;top:92px;width:520px">750,000 to the hectare. Heads left in the rows rot on the leaves and spread a mould called tulip fire, so we take them away for compost.</p>
+  <canvas data-crop="orange" data-bare data-count="5" data-size="27" data-seed="4" style="left:40px;top:640px;width:380px;height:190px"></canvas>
+  <canvas data-crop="pink" data-bare data-count="4" data-size="27" data-seed="9" style="left:120px;top:700px;width:330px;height:170px"></canvas>
+  <canvas data-crop="white" data-bare data-count="3" data-size="27" data-seed="2" style="left:-10px;top:600px;width:360px;height:260px"></canvas>
+  <img src="images/barge.webp" alt="A barge from straight above, piled with cut tulip heads, with a man in a straw hat poling it" data-bleed style="left:330px;top:330px;width:1760px">
+</section>
+
+<section class="slide s6" data-title="Bed by bed">
+  <div class="at water"></div><div class="at verge"></div>
+  <h2 class="at" style="left:56px;top:72px;width:430px;font-size:72px">A day’s wait costs about €600 a&nbsp;hectare.</h2>
+  <p class="at" style="left:58px;top:412px;width:410px">To price the wait until 2&nbsp;May we use the trial average: 0.4&nbsp;tonnes lost per hectare per day, at €1,500 a tonne. Row depth shows hectares.</p>
+  <p class="at" style="left:58px;top:840px;width:430px;line-height:1.2">All twelve beds,<br>24 hectares<br><b style="font-size:92px;line-height:1.05">€155,100</b></p>
+  <table>
+    <thead><tr><th style="width:84px">Bed</th><th style="width:256px;text-align:left"></th><th style="width:126px">Hectares</th><th style="width:154px">Opens</th><th style="width:150px">We cut</th><th style="width:150px">Extra days</th><th style="width:158px">Tonnes lost</th><th>Cost</th></tr></thead>
+    <tbody>
+      <tr class="on-light" style="--n:1.5;background:var(--yellow)"><td>1</td><td>Early Bus</td><td>1.5</td><td>10 April</td><td>13 April</td><td>19</td><td>11.4</td><td>€17,100</td></tr>
+      <tr class="on-dark" style="--n:3;background:var(--red)"><td>2</td><td>Fire Drill</td><td>3.0</td><td>11 April</td><td>14 April</td><td>18</td><td>21.6</td><td>€32,400</td></tr>
+      <tr class="on-light" style="--n:1.5;background:var(--white)"><td>3</td><td>Sunday Shirt</td><td>1.5</td><td>13 April</td><td>16 April</td><td>16</td><td>9.6</td><td>€14,400</td></tr>
+      <tr class="on-light" style="--n:2.5;background:var(--pink)"><td>4</td><td>Aunt Corrie</td><td>2.5</td><td>14 April</td><td>17 April</td><td>15</td><td>15.0</td><td>€22,500</td></tr>
+      <tr class="on-light" style="--n:2;background:var(--yellow)"><td>5</td><td>Butter Knife</td><td>2.0</td><td>16 April</td><td>19 April</td><td>13</td><td>10.4</td><td>€15,600</td></tr>
+      <tr class="on-dark" style="--n:1.5;background:var(--night)"><td>6</td><td>Night Ferry</td><td>1.5</td><td>17 April</td><td>20 April</td><td>12</td><td>7.2</td><td>€10,800</td></tr>
+      <tr class="on-light" style="--n:2.5;background:var(--orange)"><td>7</td><td>Orange Crate</td><td>2.5</td><td>18 April</td><td>21 April</td><td>11</td><td>11.0</td><td>€16,500</td></tr>
+      <tr class="on-dark" style="--n:2;background:var(--red)"><td>8</td><td>Red Tractor</td><td>2.0</td><td>20 April</td><td>23 April</td><td>9</td><td>7.2</td><td>€10,800</td></tr>
+      <tr class="on-dark" style="--n:2.5;background:var(--magenta)"><td>9</td><td>Beetroot</td><td>2.5</td><td>21 April</td><td>24 April</td><td>8</td><td>8.0</td><td>€12,000</td></tr>
+      <tr class="on-light" style="--n:1.5;background:var(--pink)"><td>10</td><td>Long Weekend</td><td>1.5</td><td>27 April</td><td>30 April</td><td>2</td><td>1.2</td><td>€1,800</td></tr>
+      <tr class="on-light" style="--n:2;background:var(--orange)"><td>11</td><td>Last Dance</td><td>2.0</td><td>28 April</td><td>1 May</td><td>1</td><td>0.8</td><td>€1,200</td></tr>
+      <tr class="on-light" style="--n:1.5;background:var(--white)"><td>12</td><td>After Lunch</td><td>1.5</td><td>29 April</td><td>2 May</td><td>0</td><td>0.0</td><td>€0</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="slide soil s7" data-title="Two plans for one field">
+  <div class="at canal" style="left:0;top:0;width:510px;height:1080px"></div>
+  <canvas data-crop="grass" data-size="24" data-gap=".42" style="left:500px;top:-20px;width:34px;height:1120px"></canvas>
+  <h2 class="at" style="left:56px;top:72px;width:430px;font-size:72px">By 2&nbsp;May the early beds are bare.</h2>
+  <p class="at" style="left:58px;top:340px;width:410px">We priced both plans at the trial average. A tulip drops its petals after about eighteen days. Keep all twelve beds and you march past stalks. The last three stand on cold clay along the dike and open at the end of April.</p>
+  <p class="at" style="left:566px;top:20px;width:580px;line-height:56px;white-space:nowrap"><b style="font-size:46px">€155,100</b>&ensp;for all twelve</p>
+  <p class="at" style="left:1384px;top:20px;width:520px;line-height:56px;white-space:nowrap"><b style="font-size:46px">€3,000</b>&ensp;for three</p>
+  <canvas data-crop="cut" data-size="17" data-seed="1" style="left:566px;width:560px;top:96px;height:51px"></canvas>
+  <canvas data-crop="petals" data-tint="#ffc412" data-size="11" data-gap="1.8" data-seed="1" style="left:560px;width:576px;top:96px;height:51px"></canvas>
+  <canvas data-crop="cut" data-size="17" data-seed="2" style="left:566px;width:560px;top:159px;height:102px"></canvas>
+  <canvas data-crop="petals" data-tint="#e0261a" data-size="11" data-gap="1.8" data-seed="2" style="left:560px;width:576px;top:159px;height:102px"></canvas>
+  <canvas data-crop="cut" data-size="17" data-seed="3" style="left:566px;width:560px;top:273px;height:51px"></canvas>
+  <canvas data-crop="petals" data-tint="#fff" data-size="11" data-gap="1.8" data-seed="3" style="left:560px;width:576px;top:273px;height:51px"></canvas>
+  <canvas data-crop="cut" data-size="17" data-seed="4" style="left:566px;width:560px;top:336px;height:85px"></canvas>
+  <canvas data-crop="petals" data-tint="#f0849d" data-size="11" data-gap="1.8" data-seed="4" style="left:560px;width:576px;top:336px;height:85px"></canvas>
+  <canvas data-crop="yellow" data-size="17" data-seed="5" style="left:566px;width:560px;top:433px;height:68px"></canvas>
+  <canvas data-crop="night" data-size="17" data-seed="6" style="left:566px;width:560px;top:513px;height:51px"></canvas>
+  <canvas data-crop="orange" data-size="17" data-seed="7" style="left:566px;width:560px;top:576px;height:85px"></canvas>
+  <canvas data-crop="red" data-size="17" data-seed="8" style="left:566px;width:560px;top:673px;height:68px"></canvas>
+  <canvas data-crop="magenta" data-size="17" data-seed="9" style="left:566px;width:560px;top:753px;height:85px"></canvas>
+  <canvas data-crop="pink" data-size="17" data-seed="10" style="left:566px;width:560px;top:850px;height:51px"></canvas>
+  <canvas data-crop="orange" data-size="17" data-seed="11" style="left:566px;width:560px;top:913px;height:68px"></canvas>
+  <canvas data-crop="white" data-size="17" data-seed="12" style="left:566px;width:560px;top:993px;height:51px"></canvas>
+  <canvas data-crop="cut" data-size="17" data-seed="21" style="left:1384px;width:580px;top:96px;height:51px"></canvas>
+  <canvas data-crop="cut" data-size="17" data-seed="22" style="left:1384px;width:580px;top:159px;height:102px"></canvas>
+  <canvas data-crop="cut" data-size="17" data-seed="23" style="left:1384px;width:580px;top:273px;height:51px"></canvas>
+  <canvas data-crop="cut" data-size="17" data-seed="24" style="left:1384px;width:580px;top:336px;height:85px"></canvas>
+  <canvas data-crop="cut" data-size="17" data-seed="25" style="left:1384px;width:580px;top:433px;height:68px"></canvas>
+  <canvas data-crop="cut" data-size="17" data-seed="26" style="left:1384px;width:580px;top:513px;height:51px"></canvas>
+  <canvas data-crop="cut" data-size="17" data-seed="27" style="left:1384px;width:580px;top:576px;height:85px"></canvas>
+  <canvas data-crop="cut" data-size="17" data-seed="28" style="left:1384px;width:580px;top:673px;height:68px"></canvas>
+  <canvas data-crop="cut" data-size="17" data-seed="29" style="left:1384px;width:580px;top:753px;height:85px"></canvas>
+  <canvas data-crop="pink" data-size="17" data-seed="30" style="left:1384px;width:580px;top:850px;height:51px"></canvas>
+  <canvas data-crop="orange" data-size="17" data-seed="31" style="left:1384px;width:580px;top:913px;height:68px"></canvas>
+  <canvas data-crop="white" data-size="17" data-seed="32" style="left:1384px;width:580px;top:993px;height:51px"></canvas>
+  <p class="bed" style="top:96px;height:51px"><b>1</b> Early Bus</p>
+  <p class="bed" style="top:159px;height:102px"><b>2</b> Fire Drill</p>
+  <p class="bed" style="top:273px;height:51px"><b>3</b> Sunday Shirt</p>
+  <p class="bed" style="top:336px;height:85px"><b>4</b> Aunt Corrie</p>
+  <p class="bed" style="top:433px;height:68px"><b>5</b> Butter Knife</p>
+  <p class="bed" style="top:513px;height:51px"><b>6</b> Night Ferry</p>
+  <p class="bed" style="top:576px;height:85px"><b>7</b> Orange Crate</p>
+  <p class="bed" style="top:673px;height:68px"><b>8</b> Red Tractor</p>
+  <p class="bed" style="top:753px;height:85px"><b>9</b> Beetroot</p>
+  <p class="bed" style="top:850px;height:51px"><b>10</b> Long Weekend</p>
+  <p class="bed" style="top:913px;height:68px"><b>11</b> Last Dance</p>
+  <p class="bed" style="top:993px;height:51px"><b>12</b> After Lunch</p>
+</section>
+
+<section class="slide canal s8" data-title="Along the dike">
+  <div class="at" data-bleed style="left:-120px;top:-250px;width:2160px;height:1010px;transform:rotate(-5deg)">
+    <div class="at soil" style="left:0;top:0;width:2160px;height:560px"></div>
+    <canvas data-crop="pink" data-size="31" style="left:-20px;top:90px;width:2200px;height:120px"></canvas>
+    <canvas data-crop="orange" data-size="31" style="left:-20px;top:232px;width:2200px;height:150px"></canvas>
+    <canvas data-crop="white" data-size="31" style="left:-20px;top:404px;width:2200px;height:112px"></canvas>
+    <div class="at bricks" style="left:0;top:560px;width:2160px;height:350px"></div>
+    <canvas data-crop="grass" data-size="26" data-gap=".42" style="left:-10px;top:536px;width:2180px;height:34px"></canvas>
+    <canvas data-crop="grass" data-size="26" data-gap=".42" style="left:-10px;top:902px;width:2180px;height:92px"></canvas>
+    <img src="images/band.webp" alt="A brass band from straight above, marching along a brick road" style="left:640px;top:520px;width:1259px">
+    <i class="at who" style="left:140px;top:494px;--i:0"></i><i class="at who" style="left:292px;top:514px;--i:2"></i><i class="at who" style="left:372px;top:490px;--i:5"></i><i class="at who" style="left:1800px;top:506px;--i:3"></i>
+  </div>
+  <h2 class="at" style="left:88px;top:822px;width:1500px;font-size:108px;white-space:nowrap">Bring the parade along the dike.</h2>
+  <p class="at" style="left:92px;top:954px;width:1500px">Five hectares will be in flower beside the road, and we bear the estimated €3,000 loss. The road closure has to be requested by Friday&nbsp;5&nbsp;February, so please vote tonight.</p>
+</section>
+</main></div>
+<script src="runtime/deck-stage.js"></script>
+</body>
+</html>

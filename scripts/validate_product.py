@@ -13,8 +13,10 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
@@ -23,10 +25,13 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.dont_write_bytecode = True  # never write into the installed package
 sys.path.insert(0, str(REPO_ROOT / "skills/deck-studio/scripts"))
 from proof_identity import load_object
+from validate_deck import clean_text, validate_document
 RUNTIME_CHECK = REPO_ROOT / "skills/deck-studio/scripts/runtime_check.mjs"
 # When a message names a plugin skill, Codex shows the model only the first 8,000
 # bytes of its SKILL.md and drops the rest. Depth belongs in linked references.
 ENTRY_MAX_BYTES = 8_000
+# Every installation downloads every style.
+STYLE_MAX_BYTES = 2_000_000
 PUBLIC_REPOSITORY = "https://github.com/Tiziano-AI/deck-studio"
 
 
@@ -88,8 +93,6 @@ def validate_skill() -> dict[str, object]:
     description = frontmatter.get("description", "")
     if not 1 <= len(description) <= 1024:
         fail("SKILL.md description must contain 1–1024 characters")
-    if "DECKS.md" not in entry.read_text() or not (root / "DECKS.md").is_file():
-        fail("SKILL.md must make the communication doctrine in its DECKS.md reachable")
     metadata = root / "agents/openai.yaml"
     metadata_text = metadata.read_text() if metadata.is_file() else ""
     if not re.search(r"^\s*allow_implicit_invocation:\s*true\s*$", metadata_text, re.MULTILINE):
@@ -119,9 +122,48 @@ def check_links(root: Path) -> int:
 
 
 def validate_styles() -> dict[str, object]:
-    """The style collection under templates/. Everything this validator knows about it is here."""
-    return json.loads(run(sys.executable, "skills/deck-studio/scripts/validate_template_index.py",
-                          "skills/deck-studio/templates/index.json"))
+    """Each style is listed, complete, licensed, light and free of private paths, and its deck passes
+    the package's own check. How it looks is settled only by rendering it and looking."""
+    root = REPO_ROOT / "skills/deck-studio"
+    page = root / "references/styles.md"
+    names = sorted(path.name for path in (root / "styles").iterdir() if path.name != ".DS_Store")
+    listed = sorted(re.findall(r"\(\.\./styles/([^/)]+)/style\.md\)", page.read_text(encoding="utf-8")))
+    if listed != names:
+        wrong = sorted({name for name in names + listed if names.count(name) != listed.count(name)})
+        fail(f"{label(page)} and the folders in styles/ differ, or an entry repeats: {', '.join(wrong)}")
+    total = 0
+    for name in names:
+        folder = root / "styles" / name
+        files = {path.relative_to(folder).as_posix(): path.read_bytes() for path in sorted(folder.rglob("*")) if path.is_file()}
+        errors = [f"missing {required}" for required in ("deck.html", "style.md", "sheet.jpg") if required not in files]
+        if any(path.startswith("runtime/") for path in files):
+            errors.append("carries a runtime; the package has one")
+        for path, content in files.items():
+            clean_text(content.decode("utf-8", "ignore"), path, errors)
+        code = "".join(content.decode() for path, content in files.items() if re.fullmatch(r"[^/]+\.(?:html|js)", path))
+        named = re.findall(r"""\b(?:fonts|images|source)/[\w./-]+\.\w+|(?<=<script src=")(?!runtime/)[\w./-]+""", code)
+        errors += [f"missing {path}" for path in sorted(set(named)) if path not in files]
+        # A TrueType font names its copyright holder in UTF-16; a licence beside it must name the same one.
+        licences = [content.decode() for path, content in files.items() if re.fullmatch(r"fonts/[^/]+\.txt", path)]
+        holders = [holder for text in licences if "SIL OPEN FONT LICENSE" in text for holder in
+                   re.findall(r"^Copyright\W+(?:c\W+)?\d{4}\W+(?:by |The )?(.+?)(?: Project| Corp|\W*(?:\(|$))", text, re.MULTILINE)]
+        errors += [f"{path} has no licence beside it" for path, content in files.items() if re.search(r"\.(?:[ot]tf|woff2?)$", path)
+                   and not any(holder.encode("utf-16-be") in content for holder in holders)]
+        weight = sum(map(len, files.values()))
+        if weight > STYLE_MAX_BYTES:
+            errors.append(f"weighs {weight} bytes, over {STYLE_MAX_BYTES}")
+        if not errors:
+            with tempfile.TemporaryDirectory() as temporary:  # as an agent copies it
+                deck = shutil.copytree(folder, Path(temporary) / name)
+                shutil.copytree(root / "runtime", deck / "runtime")
+                try:
+                    validate_document(deck / "deck.html", 8)
+                except ValueError as exc:
+                    errors.append(str(exc))
+        if errors:
+            fail(f"{label(folder)}: {'; '.join(errors)}")
+        total += weight
+    return {"count": len(names), "bytes": total}
 
 
 def validate_gateway() -> dict[str, object]:

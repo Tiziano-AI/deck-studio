@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="en" data-skin="../images/cells.webp">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Foam: other lessons</title>
+<link rel="stylesheet" href="../runtime/deck-stage.css">
+<style>
+@font-face{font-family:Gabarito;src:url("../fonts/Gabarito-Regular.ttf");font-weight:400}
+@font-face{font-family:Gabarito;src:url("../fonts/Gabarito-Black.ttf");font-weight:900}
+
+/* Foam comes in five colours. A sheet has a face (--sheet), a cut edge (--wall) and the shadow that falls on it (--shade).
+   Under it lies the second sheet (--floor), which you see only where something is missing. */
+:root{--ink:#141a45;--yellow:#ffca1a;--navy:#1b3192;--white:#fbfaf5;--sky:#a9dcff;--orange:#ff6c3e;--stage-bg:#141a45}
+.slide{font:400 40px/56px Gabarito,sans-serif;color:var(--ink);
+  --sheet:var(--yellow);--wall:#d68f00;--shade:#a65600;--floor:var(--navy);--dark:#060b33;--skin:.75;--lamp:.24;
+  --word:#fff;
+  --deep:20px;--thick:24px;--proud:7px;--ease:4px;--round:9px}
+.slide.navy{--sheet:var(--navy);--wall:#0d1b61;--shade:#04092b;--floor:var(--yellow);--dark:#8a4a00;--word:var(--ink);--skin:.55;--lamp:.13;color:#fff}
+.slide.white{--sheet:var(--white);--wall:#bdbab3;--shade:#5b5970;--skin:.4;--lamp:0}
+.slide.sky{--sheet:var(--sky);--wall:#64a9d8;--shade:#1e568d;--skin:.6;--lamp:.3}
+
+/* A piece is orange when it is the one in question. Everything already settled is sky, white or yellow. */
+.piece{--face:var(--orange);--side:#c53d15;--skin:.7;color:var(--ink)}
+.piece.sky{--face:var(--sky);--side:#5a9fd0}
+.piece.white{--face:var(--white);--side:#bcb9b0}
+.piece.yellow{--face:var(--yellow);--side:#d08a00}
+
+.hole,.piece,.cut{position:absolute;isolation:isolate}
+.hole,.piece{display:flex;align-items:center;justify-content:center;font-weight:900}
+.hole{color:var(--word)}
+/* Below about 90 px in height, thinner foam. Inside a running line of text, a hole takes its place in the line. */
+.small{--deep:11px;--thick:17px;--proud:5px;--ease:3px;--round:7px}
+.text .hole{position:relative;display:inline-flex;margin:-16px 4px;padding-top:9px}
+.cells{display:grid;align-items:stretch;justify-content:start}
+.cells>li{display:flex;align-items:center;justify-content:center;text-align:center;font-weight:900}
+.cut>li.out{color:var(--word);padding-top:calc(.75 * var(--deep))}
+.home{transform:none!important}
+.loose{cursor:grab;touch-action:none;user-select:none}
+.loose:focus-visible{outline:6px solid var(--ink);outline-offset:8px}
+.slide .foam{position:absolute;max-width:none;max-height:none;z-index:-1;pointer-events:none}
+.slide>.foam{z-index:auto}
+
+.slide :is(h1,h2,p,ol,table){margin:0;padding:0;list-style:none}
+h1,h2{font-weight:900;letter-spacing:-.02em}
+.slide b{font-weight:900}
+.at{position:absolute;white-space:nowrap}
+
+/* These lessons */
+i{font-style:italic}
+.gap{position:relative!important;display:inline-flex!important;width:100px;height:100px;margin:-20px 0;vertical-align:-6px;font-size:70px;line-height:1;padding-top:14px}
+.sum{font-size:84px;line-height:100px;font-weight:900}
+.row{left:96px;top:796px}
+#m1 h2,#m2 h2,#m4 h2,#m5 h2,#m6 h2,#m7 h2{font-size:112px;line-height:112px} #m3 h2{font-size:92px;line-height:112px}
+#m3 table{position:absolute;left:96px;top:206px;width:1728px;border-collapse:collapse;table-layout:fixed}
+#m3 th{text-align:left;font-weight:400;height:72px;padding:0} #m3 td{height:128px;padding:0} #m3 tbody th{font-size:48px}
+.form{position:relative!important;height:100px;font-size:56px;line-height:1}
+#m4 .piece,#m4 .hole{font-size:110px;line-height:1} .fr{font-feature-settings:"frac";font-size:110px}
+</style>
+</head>
+<body data-web-slides-studio>
+<div class="deck-viewport"><main class="deck-stage" aria-live="polite">
+
+<section class="slide active" id="m1" data-title="Which piece closes the square?">
+<h2 class="at" style="left:96px;top:66px">Which piece closes the square?</h2>
+  <p class="at" style="left:96px;top:196px">Cut 6<i>x</i> into two strips and lay them on two sides of <i>x</i>². One corner stays open.</p>
+  <div class="piece white in" style="left:96px;top:316px;width:400px;height:400px;font-size:130px"><span><i>x</i>²</span></div>
+  <div class="piece sky in" style="left:496px;top:316px;width:300px;height:400px;font-size:100px"><span>3<i>x</i></span></div>
+  <div class="piece sky in" style="left:96px;top:716px;width:400px;height:300px;font-size:100px"><span>3<i>x</i></span></div>
+  <div class="hole" data-hole="corner" style="left:496px;top:716px;width:300px;height:300px;font-size:150px">?</div>
+  <p class="at sum" style="left:900px;top:300px"><i>x</i>² + 6<i>x</i> = 40</p>
+  <p class="at sum" style="left:900px;top:400px">(<i>x</i> + 3)² = 40 + <span class="hole gap">?</span></p>
+
+  <div class="piece loose" style="left:880px;top:690px;width:200px;height:300px;font-size:120px;transform:rotate(-4deg)">6</div>
+  <div class="piece loose" data-home="corner" style="left:1112px;top:690px;width:300px;height:300px;font-size:120px;transform:rotate(3deg)">9</div>
+  <div class="piece loose" style="left:1444px;top:690px;width:400px;height:300px;font-size:120px;transform:rotate(-2deg)">12</div>
+</section>
+
+<section class="slide" id="m2" data-solved data-title="Nine closes the square">
+<h2 class="at" style="left:96px;top:66px">Nine closes the square</h2>
+  <p class="at" style="left:96px;top:196px">Cut 6<i>x</i> into two strips and lay them on two sides of <i>x</i>². One corner stays open.</p>
+  <div class="piece white in" style="left:96px;top:316px;width:400px;height:400px;font-size:130px"><span><i>x</i>²</span></div>
+  <div class="piece sky in" style="left:496px;top:316px;width:300px;height:400px;font-size:100px"><span>3<i>x</i></span></div>
+  <div class="piece sky in" style="left:96px;top:716px;width:400px;height:300px;font-size:100px"><span>3<i>x</i></span></div>
+  <div class="hole" data-hole="corner" style="left:496px;top:716px;width:300px;height:300px;font-size:150px">?</div>
+  <p class="at sum" style="left:900px;top:300px"><i>x</i>² + 6<i>x</i> = 40</p>
+  <p class="at sum" style="left:900px;top:400px"><i>x</i>² + 6<i>x</i> + 9 = 40 + 9</p>
+  <p class="at sum" style="left:900px;top:500px">(<i>x</i> + 3)² = 49</p>
+  <p class="at" style="left:900px;top:606px;font-size:48px">Each side is 7 long, so <i>x</i> is 4.</p>
+
+  <div class="piece loose" style="left:1120px;top:690px;width:200px;height:300px;font-size:120px;transform:rotate(-4deg)">6</div>
+  <div class="piece loose" data-home="corner" style="left:1112px;top:690px;width:300px;height:300px;font-size:120px;transform:rotate(3deg)">9</div>
+  <div class="piece loose" style="left:1400px;top:690px;width:400px;height:300px;font-size:120px;transform:rotate(-2deg)">12</div>
+</section>
+
+<section class="slide" id="m3" data-title="Say the missing form">
+<h2 class="at" style="left:96px;top:66px">Say the missing form</h2>
+  <table><colgroup><col style="width:340px"><col style="width:400px"><col style="width:400px"><col style="width:588px"></colgroup><thead><tr><th></th><th scope="col">Präsens: ich …</th><th scope="col">Präteritum: ich …</th><th scope="col">Perfekt: ich …</th></tr></thead><tbody>
+<tr><th scope="row">to sing</th><td><span class="piece in form white" data-ends="square" style="width:300px">singe</span></td><td><span class="piece in form sky" data-ends="square" style="width:300px">sang</span></td><td><span class="piece in form white" data-ends="square" style="width:480px">habe gesungen</span></td></tr>
+<tr><th scope="row">to drink</th><td><span class="piece in form white" data-ends="square" style="width:300px">trinke</span></td><td><span class="piece in form sky" data-ends="square" style="width:300px">trank</span></td><td><span class="piece in form white" data-ends="square" style="width:480px">habe getrunken</span></td></tr>
+<tr><th scope="row">to find</th><td><span class="piece in form white" data-ends="square" style="width:300px">finde</span></td><td><span class="piece in form sky" data-ends="square" style="width:300px">fand</span></td><td><span class="hole form" data-ends="square" style="width:480px"></span></td></tr>
+<tr><th scope="row">to jump</th><td><span class="piece in form white" data-ends="square" style="width:300px">springe</span></td><td><span class="hole form" data-ends="square" style="width:300px"></span></td><td><span class="piece in form white" data-ends="round" style="width:480px">bin gesprungen</span></td></tr>
+<tr><th scope="row">to sink</th><td><span class="piece in form white" data-ends="square" style="width:300px">sinke</span></td><td><span class="piece in form sky" data-ends="square" style="width:300px">sank</span></td><td><span class="hole form" data-ends="round" style="width:480px"></span></td></tr>
+</tbody></table>
+  <p class="at" style="left:96px;top:946px">Round ends go with <b>bin</b>, square ends with <b>habe</b>.</p>
+</section>
+
+<section class="slide sky" id="m4" data-title="Which slice is missing?">
+<h2 class="at" style="left:96px;top:66px">Which slice is missing?</h2>
+  <div class="piece white in" data-path="M0 350.0L0.0 0.0A350 350 0 0 1 0.0 700.0Z" style="left:480.0px;top:300.0px;width:350.0px;height:700.0px"><span style="translate:0px 0px"><b class="fr">1/2</b></span></div>
+  <div class="piece yellow in" data-path="M350.0 175.0L350.0 525.0A350 350 0 0 1 46.9 0.0Z" style="left:130.0px;top:475.0px;width:350.0px;height:525.0px"><span style="translate:20px 10px"><b class="fr">1/3</b></span></div>
+  <div class="hole" data-path="M303.1 350.0L0.0 175.0A350 350 0 0 1 303.1 0.0Z" style="left:176.9px;top:300.0px;width:303.1px;height:350.0px" data-hole="s"><span style="translate:30px 14px">?</span></div>
+  <div class="piece loose" data-path="M0 350.0L0.0 0.0A350 350 0 0 1 350.0 350.0Z" style="left:1000.0px;top:262.0px;width:350.0px;height:350.0px;transform:rotate(-3deg)"><span style="translate:-30px 40px"><b class="fr">1/4</b></span></div>
+  <div class="piece loose" data-path="M0 350.0L0.0 0.0A350 350 0 0 1 332.9 241.8Z" style="left:1440.0px;top:262.0px;width:332.9px;height:350.0px;transform:rotate(4deg)"><span style="translate:-30px 30px"><b class="fr">1/5</b></span></div>
+  <div class="piece loose" data-path="M303.1 350.0L0.0 175.0A350 350 0 0 1 303.1 0.0Z" style="left:1240.0px;top:640.0px;width:303.1px;height:350.0px;transform:rotate(-2deg)" data-home="s"><span style="translate:30px 14px"><b class="fr">1/6</b></span></div>
+</section>
+
+<section class="slide" id="m5" data-title="Five minutes cost a lesson">
+<h2 class="at" style="left:96px;top:60px">Five minutes cost a lesson</h2>
+  <p class="at" style="left:96px;top:196px">A lesson has 45 minutes. This plan for it takes 50.</p>
+  <div class="hole" style="left:96px;top:290px;width:1440px;height:124px;font-size:56px;padding-top:16px">45 minutes</div>
+  <div class="piece" style="left:96px;top:446px;width:1600px;height:112px;font-size:56px;--ease:0px">50 minutes</div>
+  <svg class="mark at" aria-hidden="true" viewBox="-2 0 4 190" width="4" height="190" style="left:1534px;top:416px"><path d="M0 0V190" stroke="#141a45" stroke-width="4" stroke-dasharray="9 7"/></svg>
+  <p class="at" style="left:1552px;top:592px;line-height:48px"><b>5 minutes</b><br>too much</p>
+  <p class="at" style="left:96px;top:716px">Nine such plans need ten lessons.</p>
+  <ol class="piece in cells row" style="width:1440px;grid:112px/repeat(9,160px)" aria-label="9 times 5 minutes"><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li></ol>
+  <p class="at" style="left:1564px;top:836px"><b>45 minutes</b></p>
+  <p class="at" style="left:96px;top:966px;font-size:30px;line-height:40px">Invented figures.</p>
+</section>
+
+<section class="slide white" id="m6" data-title="The payment is €120 too long">
+<h2 class="at" style="left:96px;top:60px">The payment is €120 too long</h2>
+  <p class="at" style="left:96px;top:196px">Ines Varga can spare €1,200 a month. The loan asks for €1,320.</p>
+  <div class="hole" style="left:96px;top:290px;width:1500px;height:124px;font-size:56px;padding-top:16px">€1,200 to spare</div>
+  <div class="piece" style="left:96px;top:446px;width:1650px;height:112px;font-size:56px;--ease:0px">€1,320 to pay</div>
+  <svg class="mark at" aria-hidden="true" viewBox="-2 0 4 190" width="4" height="190" style="left:1594px;top:416px"><path d="M0 0V190" stroke="#141a45" stroke-width="4" stroke-dasharray="9 7"/></svg>
+  <p class="at" style="left:1612px;top:592px;line-height:48px"><b>€120</b><br>too much</p>
+  <p class="at" style="left:96px;top:716px">After ten months she is short of everything she can spare in one.</p>
+  <ol class="piece in cells row" style="width:1500px;grid:112px/repeat(10,150px)" aria-label="10 times €120"><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li></ol>
+  <p class="at" style="left:1624px;top:836px"><b>€1,200</b></p>
+  <p class="at" style="left:96px;top:966px;font-size:30px;line-height:40px">Invented figures.</p>
+</section>
+
+<section class="slide sky" id="m7" data-title="The night is four hours short">
+<h2 class="at" style="left:96px;top:60px">The night is four hours short</h2>
+  <p class="at" style="left:96px;top:196px">The ward needs 36 nursing hours a night. The rota has 32.</p>
+  <div class="piece white in" style="left:96px;top:296px;width:360px;height:150px;font-size:56px">Marta, 8 h</div>
+  <div class="piece white in" style="left:456px;top:296px;width:360px;height:150px;font-size:56px">Idris, 8 h</div>
+  <div class="piece white in" style="left:816px;top:296px;width:360px;height:150px;font-size:56px">Jun, 8 h</div>
+  <div class="piece white in" style="left:1176px;top:296px;width:360px;height:150px;font-size:56px">Leonie, 8 h</div>
+  <div class="hole" data-hole="gap" style="left:1536px;top:296px;width:180px;height:150px;font-size:56px;padding-top:16px">?</div>
+  <div class="piece loose" data-home="gap" style="left:1560px;top:510px;width:180px;height:150px;font-size:56px;transform:rotate(5deg)">4 h</div>
+  <p class="at" style="left:96px;top:716px">If nobody fills the gap, nine nights leave out as many hours as one whole night needs.</p>
+  <div class="hole" style="left:96px;top:796px;width:1620px;height:124px;font-size:56px;padding-top:12px;--across:180px">9 × 4 h = 36 h</div>
+  <p class="at" style="left:96px;top:966px;font-size:30px;line-height:40px">Invented figures.</p>
+</section>
+
+</main></div>
+<script>
+(() => {
+  /* Foam. Draws the sheet behind every slide, and every .hole, .piece and .cut from its own width, height and words.
+     The lamp is at the upper left. You look down on the sheet from slightly below, so the far wall of a hole shows
+     (--deep) and the near side of a piece (--thick). Change words, sizes and classes; nothing in here needs a change. */
+  const NS = 'http://www.w3.org/2000/svg', SKIN = document.documentElement.dataset.skin || 'images/cells.webp';
+  let n = 0;
+  const css = (el, name) => getComputedStyle(el).getPropertyValue(name).trim();
+  const num = (el, name) => parseFloat(css(el, name)) || 0;
+  const f1 = (v) => Math.round(v * 10) / 10;
+
+  /* Rounds the corners of a closed polygon. */
+  const round = (pts, r) => pts.map((p, i) => {
+    const near = (q) => { const l = Math.hypot(q[0] - p[0], q[1] - p[1]), k = Math.min(r, l / 2) / l; return `${f1(p[0] + (q[0] - p[0]) * k)} ${f1(p[1] + (q[1] - p[1]) * k)}`; };
+    return `${i ? 'L' : 'M'}${near(pts.at(i - 1))}Q${f1(p[0])} ${f1(p[1])} ${near(pts[(i + 1) % pts.length])}`;
+  }).join('') + 'Z';
+
+  /* The outline that neighbouring cells of a grid make together, drawn in by e. */
+  const outline = (cells, e, r) => {
+    const has = new Set(cells.map((c) => `${c.c},${c.r}`)), edges = new Map(), { w, h } = cells[0];
+    for (const { c, r } of cells) {
+      if (!has.has(`${c},${r - 1}`)) edges.set(`${c},${r},0`, [c, r, c + 1, r]);
+      if (!has.has(`${c + 1},${r}`)) edges.set(`${c + 1},${r},1`, [c + 1, r, c + 1, r + 1]);
+      if (!has.has(`${c},${r + 1}`)) edges.set(`${c + 1},${r + 1},2`, [c + 1, r + 1, c, r + 1]);
+      if (!has.has(`${c - 1},${r}`)) edges.set(`${c},${r + 1},3`, [c, r + 1, c, r]);
+    }
+    const inX = [0, -1, 0, 1], inY = [1, 0, -1, 0];
+    let path = '';
+    while (edges.size) {
+      const loop = [];
+      for (let key = edges.keys().next().value; key;) {
+        const [x, y, x2, y2] = edges.get(key), way = +key.split(',')[2];
+        edges.delete(key);
+        loop.push([x, y, way]);
+        key = [1, 0, 3].map((t) => `${x2},${y2},${(way + t) % 4}`).find((k) => edges.has(k));
+      }
+      const turns = loop.map((p, i) => [...p, loop.at(i - 1)[2]]).filter((p) => p[2] !== p[3]);
+      path += round(turns.map(([x, y, a, b]) => [x * w + (inX[a] + inX[b]) * e, y * h + (inY[a] + inY[b]) * e]), r);
+    }
+    return path;
+  };
+
+  /* One shape, w by h, with square, round or pointed ends. */
+  const plain = (w, h, ends, r, e) => {
+    const x1 = w - e, y1 = h - e, p = h * .3;
+    if (ends === 'point') return round([[e, e], [x1 - p, e], [x1, h / 2], [x1 - p, y1], [e, y1], [e + p, h / 2]], r);
+    if (ends === 'round') r = (y1 - e) / 2;
+    return `M${e + r} ${e}H${x1 - r}A${r} ${r} 0 0 1 ${x1} ${e + r}V${y1 - r}A${r} ${r} 0 0 1 ${x1 - r} ${y1}H${e + r}A${r} ${r} 0 0 1 ${e} ${y1 - r}V${e + r}A${r} ${r} 0 0 1 ${e + r} ${e}Z`;
+  };
+
+  const tint = (color, alpha, where, name) => `<feFlood flood-color="${color}" flood-opacity="${alpha}"/><feComposite in2="${where}" operator="in" result="${name}"/>`;
+  const outside = '<feComponentTransfer in="SourceAlpha" result="out"><feFuncA type="table" tableValues="1 0"/></feComponentTransfer>';
+
+  /* In a hole: the far wall, its shadow on the floor, and a little of the sheet's colour thrown back on the floor. */
+  const light = (D, wall, dark) => {
+    const s = Math.max(.35, D / 22);
+    return `${outside}<feOffset in="SourceAlpha" dy="${D}" result="low"/><feComposite in="SourceAlpha" in2="low" operator="out" result="band"/>
+<feGaussianBlur in="out" stdDeviation="${f1(3.4 * s)}"/><feOffset dx="${f1(15 * s)}" dy="${f1(D + 16 * s)}" result="a"/>${tint(dark, .6, 'a', 'near')}
+<feGaussianBlur in="out" stdDeviation="${f1(17 * s)}"/><feOffset dx="${f1(9 * s)}" dy="${f1(D + 14 * s)}" result="b"/>${tint(dark, .5, 'b', 'far')}
+<feGaussianBlur in="out" stdDeviation="${f1(11 * s)}"/><feOffset dx="${f1(-7 * s)}" dy="${f1(-5 * s)}" result="c"/>${tint(wall, .4, 'c', 'glow')}
+<feGaussianBlur in="low" stdDeviation="${f1(D * .24)}" result="d"/>${tint(dark, .5, 'd', 'e')}<feComposite in="e" in2="band" operator="in" result="foot"/>${tint(wall, 1, 'band', 'wall')}
+<feMerge result="all"><feMergeNode in="SourceGraphic"/><feMergeNode in="glow"/><feMergeNode in="far"/><feMergeNode in="near"/><feMergeNode in="wall"/><feMergeNode in="foot"/></feMerge><feComposite in="all" in2="SourceAlpha" operator="in"/>`;
+  };
+  /* Under a piece: its near side, and two shadows. */
+  const stand = (T, side, shade) => {
+    let out = '', from = 'SourceAlpha', done = 0;
+    for (let i = 0; done < T; i++) {
+      const step = Math.min(done || 1, T - done);
+      out += `<feOffset in="${from}" dy="${step}" result="o${i}"/><feMerge result="m${i}"><feMergeNode in="${from}"/><feMergeNode in="o${i}"/></feMerge>`;
+      from = `m${i}`; done += step;
+    }
+    return `${out}<feGaussianBlur in="${from}" stdDeviation="${f1(T * .85)}"/><feOffset dx="${f1(T * 1.05)}" dy="${f1(T * 1.1)}" result="a"/>${tint(shade, .42, 'a', 'far')}
+<feGaussianBlur in="${from}" stdDeviation="${f1(1 + T * .16)}"/><feOffset dx="${f1(T * .3)}" dy="${f1(T * .3)}" result="b"/>${tint(shade, .6, 'b', 'near')}${tint(side, 1, from, 'front')}
+<feMerge><feMergeNode in="far"/><feMergeNode in="near"/><feMergeNode in="front"/></feMerge>`;
+  };
+  /* On a piece: foam has no sharp glint, only a slightly darker edge on the side away from the lamp. */
+  const rim = (side) => `${outside}<feGaussianBlur in="out" stdDeviation="2.6"/><feOffset dx="-2.4" dy="-2.8" result="a"/>${tint(side, .5, 'a', 'b')}<feComposite in="b" in2="SourceAlpha" operator="in" result="c"/><feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="c"/></feMerge>`;
+
+  const picture = (el, w, h, m, draw) => {
+    const id = `foam${++n}`, box = `x="${-m}" y="${-m}" width="${w + 2 * m}" height="${h + 2 * m}"`;
+    const filters = [];
+    const filter = (body) => { filters.push(`<filter id="${id}-${filters.length}" ${box} filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">${body}</filter>`); return `filter="url(#${id}-${filters.length - 1})"`; };
+    const body = draw(filter, `fill="url(#${id})" opacity="${css(el, '--skin') || 1}"`);
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('class', 'foam'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('data-bleed', '');
+    svg.setAttribute('viewBox', `${-m} ${-m} ${w + 2 * m} ${h + 2 * m}`); svg.setAttribute('width', w + 2 * m); svg.setAttribute('height', h + 2 * m);
+    svg.style.cssText = `left:${-m}px;top:${-m}px`;
+    svg.innerHTML = `<defs><pattern id="${id}" width="420" height="420" x="${(n * 137) % 420}" y="${(n * 211) % 420}" patternUnits="userSpaceOnUse"><image href="${SKIN}" x="-4" y="-4" width="428" height="428"/></pattern>${filters.join('')}</defs>${body}`;
+    el.querySelector(':scope > .foam')?.remove();
+    el.prepend(svg);
+    return svg;
+  };
+  const cut = (el, d, filter, skin) => `<path d="${d}" fill="${css(el, '--floor')}" ${filter(light(num(el, '--deep'), css(el, '--wall'), css(el, '--dark')))}/><path d="${d}" ${skin}/><path d="${d}" fill="none" stroke="#fff" stroke-opacity=".38" stroke-width="2" transform="translate(.9 1.1)"/><path d="${d}" fill="none" stroke="${css(el, '--wall')}" stroke-width="1.4"/>`;
+  /* Marks on the floor of a hole that is cut to scale: one every --down px from the bottom, or every --across px from the left. */
+  const marks = (el, w, h) => {
+    const down = num(el, '--down'), across = num(el, '--across'), D = num(el, '--deep');
+    let d = '', wall = '';
+    for (let y = h - down; down > 0 && y > .05; y -= down) {
+      const tick = `M3 ${f1(y)}h${f1(w * .17)}`;
+      if (y <= D + 2) wall += tick;
+      else d += tick;
+    }
+    for (let x = across; across > 0 && x < w - .05; x += across) d += `M${f1(x)} ${h - 2}v-9`;
+    return (d && `<path d="${d}" stroke="${css(el, 'color')}" stroke-opacity=".55" stroke-width="2.5"/>`) +
+      (wall && `<path d="${wall}" stroke="${css(el, '--floor')}" stroke-width="5"/><path d="${wall}" stroke="${css(el, '--word')}" stroke-width="2.5"/>`);
+  };
+  const high = (el) => num(el, el.matches('.in') ? '--proud' : '--thick');
+  const slab = (el, d, filter, skin, more = '') => {
+    const T = high(el), side = css(el, '--side');
+    return `<path d="${d}" ${filter(stand(T, side, css(el, '--shade')))}/><path d="${d}" transform="translate(0 ${T})" ${skin}/><path d="${d}" fill="${css(el, '--face')}" ${filter(rim(side))}/><path d="${d}" ${skin}/>${more}`;
+  };
+  /* Knife cuts between neighbouring cells, down the near side too. They stop e short of an outer edge. */
+  const scores = (cells, color, e = 0, T = 0) => {
+    const has = new Set(cells.map((c) => `${c.c},${c.r}`)), at = (c, r) => has.has(`${c},${r}`), gap = (...on) => on.every(Boolean) ? 0 : e + 1.5;
+    let d = '', front = '';
+    for (const { c, r, w, h } of cells) {
+      if (at(c + 1, r)) {
+        const a = gap(at(c, r - 1), at(c + 1, r - 1)), b = gap(at(c, r + 1), at(c + 1, r + 1)), x = f1((c + 1) * w);
+        d += `M${x} ${f1(r * h + a)}V${f1((r + 1) * h - b)}`;
+        if (T && !at(c, r + 1) && !at(c + 1, r + 1)) front += `M${x} ${f1((r + 1) * h - e)}v${T - 1}`;
+      }
+      if (at(c, r + 1)) d += `M${f1(c * w + gap(at(c - 1, r), at(c - 1, r + 1)))} ${f1((r + 1) * h)}H${f1((c + 1) * w - gap(at(c + 1, r), at(c + 1, r + 1)))}`;
+    }
+    return `<path d="${d}" fill="none" stroke="#fff" stroke-opacity=".42" stroke-width="2.6" transform="translate(1.7 1.9)"/><path d="${d}" fill="none" stroke="${color}" stroke-width="3.2"/><path d="${front}" fill="none" stroke="#000" stroke-opacity=".28" stroke-width="3"/>`;
+  };
+  /* Where the list items of a grid stand; a class or an empty place decides the shape. */
+  const cells = (el, pick = () => true) => {
+    const { gridTemplateColumns: x, gridTemplateRows: y } = getComputedStyle(el), w = parseFloat(x), h = parseFloat(y);
+    return [...el.children].filter((c) => c.matches('li') && pick(c)).map((c) => ({ c: Math.round(c.offsetLeft / w), r: Math.round(c.offsetTop / h), w, h }));
+  };
+
+  const draw = (el) => {
+    const { width, height } = getComputedStyle(el), w = parseFloat(width), h = parseFloat(height), e = num(el, '--ease'), r = num(el, '--round');
+    if (el.matches('.cut')) {
+      const out = cells(el, (c) => c.matches('.out')), kept = cells(el, (c) => !c.matches('.out')), wall = css(el, '--wall');
+      const frame = `d="M0 0H${w}V${h}H0Z" fill="none"`;
+      picture(el, w, h, 4, (filter, skin) => `<path ${frame} stroke="#fff" stroke-opacity=".42" stroke-width="2.6" transform="translate(1.7 1.9)"/><path ${frame} stroke="${wall}" stroke-width="3.2"/>${scores(kept, wall)}${out.length ? cut(el, outline(out, 0, r), filter, skin) : ''}`);
+      return;
+    }
+    const grid = el.querySelector(':scope > li') && cells(el);
+    const free = el.dataset.path, shape = (d) => free || (grid ? (el.matches('.apart') ? grid.map((c) => outline([c], d, r)).join('') : outline(grid, d, r)) : plain(w, h, el.dataset.ends, r, d));
+    if (el.matches('.hole')) picture(el, w, h, 4, (filter, skin) => cut(el, shape(0), filter, skin) + marks(el, w, h));
+    else {
+      const T = high(el), more = grid && !el.matches('.apart') ? scores(grid, css(el, '--side'), e, T) : '';
+      picture(el, w, h, Math.ceil(T * 3.8), (filter, skin) => (el.matches('.in') && !el.matches('.home') ? cut(el, grid ? outline(grid, 0, r) : shape(0), filter, skin) : '') + `<g transform="translate(0 ${el.matches('.in') ? -2 : 0})${free ? ` translate(${e} ${e}) scale(${(w - 2 * e) / w} ${(h - 2 * e) / h})` : ''}">${slab(el, shape(e), filter, skin, more)}</g>`);
+    }
+  };
+
+  /* A loose piece with data-home goes into the hole with that data-hole: click or tap it, press Enter on it, or drag it.
+     A slide marked data-solved shows every piece at home: copy the question slide and add that word for the answer. */
+  const scale = () => document.querySelector('.deck-stage').getBoundingClientRect().width / 1920;
+  const put = (el, home) => {
+    el.style.translate = '';
+    el.classList.toggle('in', home); el.classList.toggle('home', home); draw(el);
+    if (home) {
+      const a = el.getBoundingClientRect(), b = el.closest('.slide').querySelector(`[data-hole="${el.dataset.home}"]`).getBoundingClientRect(), k = scale();
+      el.style.translate = `${f1((b.left - a.left) / k)}px ${f1((b.top - a.top) / k)}px`;
+    }
+    el.setAttribute('aria-pressed', home);
+  };
+  const loose = (el) => {
+    el.setAttribute('role', 'button'); el.tabIndex = 0; el.setAttribute('aria-pressed', 'false');
+    const flip = () => el.dataset.home && put(el, !el.matches('.home'));
+    const rest = () => document.querySelector('.deck-stage').focus({ preventScroll: true });   // so that a clicker still turns the slides
+    let from = null;
+    el.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); flip(); } else if (ev.key === 'Escape') rest(); });
+    el.addEventListener('pointerdown', (ev) => { const [x = 0, y = 0] = el.style.translate.split(' ').map(parseFloat); from = { x: ev.clientX, y: ev.clientY, dx: x || 0, dy: y || 0, moved: false }; el.setPointerCapture(ev.pointerId); });
+    el.addEventListener('pointermove', (ev) => {
+      if (!from) return;
+      const x = ev.clientX - from.x, y = ev.clientY - from.y;
+      if (!from.moved && Math.hypot(x, y) < 8) return;
+      if (!from.moved && el.matches('.home')) { const at = el.style.translate; put(el, false); el.style.translate = at; }
+      from.moved = true; el.style.zIndex = ++n;
+      el.style.translate = `${from.dx + x / scale()}px ${from.dy + y / scale()}px`;
+    });
+    el.addEventListener('pointerup', () => {
+      const was = from; from = null;
+      if (!was) return;
+      rest();
+      if (!was.moved) return flip();
+      const hole = el.dataset.home && el.closest('.slide').querySelector(`[data-hole="${el.dataset.home}"]`);
+      if (!hole) return;
+      const a = el.getBoundingClientRect(), b = hole.getBoundingClientRect();
+      if (Math.hypot(a.left + a.width / 2 - b.left - b.width / 2, a.top + a.height / 2 - b.top - b.height / 2) < 60 * scale()) put(el, true);
+    });
+    el.addEventListener('pointercancel', () => { from = null; });
+  };
+
+  const all = () => {
+    for (const s of document.querySelectorAll('.slide')) {
+      picture(s, 1920, 1080, 0, (filter, skin) => `<radialGradient id="lamp${n}" gradientUnits="userSpaceOnUse" cx="240" cy="-60" r="1500"><stop offset="0" stop-color="#fff" stop-opacity="${css(s, '--lamp')}"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient><rect width="1920" height="1080" fill="${css(s, '--sheet')}"/><rect width="1920" height="1080" fill="url(#lamp${n})"/><rect width="1920" height="1080" ${skin}/>`);
+    }
+    document.querySelectorAll('.hole,.piece,.cut').forEach(draw);
+    document.querySelectorAll('.slide[data-solved] [data-home]').forEach((el) => put(el, true));
+    document.documentElement.dataset.foam = 'drawn';
+  };
+  document.querySelectorAll('.piece.loose').forEach(loose);
+  all();
+  document.fonts.ready.then(all);              // word pieces take their width from the words, so once more with the real letters
+})();
+</script>
+<script src="../runtime/deck-stage.js"></script>
+</body>
+</html>

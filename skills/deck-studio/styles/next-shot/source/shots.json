@@ -1,0 +1,16 @@
+{
+  "view": {"x": 71, "y": 88, "scale": 1},
+  "balls": {
+    "us":       ["white", 240, 830],
+    "orrowby":  ["red",   200, 470],
+    "stbrans":  ["red",  1560, 330],
+    "supplier": ["brown", 605, 392],
+    "county":   ["black", 889, 324]
+  },
+  "shots": {
+    "easy": {"hit": "orrowby", "into": "top-left",  "run": 210, "flashes": 10,
+             "then": {"want": "county", "into": "top-right"}},
+    "hard": {"hit": "stbrans", "into": "top-right", "run": "straight", "flashes": 22,
+             "then": {"want": "county", "into": "top-left"}}
+  }
+}

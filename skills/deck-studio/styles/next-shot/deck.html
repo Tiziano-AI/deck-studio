@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Next shot</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="runtime/deck-stage.css">
+<style>
+@font-face{font-family:Besley;src:url(fonts/Besley.ttf);font-weight:400 900;font-style:normal}
+@font-face{font-family:Besley;src:url(fonts/Besley-Italic.ttf);font-weight:400 900;font-style:italic}
+:root{--ivory:#f6f0df;--cloth:#04693f;--ink:#06202c;--brass:#e2bd72;--board:#14100c}
+.slide{background:var(--cloth);color:var(--ivory);font:600 30px/1.3 Besley,serif}
+.slide *{margin:0;box-sizing:border-box}
+.bg{position:absolute;inset:0;width:1920px;height:1080px}
+.slide svg{position:absolute;inset:0;width:1920px;height:1080px}
+.ball,.at{position:absolute}
+h1,h2{position:absolute;font:italic 900 104px/.98 Besley,serif;letter-spacing:-.022em}
+b,strong{font-weight:850}
+.name{position:absolute;font-size:30px;line-height:1.22}
+.name b{display:block}
+.c{text-align:center}
+.sight{fill:none;stroke:var(--ivory);stroke-width:4;stroke-linecap:round;opacity:.8}
+/* the board */
+.board{background:var(--board)}
+.board table{position:absolute;left:84px;top:262px;width:1448px;border-collapse:collapse;table-layout:fixed;font-size:30px}
+.board thead th{height:138px;vertical-align:bottom;padding:0 0 20px;font:600 28px/1.1 Besley,serif;color:var(--brass);text-align:right}
+.board thead th:first-child,.board .l,.board thead .l{text-align:left}
+.board tbody th,.board tbody td{height:96px;padding:0;text-align:right;font-weight:600;vertical-align:middle;white-space:nowrap}
+.board tbody th{text-align:left}
+.board .l{padding-left:56px!important}
+.board .one{color:#17110a;font-weight:800;font-size:33px;text-align:center!important;padding:0 4px 0 28px!important}
+.board .two{color:#17110a;font-weight:900;font-size:40px;text-align:center!important}
+.board thead .one,.board thead .two{color:var(--brass);font:600 28px/1.1 Besley,serif;text-align:center;padding:0 0 20px!important}
+.board td:nth-child(6),.board thead th:nth-child(6){padding-right:28px}
+.board .us th,.board .us td{font-weight:850}
+/* the roll-out chart */
+.who{position:absolute;left:110px;width:434px;text-align:right;font-size:30px;line-height:44px}
+.tot{position:absolute;font:italic 900 46px/1.1 Besley,serif;letter-spacing:-.015em}
+.val{position:absolute;font-weight:850;font-size:34px;line-height:48px}
+/* chalk */
+.chalk{color:var(--ink);background:#6fb0cd}
+.chalk h3{font:italic 900 60px/1 Besley,serif;letter-spacing:-.02em}
+.chalk p{font-size:33px;line-height:1.4;font-weight:600}
+</style>
+</head>
+<body data-web-slides-studio>
+<div class="deck-viewport"><main class="deck-stage" aria-live="polite">
+
+<section class="slide active" data-title="Where does it leave us?">
+<img class="bg" src="images/white.jpg" alt="A white snooker ball close up, with the black far behind it">
+<h1 style="left:104px;top:76px;width:1240px;font-size:156px">Where does it leave&nbsp;us?</h1>
+<p class="at" style="left:112px;top:742px;width:1040px;font-size:46px;line-height:1.28">The easy first sale and the hard one are both worth €60,000.<br>We should play the hard one.</p>
+<aside class="notes" hidden>In snooker the question is never only whether the ball goes in. It is where the white stops, because that decides the next shot. We sell software that tells hospital porters where to go next, and we have to choose our first health customer this month.</aside>
+</section>
+
+<section class="slide" data-title="The easy pot">
+<img class="bg" src="images/table.jpg" alt="The top end of a snooker table from above">
+<!-- shot:easy -->
+<svg viewBox="0 0 1920 1080" aria-hidden="true"><path class="sight" d="M510.7 520.8 L650.7 486.9"/></svg>
+<img class="ball" src="images/ball-white.png" alt="" style="left:251.0px;top:858.0px;width:120px;opacity:0.30">
+<img class="ball" src="images/ball-white.png" alt="" style="left:241.0px;top:703.1px;width:120px;opacity:0.35">
+<img class="ball" src="images/ball-white.png" alt="" style="left:231.4px;top:553.4px;width:120px;opacity:0.39">
+<img class="ball" src="images/ball-white.png" alt="" style="left:270.1px;top:530.5px;width:120px;opacity:0.44">
+<img class="ball" src="images/ball-white.png" alt="" style="left:306.4px;top:515.6px;width:120px;opacity:0.48">
+<img class="ball" src="images/ball-white.png" alt="" style="left:338.0px;top:502.7px;width:120px;opacity:0.53">
+<img class="ball" src="images/ball-white.png" alt="" style="left:364.6px;top:491.8px;width:120px;opacity:0.57">
+<img class="ball" src="images/ball-white.png" alt="" style="left:386.4px;top:482.8px;width:120px;opacity:0.62">
+<img class="ball" src="images/ball-red.png" alt="" style="left:161.5px;top:377.2px;width:120px;opacity:0.75">
+<img class="ball" src="images/ball-red.png" alt="" style="left:111.5px;top:255.2px;width:120px;opacity:0.75">
+<img class="ball" src="images/ball-red.png" alt="" style="left:63.5px;top:138.1px;width:120px;opacity:0.75">
+<img class="ball" src="images/ball-red.png" alt="" style="left:17.5px;top:25.8px;width:120px;opacity:0.75">
+<img class="ball" src="images/ball-red.png" alt="" style="left:211.0px;top:498.0px;width:120px">
+<img class="ball" src="images/ball-red.png" alt="" style="left:1571.0px;top:358.0px;width:120px">
+<img class="ball" src="images/ball-brown.png" alt="" style="left:616.0px;top:420.0px;width:120px">
+<img class="ball" src="images/ball-black.png" alt="" style="left:900.0px;top:352.0px;width:120px">
+<img class="ball" src="images/ball-white.png" alt="" style="left:425.2px;top:466.9px;width:120px">
+<!-- /shot -->
+<p class="name" style="left:272px;top:346px"><b>Orrowby Clinics</b>€60k, 9 in 10</p>
+<p class="name c" style="left:536px;top:522px;width:280px">Their supplier</p>
+<p class="name c" style="left:820px;top:304px;width:280px"><b>The county</b>€1.4m</p>
+<p class="name" style="left:358px;top:899px"><b>Us</b></p>
+<h2 style="left:700px;top:636px;width:1130px;font-size:116px">The easy pot<br>leaves us behind<br>the brown.</h2>
+<aside class="notes" hidden>Orrowby is five day clinics. They like us and nine times in ten they sign. But look where the white stops: straight behind their supplier.</aside>
+</section>
+
+<section class="slide" data-title="What we would see">
+<img class="bg" src="images/hidden.jpg" alt="Seen from the white: the brown ball stands in front of the black">
+<h2 style="left:104px;top:92px;width:1760px;font-size:86px">From here we can’t see the county.</h2>
+<p class="at" style="left:110px;top:650px;width:820px;font-size:36px;line-height:1.34"><b>Orrowby buys through its supplier.</b> Sign with them and we can’t bid for the county unless the supplier agrees. It’s bidding too.</p>
+<aside class="notes" hidden>This is the same table from where the white stopped. The black is seven points and seven hospitals, and there is no straight way to it.</aside>
+</section>
+
+<section class="slide" data-title="The hard pot">
+<img class="bg" src="images/table.jpg" alt="The same table from above">
+<!-- shot:hard -->
+<svg viewBox="0 0 1920 1080" aria-hidden="true"><path class="sight" d="M1684.3 669.4 L960.0 412.0 L130.6 117.2"/></svg>
+<img class="ball" src="images/ball-white.png" alt="" style="left:251.0px;top:858.0px;width:120px;opacity:0.30">
+<img class="ball" src="images/ball-white.png" alt="" style="left:401.1px;top:805.0px;width:120px;opacity:0.32">
+<img class="ball" src="images/ball-white.png" alt="" style="left:546.5px;top:753.7px;width:120px;opacity:0.34">
+<img class="ball" src="images/ball-white.png" alt="" style="left:687.2px;top:704.0px;width:120px;opacity:0.35">
+<img class="ball" src="images/ball-white.png" alt="" style="left:823.3px;top:656.0px;width:120px;opacity:0.37">
+<img class="ball" src="images/ball-white.png" alt="" style="left:954.7px;top:609.6px;width:120px;opacity:0.39">
+<img class="ball" src="images/ball-white.png" alt="" style="left:1081.4px;top:564.8px;width:120px;opacity:0.41">
+<img class="ball" src="images/ball-white.png" alt="" style="left:1203.5px;top:521.7px;width:120px;opacity:0.42">
+<img class="ball" src="images/ball-white.png" alt="" style="left:1320.9px;top:480.3px;width:120px;opacity:0.44">
+<img class="ball" src="images/ball-white.png" alt="" style="left:1433.7px;top:440.5px;width:120px;opacity:0.46">
+<img class="ball" src="images/ball-white.png" alt="" style="left:1541.8px;top:402.3px;width:120px;opacity:0.48">
+<img class="ball" src="images/ball-white.png" alt="" style="left:1597.5px;top:437.7px;width:120px;opacity:0.50">
+<img class="ball" src="images/ball-white.png" alt="" style="left:1648.8px;top:470.9px;width:120px;opacity:0.51">
+<img class="ball" src="images/ball-white.png" alt="" style="left:1695.9px;top:501.4px;width:120px;opacity:0.53">
+<img class="ball" src="images/ball-white.png" alt="" style="left:1738.9px;top:529.2px;width:120px;opacity:0.55">
+<img class="ball" src="images/ball-white.png" alt="" style="left:1750.8px;top:552.4px;width:120px;opacity:0.57">
+<img class="ball" src="images/ball-white.png" alt="" style="left:1723.8px;top:569.8px;width:120px;opacity:0.58">
+<img class="ball" src="images/ball-white.png" alt="" style="left:1701.0px;top:584.6px;width:120px;opacity:0.60">
+<img class="ball" src="images/ball-white.png" alt="" style="left:1682.3px;top:596.7px;width:120px;opacity:0.62">
+<img class="ball" src="images/ball-red.png" alt="" style="left:1617.6px;top:286.0px;width:120px;opacity:0.75">
+<img class="ball" src="images/ball-red.png" alt="" style="left:1661.8px;top:217.7px;width:120px;opacity:0.75">
+<img class="ball" src="images/ball-red.png" alt="" style="left:1703.4px;top:153.5px;width:120px;opacity:0.75">
+<img class="ball" src="images/ball-red.png" alt="" style="left:1742.2px;top:93.5px;width:120px;opacity:0.75">
+<img class="ball" src="images/ball-red.png" alt="" style="left:1778.4px;top:37.6px;width:120px;opacity:0.75">
+<img class="ball" src="images/ball-red.png" alt="" style="left:211.0px;top:498.0px;width:120px">
+<img class="ball" src="images/ball-red.png" alt="" style="left:1571.0px;top:358.0px;width:120px">
+<img class="ball" src="images/ball-brown.png" alt="" style="left:616.0px;top:420.0px;width:120px">
+<img class="ball" src="images/ball-black.png" alt="" style="left:900.0px;top:352.0px;width:120px">
+<img class="ball" src="images/ball-white.png" alt="" style="left:1649.1px;top:618.2px;width:120px">
+<!-- /shot -->
+<p class="name" style="left:1210px;top:352px;width:380px;text-align:right"><b>St Bran’s Hospital</b>€60k, 6 in 10</p>
+<p class="name c" style="left:820px;top:304px;width:280px"><b>The county</b>€1.4m</p>
+<p class="name" style="left:358px;top:899px"><b>Us</b></p>
+<h2 style="left:740px;top:816px;width:1130px;font-size:84px">The hard pot leaves us<br>straight on the black.</h2>
+<aside class="notes" hidden>St Bran’s is one hospital with a proper tender. We think six in ten. The county asks every bidder for a working hospital, and this would be ours.</aside>
+</section>
+
+<section class="slide board" data-title="Two shots ahead">
+<h2 style="left:86px;top:84px;width:1740px;font-size:80px">Two shots ahead, the hard pot<br>brings nearly four times as much.</h2>
+<svg viewBox="0 0 1920 1080" aria-hidden="true"><defs>
+<linearGradient id="ivory" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#8d8164"/><stop offset=".2" stop-color="#e2d8ba"/><stop offset=".48" stop-color="#fbf5e2"/><stop offset=".8" stop-color="#dccfac"/><stop offset="1" stop-color="#7d7053"/></linearGradient>
+<linearGradient id="worn" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#564e3d"/><stop offset=".2" stop-color="#9d937a"/><stop offset=".48" stop-color="#b9ae94"/><stop offset=".8" stop-color="#968b70"/><stop offset="1" stop-color="#4c4433"/></linearGradient></defs>
+<rect x="60" y="592" width="1800" height="96" fill="#0b6a41"/><path d="M60 400H1860" stroke="#000" stroke-width="3"/><path d="M60 402.5H1860" stroke="#8a6a3a" stroke-opacity=".5" stroke-width="1.5"/><path d="M60 496H1860" stroke="#000" stroke-width="3"/><path d="M60 498.5H1860" stroke="#8a6a3a" stroke-opacity=".5" stroke-width="1.5"/><path d="M60 592H1860" stroke="#000" stroke-width="3"/><path d="M60 594.5H1860" stroke="#8a6a3a" stroke-opacity=".5" stroke-width="1.5"/><path d="M60 688H1860" stroke="#000" stroke-width="3"/><path d="M60 690.5H1860" stroke="#8a6a3a" stroke-opacity=".5" stroke-width="1.5"/><path d="M60 784H1860" stroke="#000" stroke-width="3"/><path d="M60 786.5H1860" stroke="#8a6a3a" stroke-opacity=".5" stroke-width="1.5"/><path d="M60 880H1860" stroke="#000" stroke-width="3"/><path d="M60 882.5H1860" stroke="#8a6a3a" stroke-opacity=".5" stroke-width="1.5"/><rect x="691" y="408" width="134" height="80" rx="7" fill="#050403"/><rect x="696" y="413" width="124" height="70" rx="3" fill="url(#worn)"/><rect x="691" y="504" width="134" height="80" rx="7" fill="#050403"/><rect x="696" y="509" width="124" height="70" rx="3" fill="url(#worn)"/><rect x="691" y="600" width="134" height="80" rx="7" fill="#050403"/><rect x="696" y="605" width="124" height="70" rx="3" fill="url(#worn)"/><rect x="691" y="696" width="134" height="80" rx="7" fill="#050403"/><rect x="696" y="701" width="124" height="70" rx="3" fill="url(#worn)"/><rect x="691" y="792" width="134" height="80" rx="7" fill="#050403"/><rect x="696" y="797" width="124" height="70" rx="3" fill="url(#worn)"/><rect x="1361" y="408" width="176" height="80" rx="7" fill="#050403"/><rect x="1366" y="413" width="166" height="70" rx="3" fill="url(#ivory)"/><rect x="1361" y="504" width="176" height="80" rx="7" fill="#050403"/><rect x="1366" y="509" width="166" height="70" rx="3" fill="url(#ivory)"/><rect x="1361" y="600" width="176" height="80" rx="7" fill="#050403"/><rect x="1366" y="605" width="166" height="70" rx="3" fill="url(#ivory)"/><rect x="1361" y="696" width="176" height="80" rx="7" fill="#050403"/><rect x="1366" y="701" width="166" height="70" rx="3" fill="url(#ivory)"/><rect x="1361" y="792" width="176" height="80" rx="7" fill="#050403"/><rect x="1366" y="797" width="166" height="70" rx="3" fill="url(#ivory)"/></svg>
+<table>
+<colgroup><col style="width:320px"><col style="width:112px"><col style="width:148px"><col style="width:166px"><col style="width:392px"><col style="width:144px"><col style="width:166px"></colgroup>
+<thead><tr><th scope="col">First sale</th><th scope="col">Worth</th><th scope="col">We win<br>it</th><th scope="col" class="one">One shot ahead</th><th scope="col" class="l">Then we play for</th><th scope="col">We win<br>that</th><th scope="col" class="two">Two shots ahead</th></tr></thead>
+<tbody>
+<tr><th scope="row">Orrowby Clinics</th><td>€60k</td><td>9 in 10</td><td class="one">€54k</td><td class="l">The county €1.4m</td><td>1 in 20</td><td class="two">€117k</td></tr>
+<tr><th scope="row">Corran Private</th><td>€80k</td><td>5 in 10</td><td class="one">€40k</td><td class="l">The county €1.4m</td><td>1 in 10</td><td class="two">€110k</td></tr>
+<tr class="us"><th scope="row">St Bran’s Hospital</th><td>€60k</td><td>6 in 10</td><td class="one">€36k</td><td class="l">The county €1.4m</td><td>5 in 10</td><td class="two">€456k</td></tr>
+<tr><th scope="row">Fennick Homes</th><td>€40k</td><td>8 in 10</td><td class="one">€32k</td><td class="l">More homes €120k</td><td>5 in 10</td><td class="two">€80k</td></tr>
+<tr><th scope="row">Pell University</th><td>€120k</td><td>2 in 10</td><td class="one">€24k</td><td class="l">The county €1.4m</td><td>6 in 10</td><td class="two">€192k</td></tr>
+</tbody></table>
+<svg viewBox="0 0 1920 1080" aria-hidden="true"><defs><linearGradient id="brass" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#a87a2c"/><stop offset=".35" stop-color="#f7dc9a"/><stop offset=".6" stop-color="#d3a64e"/><stop offset="1" stop-color="#7d5718"/></linearGradient></defs><path d="M1590.0 366v20" stroke="#d8b368" stroke-width="3"/><path d="M1640.0 366v20" stroke="#d8b368" stroke-width="3"/><path d="M1690.0 366v20" stroke="#d8b368" stroke-width="3"/><path d="M1740.0 366v20" stroke="#d8b368" stroke-width="3"/><path d="M1790.0 366v20" stroke="#d8b368" stroke-width="3"/><path d="M1840.0 366v20" stroke="#d8b368" stroke-width="3"/><rect x="1582" y="442" width="266" height="12" rx="6" fill="#000" fill-opacity=".7"/><path d="M1587 454.5H1843" stroke="#d8b368" stroke-opacity=".45" stroke-width="1.5"/><path d="M1633.5 417h30v40l-15 19l-15 -19z" fill="url(#brass)" stroke="#2a1b06" stroke-width="1.5"/><path d="M1648.5 424v34" stroke="#5a3c10" stroke-width="2.5"/><rect x="1582" y="538" width="266" height="12" rx="6" fill="#000" fill-opacity=".7"/><path d="M1587 550.5H1843" stroke="#d8b368" stroke-opacity=".45" stroke-width="1.5"/><path d="M1630.0 513h30v40l-15 19l-15 -19z" fill="url(#brass)" stroke="#2a1b06" stroke-width="1.5"/><path d="M1645.0 520v34" stroke="#5a3c10" stroke-width="2.5"/><rect x="1582" y="634" width="266" height="12" rx="6" fill="#000" fill-opacity=".7"/><path d="M1587 646.5H1843" stroke="#d8b368" stroke-opacity=".45" stroke-width="1.5"/><path d="M1803.0 609h30v40l-15 19l-15 -19z" fill="url(#brass)" stroke="#2a1b06" stroke-width="1.5"/><path d="M1818.0 616v34" stroke="#5a3c10" stroke-width="2.5"/><rect x="1582" y="730" width="266" height="12" rx="6" fill="#000" fill-opacity=".7"/><path d="M1587 742.5H1843" stroke="#d8b368" stroke-opacity=".45" stroke-width="1.5"/><path d="M1615.0 705h30v40l-15 19l-15 -19z" fill="url(#brass)" stroke="#2a1b06" stroke-width="1.5"/><path d="M1630.0 712v34" stroke="#5a3c10" stroke-width="2.5"/><rect x="1582" y="826" width="266" height="12" rx="6" fill="#000" fill-opacity=".7"/><path d="M1587 838.5H1843" stroke="#d8b368" stroke-opacity=".45" stroke-width="1.5"/><path d="M1671.0 801h30v40l-15 19l-15 -19z" fill="url(#brass)" stroke="#2a1b06" stroke-width="1.5"/><path d="M1686.0 808v34" stroke="#5a3c10" stroke-width="2.5"/></svg>
+<p class="at c" style="left:1540px;top:322px;width:100px;font-size:28px;color:var(--brass)">€0</p>
+<p class="at c" style="left:1738px;top:322px;width:120px;font-size:28px;color:var(--brass)">€500k</p>
+<p class="at" style="left:84px;top:926px;width:1640px;font-size:28px">Two shots ahead is what each choice brings in on average. If the first sale fails, we count nothing after it. The chances are our own estimates, and the cost of bidding isn’t taken off.</p>
+<aside class="notes" hidden>One shot ahead is worth times chance. Two shots ahead adds the next sale: St Bran’s is 0.6 × (60 + 0.5 × 1,400) = 456. Orrowby is 0.9 × (60 + 0.05 × 1,400) = 117.</aside>
+</section>
+
+<section class="slide" data-title="How far they rolled">
+<img class="bg" src="images/cloth.jpg" alt="">
+<svg viewBox="0 0 1920 1080" aria-hidden="true"><defs><linearGradient id="roll" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#f6f0df" stop-opacity=".12"/><stop offset="1" stop-color="#f6f0df" stop-opacity=".5"/></linearGradient></defs>
+<path d="M600 0V1080" stroke="#f6f0df" stroke-width="4" opacity=".85"/><rect x="600" y="459.75" width="21.6" height="52.5" fill="url(#roll)"/><rect x="600" y="527.75" width="57.6" height="52.5" fill="url(#roll)"/><rect x="600" y="595.75" width="100.8" height="52.5" fill="url(#roll)"/><rect x="600" y="779.75" width="648" height="52.5" fill="url(#roll)"/><rect x="600" y="853.75" width="864" height="52.5" fill="url(#roll)"/><rect x="600" y="927.75" width="1080" height="52.5" fill="url(#roll)"/></svg>
+<h2 style="left:646px;top:70px;width:1200px;font-size:92px">Our hard first sales<br>kept rolling.</h2>
+<p class="at" style="left:64px;top:88px;width:480px;text-align:right;font-size:30px">What our last eight customers bought in the two years after their first order</p>
+<p class="tot" style="left:1000px;top:430px">Five easy ones,<br>€25k between them</p>
+<p class="tot" style="left:646px;top:702px">Three hard ones, €360k between them</p>
+<p class="who" style="top:328px">Pell Lane Dental</p><img class="ball" src="images/ball-white.png" alt="" style="left:540px;top:290px;width:120px"><p class="val" style="left:646px;top:326px">nothing</p>
+<p class="who" style="top:396px">Quill Vets</p><img class="ball" src="images/ball-white.png" alt="" style="left:540px;top:358px;width:120px"><p class="val" style="left:646px;top:394px">nothing</p>
+<p class="who" style="top:464px">The Larches</p><img class="ball" src="images/ball-white.png" alt="" style="left:561.6px;top:426px;width:120px"><p class="val" style="left:667.6px;top:462px">€3k</p>
+<p class="who" style="top:532px">Marl Street Surgery</p><img class="ball" src="images/ball-white.png" alt="" style="left:597.6px;top:494px;width:120px"><p class="val" style="left:703.6px;top:530px">€8k</p>
+<p class="who" style="top:600px">Oriel Nursery</p><img class="ball" src="images/ball-white.png" alt="" style="left:640.8px;top:562px;width:120px"><p class="val" style="left:746.8px;top:598px">€14k</p>
+<p class="who" style="top:784px">Tarn Valley Homes</p><img class="ball" src="images/ball-white.png" alt="" style="left:1188px;top:746px;width:120px"><p class="val" style="left:1294px;top:782px">€90k</p>
+<p class="who" style="top:858px">Skerry Airport</p><img class="ball" src="images/ball-white.png" alt="" style="left:1404px;top:820px;width:120px"><p class="val" style="left:1510px;top:856px">€120k</p>
+<p class="who" style="top:932px">Eskmouth Hotels</p><img class="ball" src="images/ball-white.png" alt="" style="left:1620px;top:894px;width:120px"><p class="val" style="left:1726px;top:930px">€150k</p>
+<aside class="notes" hidden>Our last eight customers, lined up on the baulk line. The white shows what each bought in the two years after its first order. Five easy ones add up to €25,000. Three hard ones add up to €360,000.</aside>
+</section>
+
+<section class="slide chalk" data-title="Before we play it">
+<img class="bg" src="images/chalk.jpg" alt="The worn top of a cube of blue cue chalk">
+<h3 class="at" style="left:110px;top:128px;width:860px">What if we miss?</h3>
+<p class="at" style="left:110px;top:212px;width:890px">Four times in ten St Bran’s says no. We’ll have spent €25,000 and have no hospital to show in October. We can afford that once.</p>
+<h3 class="at" style="left:110px;top:508px;width:860px">Why not play both?</h3>
+<p class="at" style="left:110px;top:592px;width:890px">Because Orrowby can only sign through its supplier, and that contract covers all our hospital work until 2029. Signing in February all but closes the county in October, whatever St Bran’s decides. If they could buy from us direct, we’d say yes today. We’ve asked twice.</p>
+<p class="at c" style="left:1130px;top:418px;width:690px;font:italic 900 64px/1.02 Besley;letter-spacing:-.02em">Even at 1 in 5<br>to win St&nbsp;Bran’s,<br>we still beat<br>Orrowby.</p>
+<aside class="notes" hidden>Take the €25,000 bid off and St Bran’s still beats Orrowby until its chances fall to about 19 in 100: (117 + 25) ÷ 760. At 1 in 5 it brings in 152 − 25 = 127, against 117.</aside>
+</section>
+
+<section class="slide" data-title="Play the hard one">
+<img class="bg" src="images/open.jpg" alt="From behind the white: the white, the black and the pocket in one line">
+<h2 style="left:104px;top:470px;width:1000px;font-size:150px;line-height:.94">Play the hard&nbsp;one.</h2>
+<p class="at" style="left:112px;top:800px;width:960px;font-size:36px;line-height:1.36"><b>Friday 15 January:</b> we tell Orrowby no, and why.<br><b>Monday 18 January:</b> Nora and Idris start the St&nbsp;Bran’s bid, with €25,000.</p>
+<aside class="notes" hidden>We need one decision today. After St Bran’s, the county is straight on.</aside>
+</section>
+
+</main></div>
+<script src="runtime/deck-stage.js"></script>
+</body>
+</html>

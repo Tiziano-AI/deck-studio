@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sea Legs · The Quaylettes live at Slip Nine</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="runtime/deck-stage.css">
+<style>@font-face{font-family:Shrikhand;src:url('fonts/Shrikhand-Regular.ttf');font-weight:400;font-display:block}
+@font-face{font-family:Space;src:url('fonts/SpaceGrotesk.ttf');font-weight:300 700;font-display:block}
+@font-face{font-family:Caveat;src:url('fonts/Caveat.ttf');font-weight:400 700;font-display:block}
+:root{--ink:#190f18;--pink:#fa94bf;--lime:#def54a;--milk:#fff9e8;--stage-bg:#110c12;
+  --slide-fg:var(--ink);--slide-bg:var(--pink);--bill:Shrikhand,serif;--list:Space,sans-serif;
+  --tooth:url('images/tooth.png');--body:44px;--gutter:88px;--tight:.94}
+.slide{font:550 var(--body)/1.2 var(--list);letter-spacing:-.037em;font-synthesis:none;font-variant-numeric:tabular-nums}
+.slide h1,.slide h2,.slide p,.slide figure{margin:0}
+.slide h1,.slide h2,.fat{font:400 116px/var(--tight) var(--bill);letter-spacing:-.045em}
+.slide>svg,.slide>img,.slide>.plane,.surface,.label,.page,.spine,.note,.stock{position:absolute}
+.slide>svg,.slide>img,.surface,.stock{pointer-events:none}
+.slide>svg,.slide>img{max-width:none;max-height:none}
+.t{position:absolute;white-space:nowrap;line-height:1;font-weight:700}
+.pen{font:520 64px/1 Caveat,cursive;letter-spacing:-.035em}
+.pink{background:var(--tooth),var(--pink)}
+.lime{background:var(--tooth),var(--lime)}
+.milk{background:var(--tooth),var(--milk)}
+.wax{border-radius:50%;box-shadow:14px 18px 26px #260b1c88}
+.label{border-radius:50%;background:var(--tooth),linear-gradient(130deg,#d9ea35,#e8fb51 48%,#cde330);
+  box-shadow:inset 4px 5px 9px #eef97d,inset -4px -6px 6px #707910,0 0 2px 2px #030306}
+.label:before,.label:after{content:"";position:absolute;border-radius:50%;
+  box-shadow:inset 1px 3px 1px #34321d91,1px 2px 1px #f7ff9a;}
+.label:before{inset:2%;border:2px solid #22250f45}
+.label:after{inset:30.3%;border:6px double #514d1a96}
+.hole{position:absolute;inset:46.3%;border-radius:50%;background:var(--pink);
+  box-shadow:inset 3px 5px 8px #2c021d9c,0 0 0 4px #78771d,1px 2px 3px 4px #f6ffa1}
+.cut h2{position:absolute;left:1284px;top:98px;font-size:104px;line-height:1.04}
+.cut p{position:absolute;left:1296px;top:526px;font-size:42px}
+.cut .strip{position:absolute;left:1296px;top:764px;width:544px}
+.strip b{display:block;font-size:36px;margin-bottom:16px}
+.strip .t{font-size:30px;top:141px}
+.cut .track{font-size:32px;letter-spacing:-.04em;text-align:right;color:var(--milk)}
+.cut .track strong{display:inline-block;text-align:right;width:82px}
+.cut .encore{color:#edff66}
+.threshold{padding:9px 18px 11px;color:var(--ink);background:var(--lime);font-size:32px;transform:translateX(-50%)}
+
+/* Sleeve, liner, spines */
+.cover{box-shadow:inset 4px 0 8px #2b11232e}
+.cover:before{position:absolute;content:"";inset:0 auto 0 0;width:54px;background:linear-gradient(90deg,#2c071f66,#ffd4d272 12%,#f481a880 42%,#9f416776 75%,#ffe4d75c 81%,transparent)}
+.cover h1{position:absolute;left:102px;top:278px;font-size:301px;line-height:.80;letter-spacing:-.062em;transform:rotate(-5deg)}
+.cover h1 span{display:inline-block;margin-left:48px}
+.cover .group{left:128px;top:80px;font-size:64px;letter-spacing:-.05em;transform:rotate(-5deg)}
+.cover .venue{left:141px;top:900px;font-size:64px;font-weight:700;letter-spacing:-.055em;transform:rotate(-5deg)}
+.cover .stamp{left:801px;top:838px;width:134px;height:104px}
+.cover .stock{inset:0;background:var(--tooth);opacity:.48;pointer-events:none}
+.liner{color:var(--milk);background:var(--tooth),var(--ink)}
+.liner h2{color:var(--lime);font-size:112px;text-align:center;line-height:1;position:absolute;left:51px;top:367px;width:780px;transform:rotate(-8deg)}
+.liner .note{left:881px;top:52px;width:955px;height:976px;padding:76px 86px 0;
+  color:var(--ink);box-shadow:5px 12px 23px #0702098c,inset -3px -4px 3px #8f866950;transform:rotate(1.7deg)}
+.liner p{font-size:47px;font-weight:540;line-height:1.19;margin-bottom:32px}
+.liner .pen{transform:rotate(-5deg);width:380px;font-size:78px;margin:46px 0 0 25px}
+.liner .credit{margin:46px 0 0 32px;font-size:31px;font-weight:700;letter-spacing:.025em}
+.liner .fold{position:absolute;bottom:0;right:0;width:126px;height:130px;
+  background:linear-gradient(135deg,#fffff000 46%,#43251439 49%,#fffde9 50%,#e0daba 75%,var(--ink) 76%)}
+.shelf{background:var(--tooth),linear-gradient(160deg,#2b1b25,#100b13 68%);color:var(--milk)}
+.shelf h2{position:absolute;left:78px;top:130px;color:var(--pink);font-size:127px}
+.shelf p{position:absolute;left:91px;top:614px;font-size:44px;line-height:1.21;letter-spacing:-.044em;}
+.shelf p b{color:var(--lime)}
+.spine{height:104px;background:var(--tooth),linear-gradient(180deg,#15030bbb 0,#e0bdb42b 4%,#fffde398 8%,#fff4d82b 16%,transparent 34%,#2703110d 70%,#28031845 90%,#1f000ec2 99%),var(--stock);
+  color:var(--ink);box-shadow:3px 6px 12px #080305bd;border-radius:4px 6px 3px 5px}
+.spine:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#fff1ce3b,#fff1ce00 15%,#7f2c3711 65%,#64302021 98%,#e1c4a476 99.3%,#16060c80 100%);box-shadow:inset 2px 0 1px #fffae78a,inset -5px 0 2px #3a150623}
+.spine .title{position:absolute;top:28px;left:168px;font:400 44px/1.1 var(--bill);letter-spacing:-.035em}
+.spine .num{position:absolute;left:80px;top:31px;font-size:37px;font-weight:700;border-right:3px solid;padding-right:15px}
+.spine .duration{position:absolute;right:30px;font-size:43px;top:24px;font-weight:700}
+.spine .brand{position:absolute;left:15px;top:27px;width:54px;height:44px}
+
+/* Lathe and the gatefold */
+.lathe h2{position:absolute;left:79px;top:110px;font-size:132px}
+.lathe p{position:absolute;left:467px;bottom:77px;color:var(--milk);font-size:45px;line-height:1.16;letter-spacing:-.03em}
+.lathe .stock{inset:0;background:var(--tooth);opacity:.21}
+.spread{background:var(--tooth),linear-gradient(90deg,var(--pink) 50%,var(--ink) 50%)}
+.spread .page{inset:66px auto auto 75px;width:810px}
+.spread .night{left:1035px;color:var(--milk)}
+.page h2{font-size:116px;line-height:1.15}
+.page .set{position:absolute;right:4px;top:51px;font-size:37px;letter-spacing:-.04em;font-weight:650}
+.page table{width:100%;margin-top:37px;border-collapse:collapse;line-height:1.04;font-size:45px;letter-spacing:-.045em;text-align:left;border-bottom:5px solid}
+.page thead{font-size:29px;font-weight:600;letter-spacing:.025em;border-bottom:5px solid}
+.page th,.page td{padding:0 10px 0 0;height:85px}
+.page thead th{height:57px}
+.page tbody tr{border-bottom:2px solid}
+.page td,.page th{text-align:right}
+.page td:first-child,.page th:first-child{text-align:left;padding-left:8px}
+.page tbody th{font-weight:640}
+.page tfoot{border-top:5px solid;font-weight:700}
+.page .moved{color:var(--lime)}
+.spread .stock{inset:0;background:linear-gradient(90deg,transparent 45%,#7f3b4a1b 48%,#10000a6b 49.8%,#ffcbe759 50%,#060409ab 50.2%,transparent 55%)}
+.etched{background:#100c11}
+.etched .stock{inset:0;background:var(--tooth);opacity:.36}
+.slide .script{color:#f3e7d0;font:400 116px/1 Caveat,cursive;letter-spacing:-.025em;transform:translate(-50%,-50%) rotate(var(--angle))}
+.last .jacket{position:absolute;left:0;top:0;width:815px;height:1080px;box-shadow:16px 10px 22px #070210b8,inset -3px 1px 5px #ad4b6a}
+.last .jacket:after{content:"";position:absolute;top:0;right:4px;height:100%;width:7px;background:linear-gradient(90deg,#ffdfce00,#fff6db88)}
+.last h2{position:absolute;left:68px;top:176px;font-size:125px;line-height:.98}
+.last p{position:absolute;left:79px;top:689px;font-size:48px;line-height:1.19}
+.last .label:after{inset:35%}
+.last .script{font-weight:550}
+</style></head>
+<body data-web-slides-studio><div class="deck-viewport"><main class="deck-stage" aria-live="polite">
+<section class="slide active cover pink" data-title="Sea Legs · The Quaylettes">
+<svg style="left:889px;top:7px;width:1040px;height:1040px" data-bleed xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1060 1020" fill="#190f18" role="img" aria-label="A ferry in striped socks and two-tone dancing shoes does a high kick over the waves.">
+<circle cx="548" cy="498" r="425" fill="#def54a"/>
+<!-- Inked cloud from the stack and three gulls -->
+<path d="M383 263C358 211 302 233 281 193C265 212 215 214 195 179C149 200 91 175 99 130C51 107 69 44 120 47Q166 10 215 51C267 44 288 72 287 98Q337 95 350 148C389 146 417 202 409 242Z"/>
+<path fill="#fa94bf" d="M100 104Q85 59 129 61Q167 33 203 67Q167 52 136 77Q111 74 100 104M279 138Q315 113 330 155Q309 133 279 138"/>
+<path d="M734 144Q785 124 821 153Q830 113 891 102Q833 131 831 183Q784 144 734 144M879 209Q907 180 944 193Q946 158 992 139Q954 176 956 213Q916 197 879 209M864 61Q898 47 926 64Q935 36 968 28Q942 46 937 83Q907 63 864 61"/>
+<!-- Legs swing apart. The shoes, not a second boat, make the silhouette. -->
+<g stroke="#190f18" stroke-linecap="round" stroke-linejoin="round">
+<path fill="#fa94bf" stroke-width="16" d="M379 482C432 625 344 723 160 705L139 610C243 624 317 607 283 497Z"/>
+<path stroke="none" d="M288 565Q352 570 397 544L385 494L281 511ZM240 615Q223 667 263 702L223 711Q194 666 205 612ZM286 584Q278 655 318 680L289 694Q242 645 258 607Z"/>
+<path fill="#fff9e8" stroke-width="14" d="M176 586Q185 654 208 706L190 728Q241 756 246 801C253 864 149 891 106 839Q73 800 76 717Q47 699 35 665L31 612Q92 581 176 586Z"/>
+<path stroke="none" d="M165 591Q111 643 135 703Q178 705 191 744L212 720L198 693Q164 699 158 667Q156 628 176 619ZM218 762Q196 791 141 798Q108 799 96 765Q99 860 171 857Q250 845 245 795Z"/>
+<path fill="none" stroke-width="12" d="M61 606C55 736 119 887 226 827"/>
+<path fill="none" stroke-width="9" d="m162 727 37-29m-23 45 34-28m-21 45 31-23"/>
+<path fill="#fa94bf" stroke-width="17" d="M483 500Q540 725 747 752L794 665Q651 644 612 465Z"/>
+<path stroke="none" d="M497 555Q567 586 637 543L615 466L481 479ZM665 594Q664 663 594 688L620 712Q695 678 698 624ZM716 638Q703 700 650 725L682 739Q732 714 747 650Z"/>
+<path fill="#fff9e8" stroke-width="16" d="M697 744Q741 685 752 631Q768 614 800 624Q854 583 849 538C844 443 970 429 998 523C1028 621 951 685 872 723L830 789Q750 799 697 744Z"/>
+<path stroke="none" d="M703 742Q750 710 784 726L842 759L825 782Q768 792 703 742ZM765 636Q824 690 883 679Q909 614 850 563L796 619Z"/>
+<path stroke="none" d="M847 513Q877 595 993 563Q1013 514 954 470Q882 438 847 513Z"/>
+<path fill="none" stroke-width="12" d="M726 752Q784 769 819 762L855 705Q1038 628 963 483"/>
+<path fill="none" stroke="#fff9e8" stroke-width="8" d="M812 642l43-13m-30-6 39-12m-27-8 32-10M885 505Q904 483 928 491"/>
+<path fill="none" stroke-width="9" d="M795 621Q736 563 769 554Q802 543 795 621Q770 521 820 525Q851 528 795 621M788 615Q758 575 738 596"/>
+</g>
+<!-- The top deck is pitched up, like the headline. -->
+<g transform="rotate(-10 516 399)">
+<g stroke="#190f18" stroke-linejoin="round">
+<path d="M321 336L295 187H408L440 343Z" stroke-width="12"/>
+<path fill="#fa94bf" stroke="none" d="M312 213H407L414 250H318Z"/>
+<path d="M663 220V83" stroke-width="13"/>
+<path d="M663 83Q633 55 595 73Q557 92 519 67L542 99L519 130Q573 142 602 119Q634 101 663 125Z"/>
+<path d="M513 300L500 184H735L755 303Z" fill="#fff9e8" stroke-width="13"/>
+<path d="M481 184H756" stroke-width="22" stroke-linecap="round"/>
+<path d="M527 207h51v52h-51zm75 0h51v52h-51zm75 0h42l9 52h-51z"/>
+<path d="M194 422L176 282H807L824 403Z" fill="#fa94bf" stroke-width="16"/>
+<path d="M154 283H830" stroke-width="20" stroke-linecap="round"/>
+<path d="M215 311h43v57h-43zm72 0h43v57h-43zm72 0h43v57h-43zm72 0h43v57h-43zm72 0h43v57h-43zm72 0h43v57h-43zm72 0h43v57h-43zm72 0h43v57h-43z"/>
+<path d="M110 389Q585 422 955 343Q885 502 708 547H234L164 483Z" stroke-width="14"/>
+<path d="M150 419Q698 446 903 379Q762 454 169 444Z" stroke="none" fill="#def54a"/>
+<g fill="#fa94bf" stroke="none">
+<circle cx="282" cy="492" r="19"/><circle cx="376" cy="492" r="19"/><circle cx="470" cy="492" r="19"/><circle cx="564" cy="490" r="19"/><circle cx="658" cy="483" r="19"/><circle cx="752" cy="468" r="19"/>
+</g></g></g>
+<!-- Splash and cut-paper water -->
+<path d="M93 937Q214 872 322 938Q428 868 548 935Q653 865 774 935Q889 863 1012 932Q892 916 779 986Q652 914 544 985Q445 914 320 982Q207 918 93 937"/>
+<path d="M292 876Q389 813 475 858Q515 883 565 873Q516 902 449 875Q376 845 292 876M653 873Q766 801 843 842Q885 863 943 857Q891 887 831 863Q749 828 653 873"/>
+<path d="M310 824Q368 763 350 744Q318 717 310 824M282 825Q297 738 257 742Q224 751 282 825M355 829Q412 767 436 800Q445 821 355 829M901 789Q926 722 946 736Q976 758 901 789M956 818Q994 774 1013 800Q1020 818 956 818"/>
+</svg>
+<div class="t group">THE QUAYLETTES</div><h1>Sea<br><span>Legs</span></h1><div class="t venue">Live at Slip Nine</div><svg class="stamp" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 124 98" fill="currentColor" aria-hidden="true">
+<path fill-rule="evenodd" d="M37 69L22 51L40 44L45 14Q46 3 58 7L78 15Q85 18 80 27L66 48L78 49L88 29L97 33L88 54L109 64L97 77Q78 65 61 74Q50 68 37 69M48 43L58 46L72 23L54 16Z"/>
+<path d="M4 86Q24 65 52 79Q65 87 79 79Q99 70 122 90Q105 82 90 91Q70 102 49 90Q28 79 4 86M21 21l14 7-3 6-16-3zM28 4l10 14-4 3L19 9Z"/>
+</svg>
+<div class="t " style="left:768px;top:948px;font-size:31px;width:200px;text-align:center;letter-spacing:.065em">BB–09</div><div class="stock"></div>
+</section>
+<section class="slide liner" data-title="The pier sang the encore">
+<svg aria-hidden="true" data-bleed viewBox="0 0 1920 1080" style="left:0;top:0;width:1920px;height:1080px"><circle cx="437" cy="540" r="383" fill="none" stroke="#def54a" stroke-width="6" opacity="1"/><circle cx="437" cy="540" r="399" fill="none" stroke="#def54a" stroke-width="2" opacity="1"/><circle cx="437" cy="540" r="413" fill="none" stroke="#def54a" stroke-width="2" opacity="1"/><circle cx="437" cy="540" r="427" fill="none" stroke="#def54a" stroke-width="9" opacity="1"/><circle cx="437" cy="540" r="449" fill="none" stroke="#def54a" stroke-width="2" opacity="1"/><circle cx="437" cy="540" r="472" fill="none" stroke="#def54a" stroke-width="1" opacity="1"/><circle cx="437" cy="540" r="504" fill="none" stroke="#def54a" stroke-width="1" opacity="1"/><circle cx="437" cy="540" r="532" fill="none" stroke="#def54a" stroke-width="1" opacity="1"/><circle cx="437" cy="540" r="568" fill="none" stroke="#def54a" stroke-width="1" opacity="1"/></svg><svg style="color:var(--lime);left:345px;top:230px;width:122px;transform:rotate(-8deg)" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 124 98" fill="currentColor" aria-hidden="true">
+<path fill-rule="evenodd" d="M37 69L22 51L40 44L45 14Q46 3 58 7L78 15Q85 18 80 27L66 48L78 49L88 29L97 33L88 54L109 64L97 77Q78 65 61 74Q50 68 37 69M48 43L58 46L72 23L54 16Z"/>
+<path d="M4 86Q24 65 52 79Q65 87 79 79Q99 70 122 90Q105 82 90 91Q70 102 49 90Q28 79 4 86M21 21l14 7-3 6-16-3zM28 4l10 14-4 3L19 9Z"/>
+</svg>
+<h2>The pier<br>sang the<br>encore.</h2>
+<div class="note milk">
+<p>We’d finished the matinee with “Rope Trick”. I was halfway down the gangway with my snare when somebody in the ferry queue started singing “Sea Legs”.</p>
+<p>I went back for my sticks. By the time I got there they’d done the whole song, right down to my drum break. You can hear them singing that too.</p>
+<div class="pen">Nell Vetch</div>
+<div class="credit">DRUMS&nbsp;&nbsp;&nbsp;&nbsp;/&nbsp;&nbsp;&nbsp;&nbsp;THE QUAYLETTES</div><div class="fold"></div>
+</div>
+</section>
+<section class="slide shelf" data-title="Two shows, one LP">
+<h2>Two<br>shows.<br>One LP.</h2>
+<p>Our cut allows <b>18 minutes</b><br>per side, applause included.<br><br>
+First running order:<br>A&nbsp;&nbsp;&nbsp;&nbsp;Matinee&nbsp;&nbsp;&nbsp;&nbsp;<b>22:00</b><br>B&nbsp;&nbsp;&nbsp;&nbsp;Evening&nbsp;&nbsp;&nbsp;&nbsp;<b>14:00</b></p><div class="spine" style="left:728px;top:74px;width:837px;--stock:#fa94bf"><svg class="brand" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 124 98" fill="currentColor" aria-hidden="true">
+<path fill-rule="evenodd" d="M37 69L22 51L40 44L45 14Q46 3 58 7L78 15Q85 18 80 27L66 48L78 49L88 29L97 33L88 54L109 64L97 77Q78 65 61 74Q50 68 37 69M48 43L58 46L72 23L54 16Z"/>
+<path d="M4 86Q24 65 52 79Q65 87 79 79Q99 70 122 90Q105 82 90 91Q70 102 49 90Q28 79 4 86M21 21l14 7-3 6-16-3zM28 4l10 14-4 3L19 9Z"/>
+</svg>
+<span class="num">A1</span><span class="title">Pier Waltz</span><span class="duration">4:30</span></div>
+<div class="spine" style="left:728px;top:184px;width:604.5px;--stock:#fa94bf"><svg class="brand" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 124 98" fill="currentColor" aria-hidden="true">
+<path fill-rule="evenodd" d="M37 69L22 51L40 44L45 14Q46 3 58 7L78 15Q85 18 80 27L66 48L78 49L88 29L97 33L88 54L109 64L97 77Q78 65 61 74Q50 68 37 69M48 43L58 46L72 23L54 16Z"/>
+<path d="M4 86Q24 65 52 79Q65 87 79 79Q99 70 122 90Q105 82 90 91Q70 102 49 90Q28 79 4 86M21 21l14 7-3 6-16-3zM28 4l10 14-4 3L19 9Z"/>
+</svg>
+<span class="num">A2</span><span class="title">Tar Shoes</span><span class="duration">3:15</span></div>
+<div class="spine" style="left:728px;top:294px;width:1023px;--stock:#fa94bf"><svg class="brand" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 124 98" fill="currentColor" aria-hidden="true">
+<path fill-rule="evenodd" d="M37 69L22 51L40 44L45 14Q46 3 58 7L78 15Q85 18 80 27L66 48L78 49L88 29L97 33L88 54L109 64L97 77Q78 65 61 74Q50 68 37 69M48 43L58 46L72 23L54 16Z"/>
+<path d="M4 86Q24 65 52 79Q65 87 79 79Q99 70 122 90Q105 82 90 91Q70 102 49 90Q28 79 4 86M21 21l14 7-3 6-16-3zM28 4l10 14-4 3L19 9Z"/>
+</svg>
+<span class="num">A3</span><span class="title">Bells</span><span class="duration">5:30</span></div>
+<div class="spine" style="left:728px;top:404px;width:883.5px;--stock:#fa94bf"><svg class="brand" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 124 98" fill="currentColor" aria-hidden="true">
+<path fill-rule="evenodd" d="M37 69L22 51L40 44L45 14Q46 3 58 7L78 15Q85 18 80 27L66 48L78 49L88 29L97 33L88 54L109 64L97 77Q78 65 61 74Q50 68 37 69M48 43L58 46L72 23L54 16Z"/>
+<path d="M4 86Q24 65 52 79Q65 87 79 79Q99 70 122 90Q105 82 90 91Q70 102 49 90Q28 79 4 86M21 21l14 7-3 6-16-3zM28 4l10 14-4 3L19 9Z"/>
+</svg>
+<span class="num">A4</span><span class="title">Rope Trick</span><span class="duration">4:45</span></div>
+<div class="spine" style="left:728px;top:514px;width:744px;--stock:#def54a"><svg class="brand" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 124 98" fill="currentColor" aria-hidden="true">
+<path fill-rule="evenodd" d="M37 69L22 51L40 44L45 14Q46 3 58 7L78 15Q85 18 80 27L66 48L78 49L88 29L97 33L88 54L109 64L97 77Q78 65 61 74Q50 68 37 69M48 43L58 46L72 23L54 16Z"/>
+<path d="M4 86Q24 65 52 79Q65 87 79 79Q99 70 122 90Q105 82 90 91Q70 102 49 90Q28 79 4 86M21 21l14 7-3 6-16-3zM28 4l10 14-4 3L19 9Z"/>
+</svg>
+<span class="num">A5</span><span class="title">Sea Legs</span><span class="duration">4:00</span></div>
+<div class="spine" style="left:728px;top:672px;width:697.5px;--stock:#fff9e8"><svg class="brand" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 124 98" fill="currentColor" aria-hidden="true">
+<path fill-rule="evenodd" d="M37 69L22 51L40 44L45 14Q46 3 58 7L78 15Q85 18 80 27L66 48L78 49L88 29L97 33L88 54L109 64L97 77Q78 65 61 74Q50 68 37 69M48 43L58 46L72 23L54 16Z"/>
+<path d="M4 86Q24 65 52 79Q65 87 79 79Q99 70 122 90Q105 82 90 91Q70 102 49 90Q28 79 4 86M21 21l14 7-3 6-16-3zM28 4l10 14-4 3L19 9Z"/>
+</svg>
+<span class="num">B1</span><span class="title">Floodlit</span><span class="duration">3:45</span></div>
+<div class="spine" style="left:728px;top:782px;width:790.5px;--stock:#fff9e8"><svg class="brand" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 124 98" fill="currentColor" aria-hidden="true">
+<path fill-rule="evenodd" d="M37 69L22 51L40 44L45 14Q46 3 58 7L78 15Q85 18 80 27L66 48L78 49L88 29L97 33L88 54L109 64L97 77Q78 65 61 74Q50 68 37 69M48 43L58 46L72 23L54 16Z"/>
+<path d="M4 86Q24 65 52 79Q65 87 79 79Q99 70 122 90Q105 82 90 91Q70 102 49 90Q28 79 4 86M21 21l14 7-3 6-16-3zM28 4l10 14-4 3L19 9Z"/>
+</svg>
+<span class="num">B2</span><span class="title">Fog Money</span><span class="duration">4:15</span></div>
+<div class="spine" style="left:728px;top:892px;width:1116px;--stock:#fff9e8"><svg class="brand" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 124 98" fill="currentColor" aria-hidden="true">
+<path fill-rule="evenodd" d="M37 69L22 51L40 44L45 14Q46 3 58 7L78 15Q85 18 80 27L66 48L78 49L88 29L97 33L88 54L109 64L97 77Q78 65 61 74Q50 68 37 69M48 43L58 46L72 23L54 16Z"/>
+<path d="M4 86Q24 65 52 79Q65 87 79 79Q99 70 122 90Q105 82 90 91Q70 102 49 90Q28 79 4 86M21 21l14 7-3 6-16-3zM28 4l10 14-4 3L19 9Z"/>
+</svg>
+<span class="num">B3</span><span class="title">Last Ferry</span><span class="duration">6:00</span></div>
+
+</section>
+<section class="slide lathe lime" data-title="One minute, one width">
+<img class="wax" data-bleed alt="" src="images/wax.jpg" style="left:-660px;top:460px;width:3720px;height:3720px"><svg style="left:0;top:0;width:1920px;height:1080px" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" role="img" aria-label="The cutting stylus peels a curl from the surface. The groove grows inwards as the lacquer turns." data-bleed>
+<defs>
+<linearGradient id="bare" gradientUnits="userSpaceOnUse" x1="185" x2="1890" y1="790" y2="1060">
+<stop stop-color="#110e12"/><stop offset=".38" stop-color="#231c26"/><stop offset=".49" stop-color="#433b47"/><stop offset=".585" stop-color="#2a2530"/><stop offset=".715" stop-color="#141117"/><stop offset=".845" stop-color="#51434b"/><stop offset=".9" stop-color="#392d37"/><stop offset="1" stop-color="#17121c"/>
+</linearGradient>
+<linearGradient id="chrome">
+<stop stop-color="#100919"/><stop offset=".025" stop-color="#bf99a6"/><stop offset=".075" stop-color="#fee3e5"/><stop offset=".105" stop-color="#986d7b"/><stop offset=".14" stop-color="#493744"/><stop offset=".25" stop-color="#191220"/><stop offset=".36" stop-color="#72616b"/><stop offset=".42" stop-color="#b8acae"/><stop offset=".46" stop-color="#fffdea"/><stop offset=".57" stop-color="#ffefe8"/><stop offset=".655" stop-color="#93838b"/><stop offset=".71" stop-color="#4f424e"/><stop offset=".75" stop-color="#241823"/><stop offset=".87" stop-color="#130e17"/><stop offset=".89" stop-color="#503e48"/><stop offset=".97" stop-color="#de8ea9"/><stop offset="1" stop-color="#361725"/>
+</linearGradient>
+<linearGradient id="shade" x2="0" y2="1">
+<stop stop-color="#090411" stop-opacity=".85"/><stop offset=".12" stop-color="#080112" stop-opacity=".23"/><stop offset=".7" stop-color="#fff4c2" stop-opacity=".09"/><stop offset="1" stop-color="#090411" stop-opacity=".86"/>
+</linearGradient>
+<linearGradient id="case" x1="0" y1="0" x2=".95" y2="0">
+<stop stop-color="#57152a"/><stop offset=".032" stop-color="#ffbdda"/><stop offset=".07" stop-color="#ff9bcf"/><stop offset=".14" stop-color="#ff76ad"/><stop offset=".55" stop-color="#ed4387"/><stop offset=".91" stop-color="#9d265d"/><stop offset=".955" stop-color="#ca4f77"/><stop offset="1" stop-color="#431125"/>
+</linearGradient>
+<radialGradient id="cap"><stop stop-color="#14141b"/><stop offset=".65" stop-color="#33222f"/><stop offset=".94" stop-color="#0e050d"/><stop offset="1" stop-color="#856b70"/></radialGradient>
+<linearGradient id="brass"><stop stop-color="#46200d"/><stop offset=".09" stop-color="#dea260"/><stop offset=".22" stop-color="#783514"/><stop offset=".39" stop-color="#ffb755"/><stop offset=".51" stop-color="#fff7bf"/><stop offset=".69" stop-color="#d28239"/><stop offset=".81" stop-color="#572420"/><stop offset=".98" stop-color="#d18558"/><stop offset="1" stop-color="#662529"/></linearGradient>
+<linearGradient id="chip" gradientUnits="userSpaceOnUse" x1="897" y1="330" x2="1183" y2="395">
+<stop stop-color="#ff82be"/><stop offset=".14" stop-color="#fffafa"/><stop offset=".24" stop-color="#fd6fae"/><stop offset=".44" stop-color="#f6eee7"/><stop offset=".55" stop-color="#67273f"/><stop offset=".63" stop-color="#f491b9"/><stop offset=".745" stop-color="#ffe2ed"/><stop offset=".905" stop-color="#ff79a2"/><stop offset="1" stop-color="#62172f"/>
+</linearGradient>
+<linearGradient id="gem"><stop stop-color="#742146"/><stop offset=".34" stop-color="#ffd8e4"/><stop offset=".43" stop-color="#fffdf7"/><stop offset=".52" stop-color="#fe68af"/><stop offset=".8" stop-color="#b70c4d"/><stop offset="1" stop-color="#5a0225"/></linearGradient>
+<linearGradient id="return" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#06020e" stop-opacity=".05"/><stop offset=".24" stop-color="#090611" stop-opacity=".72"/><stop offset="1" stop-color="#170b15" stop-opacity=".98"/></linearGradient>
+</defs>
+<!-- A moving boundary, not a diagram of a particular track. -->
+<circle cx="1200" cy="2320" r="1660" fill="url(#bare)" stroke="#0a0613" stroke-width="4"/>
+<circle cx="1200" cy="2320" r="1664" fill="none" stroke="#fff1db" stroke-width="2" opacity=".54"/>
+<circle cx="1200" cy="2320" r="1661" fill="none" stroke="#fd8aba" stroke-width="2" opacity=".74"/>
+<path d="M985 670Q1194 649 1400 671Q1172 660 985 670" fill="#05050a"/>
+<!-- Reflection on the still-uncut mirror -->
+<path fill="url(#chrome)" opacity=".51" d="M1200 660L1230 709L1264 710L1388 904L1664 1080H1153L1167 807L1177 709Z"/>
+<path fill="url(#gem)" opacity=".7" d="M1200 660L1235 742H1180Z"/>
+<path fill="url(#return)" d="M1194 664L1230 709L1264 710L1388 904L1664 1080H1153L1167 807L1177 709Z"/>
+<g transform="translate(1200 660) rotate(19)">
+<!-- Sapphire, copper collet and lathe head -->
+<path d="M-39-135H39L27-48L0 0L-34-49Z" fill="url(#gem)"/>
+<path d="M-34-49L0 0L-4-48L27-48L12-18L-4-40Z" fill="#fffadc" opacity=".78"/>
+<path d="M-35-52L-15-135L-6-52Z" fill="#a51a41"/>
+<path d="M-78-275H78L59-122L40-93H-42L-59-122Z" fill="url(#brass)"/>
+<path d="M-58-124H59L39-95H-40Z" fill="url(#shade)"/>
+<path d="M-67-160H67M-68-169H68" stroke="#28141b" stroke-width="5"/>
+<path d="M-68-164H67M-69-173H67" stroke="#fff4ae" stroke-width="2"/>
+<path d="M-224-449H224L187-296L106-225H-106L-187-296Z" fill="url(#chrome)" stroke="#201218" stroke-width="3"/>
+<path d="M-187-296H187L106-225H-106Z" fill="url(#shade)" opacity=".7"/>
+<path d="M-194-334H194V-303H-194Z" fill="url(#chrome)" stroke="#100a14" stroke-width="5"/>
+<path d="M-211-411H211L197-342H-197Z" fill="url(#shade)"/>
+<path fill="url(#cap)" stroke="#1b0e1e" stroke-width="5" d="M-330-485H330L251-390H-251Z"/>
+<path d="M-345-960H345V-483Q345-467 328-467H-328Q-345-467-345-483Z" fill="url(#case)" stroke="#2d0b1c" stroke-width="6"/>
+<path d="M-345-492H345V-473H-345Z" fill="url(#chrome)"/>
+<path d="M-345-489H341" stroke="#fff3ef" stroke-width="4" opacity=".55"/>
+<path d="M-326-915V-524Q-326-505-305-505H267" fill="none" stroke="#fff9e8" stroke-width="6" opacity=".38"/>
+<g transform="translate(-209 -606) rotate(14)">
+<circle r="71" fill="#610d31"/><circle cy="3" r="67" fill="url(#chrome)"/><circle r="60" fill="url(#cap)"/><circle r="46" fill="url(#chrome)"/><circle r="42" fill="url(#shade)"/><path d="M-44 0H44" stroke="#1c1221" stroke-width="17"/><path d="M-42 9H43" stroke="#fff1db" stroke-width="3"/>
+</g>
+<g transform="translate(207 -606) rotate(-23)">
+<circle r="71" fill="#610d31"/><circle cy="3" r="67" fill="url(#chrome)"/><circle r="60" fill="url(#cap)"/><circle r="46" fill="url(#chrome)"/><circle r="42" fill="url(#shade)"/><path d="M-44 0H44" stroke="#1c1221" stroke-width="17"/><path d="M-42 9H43" stroke="#fff1db" stroke-width="3"/>
+</g>
+<rect x="-113" y="-796" width="226" height="245" rx="26" fill="url(#chrome)"/>
+<rect x="-97" y="-780" width="194" height="216" rx="17" fill="#1e1222"/>
+<path d="M-70-712H71M-70-686H71M-70-660H71M-70-634H71M-70-608H71" stroke="url(#chrome)" stroke-width="10"/>
+</g>
+<!-- Continuous curl coming away, alternately showing its two faces -->
+<path d="M1200 660C1125 642 1168 528 1099 520C1033 511 1003 623 1083 610C1168 596 1046 396 970 401C883 406 889 533 950 521C1064 495 851 176 926 -21" fill="none" stroke="#48112c" stroke-width="16"/>
+<path d="M1200 660C1125 642 1168 528 1099 520C1033 511 1003 623 1083 610C1168 596 1046 396 970 401C883 406 889 533 950 521C1064 495 851 176 926 -21" fill="none" stroke="url(#chip)" stroke-width="12"/>
+<path d="M950 521C1064 495 851 176 926 -21M1083 610C1168 596 1046 396 970 401" stroke="#48112c" stroke-width="16" fill="none"/>
+<path d="M950 521C1064 495 851 176 926 -21M1083 610C1168 596 1046 396 970 401" stroke="url(#chip)" stroke-width="12" fill="none"/>
+<path d="M1094 605Q1126 593 1109 552M952 521Q1001 504 970 410M1198 660Q1169 650 1162 632" stroke="#fff3f4" stroke-width="4" fill="none"/>
+</svg>
+<div class="stock"></div><h2>One minute,<br>one width.</h2>
+<p>Our cutter moves inwards at a steady speed as the lacquer turns.<br>Twice the playing time takes twice the width.</p>
+</section>
+<section class="slide cut pink" data-title="Flip Sea Legs over">
+<img class="wax" data-bleed alt="" src="images/wax.jpg" style="left:-500px;top:-325px;width:1730px;height:1730px"><div class="label" style="left:72px;top:247px;width:586px;height:586px"><div class="hole"></div></div><div class="t fat" style="left:104px;top:303px;font-size:76px;width:522px;text-align:center;">Sea Legs</div><div class="t " style="left:104px;top:386px;font-size:29px;width:522px;text-align:center;letter-spacing:.03em">THE QUAYLETTES</div><div class="t " style="left:114px;top:515px;font-size:48px;width:120px;text-align:center;">A</div><div class="t " style="left:465px;top:522px;font-size:36px;width:164px;text-align:center;">33⅓</div><div class="t " style="left:104px;top:670px;font-size:42px;width:522px;text-align:center;">SIDE A&nbsp;&nbsp;&nbsp;&nbsp;22:00</div><div class="t " style="left:104px;top:729px;font-size:28px;width:522px;text-align:center;letter-spacing:.1em">BB–09</div><svg role="img" aria-label="Read inwards from the rim. Width measures playing time. The pink encore lies beyond the lime cut limit." data-bleed viewBox="0 0 1920 1080" style="left:0;top:0;width:1920px;height:1080px"><circle cx="365" cy="540" r="309.5" fill="none" stroke="#0a080e" stroke-width="17" opacity="0.75"/><circle cx="365" cy="540" r="846" fill="none" stroke="#08060d" stroke-width="7" opacity="0.93"/><circle cx="365" cy="540" r="849.5" fill="none" stroke="#f7eafd" stroke-width="1" opacity="0.18"/><circle cx="365" cy="540" r="738" fill="none" stroke="#08060d" stroke-width="7" opacity="0.93"/><circle cx="365" cy="540" r="741.5" fill="none" stroke="#f7eafd" stroke-width="1" opacity="0.18"/><circle cx="365" cy="540" r="660" fill="none" stroke="#08060d" stroke-width="7" opacity="0.93"/><circle cx="365" cy="540" r="663.5" fill="none" stroke="#f7eafd" stroke-width="1" opacity="0.18"/><circle cx="365" cy="540" r="528" fill="none" stroke="#08060d" stroke-width="7" opacity="0.93"/><circle cx="365" cy="540" r="531.5" fill="none" stroke="#f7eafd" stroke-width="1" opacity="0.18"/><circle cx="365" cy="540" r="414" fill="none" stroke="#08060d" stroke-width="7" opacity="0.93"/><circle cx="365" cy="540" r="417.5" fill="none" stroke="#f7eafd" stroke-width="1" opacity="0.18"/><circle cx="365" cy="540" r="318" fill="none" stroke="#08060d" stroke-width="7" opacity="0.93"/><circle cx="365" cy="540" r="321.5" fill="none" stroke="#f7eafd" stroke-width="1" opacity="0.18"/><circle cx="365" cy="540" r="366" fill="none" stroke="#f2327d" stroke-width="96" opacity="0.59"/><circle cx="365" cy="540" r="414" fill="none" stroke="#190f18" stroke-width="10" opacity="1"/><circle cx="365" cy="540" r="414" fill="none" stroke="#def54a" stroke-width="5" opacity="1"/><path d="M1054.322 150.001h-242" stroke="#fff9e8" stroke-width="2.5"/><circle cx="1054.322" cy="150.001" r="6.5" fill="#fff9e8"/><path d="M1034.867 340.304h-242" stroke="#fff9e8" stroke-width="2.5"/><circle cx="1034.867" cy="340.304" r="6.5" fill="#fff9e8"/><path d="M959.000 540.0h-164" stroke="#fff9e8" stroke-width="2.5"/><circle cx="959.000" cy="540.0" r="6.5" fill="#fff9e8"/><path d="M433.805 1005.947h-242" stroke="#fff9e8" stroke-width="2.5"/><circle cx="433.805" cy="1005.947" r="6.5" fill="#fff9e8"/><path d="M431.070 899.987h-228" stroke="#edff66" stroke-width="2.5"/><circle cx="431.070" cy="899.987" r="6.5" fill="#edff66"/></svg><div class="t threshold" style="left:365px;top:97.0px;font-size:32px;">18:00 cut limit</div><div class="t track" style="left:812.32px;top:107.001px;font-size:32px;width:237px">Pier Waltz<strong>4:30</strong></div><div class="t track" style="left:792.87px;top:297.304px;font-size:32px;width:237px">Tar Shoes<strong>3:15</strong></div><div class="t track" style="left:795.0px;top:497.0px;font-size:32px;width:159px">Bells<strong>5:30</strong></div><div class="t track" style="left:191.81px;top:962.947px;font-size:32px;width:237px">Rope Trick<strong>4:45</strong></div><div class="t track encore" style="left:203.07px;top:860.987px;font-size:32px;width:223px">Sea Legs<strong>4:00</strong></div><h2>Flip<br>“Sea Legs”<br>over.</h2>
+<p>Side A runs 4:00 over.<br>On B we’ve got exactly<br>that much room.</p><div class="strip"><b>Side B now</b><svg role="img" aria-label="Side B with space left at the end." viewBox="-2 0 544 76" style="width:544px;height:76px;margin-left:-2px"><rect width="540" height="65" y="2" fill="none" stroke="#190f18" stroke-width="4"/><rect width="420.0" height="67" fill="#190f18"/><path d="M112.5 2v63" stroke="#fa94bf" stroke-width="3"/><path d="M240.0 2v63" stroke="#fa94bf" stroke-width="3"/><path d="M420.0 2v63" stroke="#fa94bf" stroke-width="3"/><path d="M420.0 67v8M540 67v8" stroke="#190f18" stroke-width="3"/></svg><div class="t " style="left:0px;top:142px;font-size:30px;">0:00</div><div class="t " style="left:380.0px;top:142px;font-size:30px;width:80px;text-align:center;">14:00</div><div class="t " style="left:500px;top:142px;font-size:30px;width:80px;text-align:center;">18:00</div><div class="t " style="left:420.0px;top:77px;font-size:33px;width:120.0px;text-align:center;">4:00</div></div>
+</section>
+<section class="slide spread" data-title="The new running order">
+<div class="page ">
+<h2>Side A</h2><div class="set">Matinee</div>
+<table aria-label="Proposed side A"><thead><tr><th>TRACK</th><th>CUE</th><th>LENGTH</th></tr></thead><tbody><tr><th scope="row">Pier Waltz</th><td>0:00</td><td>4:30</td></tr>
+<tr><th scope="row">Tar Shoes</th><td>4:30</td><td>3:15</td></tr>
+<tr><th scope="row">Bells</th><td>7:45</td><td>5:30</td></tr>
+<tr><th scope="row">Rope Trick</th><td>13:15</td><td>4:45</td></tr>
+</tbody><tfoot><tr><th scope="row" colspan="2">Playing time</th><td>18:00</td></tr></tfoot></table></div><div class="page night">
+<h2>Side B</h2><div class="set">Evening + encore</div>
+<table aria-label="Proposed side B"><thead><tr><th>TRACK</th><th>CUE</th><th>LENGTH</th></tr></thead><tbody><tr><th scope="row">Floodlit</th><td>0:00</td><td>3:45</td></tr>
+<tr><th scope="row">Fog Money</th><td>3:45</td><td>4:15</td></tr>
+<tr><th scope="row">Last Ferry</th><td>8:00</td><td>6:00</td></tr>
+<tr class="moved"><th scope="row">Sea Legs</th><td>14:00</td><td>4:00</td></tr>
+</tbody><tfoot><tr><th scope="row" colspan="2">Playing time</th><td>18:00</td></tr></tfoot></table></div><svg style="bottom:0;left:0;width:1920px;height:305px" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 305" aria-label="The pier from the matinee to the evening show. A ferry approaches the queue under a crescent moon." role="img">
+<circle cx="190" cy="169" r="127" fill="#def54a"/>
+<path fill="#fff9e8" d="M1700 23C1586 48 1628 213 1742 171Q1795 151 1799 97C1761 158 1655 101 1700 23"/>
+<path fill="#190f18" d="M0 204H69V172H119V203H243V127H267V110H300V165H359V89H388V146H401V118H455V164H476V90H499V61H524V136H549V162H600V116H650V170H700V72H709V168H764V146H794V171H896V202H962V305H0Z"/>
+<path fill="#fa94bf" d="M262 145h20v7h-20zm0 18h20v7h-20zm109-55h6v27h-6zm104 80h85v7h-85zm205 11h34v9h-34z"/>
+<path fill="none" stroke="#190f18" stroke-width="8" d="M69 213V78L185 130H9M85 220V104M172 130V181M440 174V28L325 79H477M414 177V50M346 79V108M704 103Q561 112 438 29M708 103Q827 136 975 103"/>
+<path fill="#190f18" d="M134 45Q160 27 180 47Q194 21 224 31Q198 30 180 61Q167 41 134 45M230 82Q242 65 261 78Q267 62 289 61Q274 66 263 89Q248 78 230 82"/>
+<path d="M11 231Q108 219 205 232L123 236ZM180 264L428 248L510 254ZM600 224L913 211L790 224ZM41 280L270 274L115 285ZM420 293L778 266L631 284Z" fill="#fa94bf"/>
+<path fill="#fa94bf" d="M960 200H1470V223H960ZM984 215h36v90h-36zm149 0h32v90h-32zm165 0h32v90h-32zm118 0h35v90h-35zM1473 244L1905 225L1869 270H1540Z"/>
+<path fill="#fa94bf" d="M1542 255V187H1835V234H1582V145H1668V194H1706V156H1751V191H1525V184H1851V194H1542Z"/>
+<path d="M1563 211H1810M1591 165H1654" stroke="#190f18" stroke-width="15" stroke-dasharray="23 11"/>
+<path d="M1113 201V42H1184M1134 42V202M960 103Q1042 96 1113 44M1113 44Q1250 100 1387 70V198" fill="none" stroke="#fa94bf" stroke-width="7"/>
+<path fill="#def54a" d="M1154 24H1197L1182 42H1169ZM1371 78H1404L1394 94H1382ZM1033 47h16l-8 9ZM1486 117h14l-7 8ZM1453 37h15l-7 8ZM1561 120h12l-6 7Z"/>
+<g fill="#fa94bf">
+<path d="M1180 201L1185 164Q1185 151 1197 151Q1210 151 1210 169L1216 201ZM1224 201L1220 162Q1218 143 1235 143Q1248 143 1250 163L1254 201ZM1268 202L1272 169Q1276 160 1286 161Q1297 162 1296 176L1299 201ZM1316 206L1312 161Q1311 143 1324 141Q1340 138 1342 164L1346 201Z"/>
+<circle cx="1195" cy="141" r="10"/><circle cx="1234" cy="130" r="12"/><circle cx="1285" cy="151" r="9"/><circle cx="1326" cy="129" r="11"/>
+<path d="M987 252L1267 244L1094 256ZM1137 278L1444 256L1288 277ZM1390 295L1776 282L1663 299Z"/>
+</g></svg>
+<div class="stock"></div>
+</section>
+<section class="slide etched" data-title="For the people who sang the drums">
+<img class="wax" data-bleed alt="" src="images/wax.jpg" style="left:-2340px;top:-4580px;width:6600px;height:6600px"><svg role="img" aria-label="A dedication scratched in the dead wax between the last groove and the label." data-bleed viewBox="0 0 1920 1080" style="left:0;top:0;width:1920px;height:1080px"><defs><linearGradient id="ebony">
+<stop offset=".20" stop-color="#131019"/><stop offset=".32" stop-color="#231c25"/>
+<stop offset=".396" stop-color="#4f4349"/><stop offset=".447" stop-color="#2c252c"/>
+<stop offset=".56" stop-color="#130e16"/><stop offset=".656" stop-color="#382c37"/>
+<stop offset=".69" stop-color="#423443"/><stop offset=".8" stop-color="#140f17"/>
+</linearGradient></defs><circle cx="960" cy="-1280" r="2150" fill="url(#ebony)"/><circle cx="960" cy="-1280" r="2150" fill="none" stroke="#080609" stroke-width="7" opacity="0.8"/><circle cx="960" cy="-1280" r="2154" fill="none" stroke="#e4dfe8" stroke-width="2" opacity="0.33"/><circle cx="960" cy="-1280" r="2140" fill="none" stroke="#080609" stroke-width="7" opacity="0.8"/><circle cx="960" cy="-1280" r="2144" fill="none" stroke="#e4dfe8" stroke-width="2" opacity="0.33"/><circle cx="960" cy="-1280" r="2116" fill="none" stroke="#080609" stroke-width="7" opacity="0.8"/><circle cx="960" cy="-1280" r="2120" fill="none" stroke="#e4dfe8" stroke-width="2" opacity="0.33"/><circle cx="960" cy="-1280" r="1720" fill="none" stroke="#080609" stroke-width="7" opacity="0.8"/><circle cx="960" cy="-1280" r="1724" fill="none" stroke="#e4dfe8" stroke-width="2" opacity="0.33"/><circle cx="960" cy="-1280" r="1647" fill="none" stroke="#080609" stroke-width="7" opacity="0.8"/><circle cx="960" cy="-1280" r="1651" fill="none" stroke="#e4dfe8" stroke-width="2" opacity="0.33"/><circle cx="960" cy="-1280" r="1634" fill="none" stroke="#080609" stroke-width="7" opacity="0.8"/><circle cx="960" cy="-1280" r="1638" fill="none" stroke="#e4dfe8" stroke-width="2" opacity="0.33"/><circle cx="960" cy="-1280" r="1590" fill="#def54a" stroke="#c5d53c" stroke-width="16"/><circle cx="960" cy="-1280" r="1542" fill="none" stroke="#5a5922" stroke-width="9" opacity="0.66"/><circle cx="960" cy="-1280" r="1550" fill="none" stroke="#efff9a" stroke-width="4" opacity="0.94"/></svg><div class="stock"></div><div class="t " style="left:642px;top:109px;font-size:48px;width:636px;text-align:center;letter-spacing:.065em">BB–09&nbsp;&nbsp;&nbsp;/&nbsp;&nbsp;&nbsp;B</div><div class="t script" style="left:262.5px;top:490.6px;font-size:116px;--angle:21.5deg">For</div><div class="t script" style="left:435.5px;top:549.3px;font-size:116px;--angle:16.0deg">the</div><div class="t script" style="left:652.5px;top:598.0px;font-size:116px;--angle:9.3deg">people</div><div class="t script" style="left:896.9px;top:622.0px;font-size:116px;--angle:1.9deg">who</div><div class="t script" style="left:1109.3px;top:617.1px;font-size:116px;--angle:-4.5deg">sang</div><div class="t script" style="left:1311.7px;top:590.2px;font-size:116px;--angle:-10.65deg">the</div><div class="t script" style="left:1557.5px;top:526.8px;font-size:116px;--angle:-18.3deg">drums.</div>
+</section>
+<section class="slide last pink" data-title="Give the queue top billing">
+<img class="wax" data-bleed alt="" src="images/wax.jpg" style="left:230.89999999999986px;top:-619.1000000000001px;width:2318.2000000000003px;height:2318.2000000000003px"><svg role="img" aria-label="The encore is now the last band on side B." data-bleed viewBox="0 0 1920 1080" style="left:0;top:0;width:1920px;height:1080px"><defs><linearGradient id="silence"><stop stop-color="#18131c"/>
+<stop offset=".29" stop-color="#3c3540"/><stop offset=".4" stop-color="#131018"/>
+<stop offset=".67" stop-color="#221c24"/><stop offset=".83" stop-color="#403946"/>
+<stop offset="1" stop-color="#0c090f"/></linearGradient></defs><circle cx="1390" cy="540" r="554.76" fill="url(#silence)"/><circle cx="1390" cy="540" r="423" fill="none" stroke="#09070e" stroke-width="5" opacity="1"/><circle cx="1390" cy="540" r="426" fill="none" stroke="#827780" stroke-width="1.5" opacity="1"/><circle cx="1390" cy="540" r="438" fill="none" stroke="#080610" stroke-width="3" opacity="1"/><circle cx="1390" cy="540" r="1133.64" fill="none" stroke="#090711" stroke-width="9" opacity="1"/><circle cx="1390" cy="540" r="1013.04" fill="none" stroke="#090711" stroke-width="9" opacity="1"/><circle cx="1390" cy="540" r="876.36" fill="none" stroke="#090711" stroke-width="9" opacity="1"/><circle cx="1390" cy="540" r="683.4" fill="none" stroke="#090711" stroke-width="9" opacity="1"/><circle cx="1390" cy="540" r="554.76" fill="none" stroke="#090711" stroke-width="9" opacity="1"/><circle cx="1390" cy="540" r="619.08" fill="none" stroke="#fa337e" stroke-width="128.64" opacity="0.58"/></svg><div class="label" style="left:987px;top:137px;width:806px;height:806px"><div class="hole"></div></div><div class="t script" style="left:1211.9px;top:992.2px;font-size:30px;--angle:21.5deg">For</div><div class="t script" style="left:1256.0px;top:1007.2px;font-size:30px;--angle:16.0deg">the</div><div class="t script" style="left:1311.5px;top:1019.6px;font-size:30px;--angle:9.3deg">people</div><div class="t script" style="left:1373.9px;top:1025.7px;font-size:30px;--angle:1.9deg">who</div><div class="t script" style="left:1428.1px;top:1024.5px;font-size:30px;--angle:-4.5deg">sang</div><div class="t script" style="left:1479.8px;top:1017.6px;font-size:30px;--angle:-10.65deg">the</div><div class="t script" style="left:1542.6px;top:1001.4px;font-size:30px;--angle:-18.3deg">drums.</div><svg style="width:85px;left:1347px;top:176px" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 124 98" fill="currentColor" aria-hidden="true">
+<path fill-rule="evenodd" d="M37 69L22 51L40 44L45 14Q46 3 58 7L78 15Q85 18 80 27L66 48L78 49L88 29L97 33L88 54L109 64L97 77Q78 65 61 74Q50 68 37 69M48 43L58 46L72 23L54 16Z"/>
+<path d="M4 86Q24 65 52 79Q65 87 79 79Q99 70 122 90Q105 82 90 91Q70 102 49 90Q28 79 4 86M21 21l14 7-3 6-16-3zM28 4l10 14-4 3L19 9Z"/>
+</svg>
+<div class="t fat" style="left:1005px;top:269px;font-size:66px;width:770px;text-align:center;">The ferry queue</div><div class="t " style="left:1005px;top:351px;font-size:32px;width:770px;text-align:center;letter-spacing:.1em">LEAD VOCALS</div><div class="t " style="left:1074px;top:498px;font-size:82px;width:130px;text-align:center;">B</div><div class="t " style="left:1550px;top:519px;font-size:48px;width:180px;text-align:center;">33⅓</div><div class="t " style="left:1040px;top:687px;font-size:33px;width:700px;text-align:center;letter-spacing:.05em">THE QUAYLETTES</div><div class="t " style="left:1038px;top:730px;font-size:48px;width:704px;text-align:center;">B4&nbsp;&nbsp;&nbsp;&nbsp;Sea Legs&nbsp;&nbsp;&nbsp;&nbsp;4:00</div><div class="t " style="left:1085px;top:801px;font-size:31px;width:610px;text-align:center;letter-spacing:.065em">BB–09&nbsp;&nbsp;&nbsp;/&nbsp;&nbsp;&nbsp;B</div><div class="jacket pink"><h2>Give the<br>queue<br>top billing.</h2>
+<p>Approve the new order<br>and put this credit<br>on the label.</p></div>
+</section>
+</main></div><script src="runtime/deck-stage.js"></script></body></html>

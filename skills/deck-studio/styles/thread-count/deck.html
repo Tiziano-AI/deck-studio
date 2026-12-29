@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hestray, thread by thread</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="runtime/deck-stage.css">
+<style>
+@font-face{font-family:Bevan;src:url(fonts/Bevan-Regular.ttf)}
+@font-face{font-family:Zilla Slab;src:url(fonts/ZillaSlab-Medium.ttf);font-weight:500}
+@font-face{font-family:Zilla Slab;src:url(fonts/ZillaSlab-Bold.ttf);font-weight:700}
+:root{
+  /* dyes: each one is a kind of person, on every slide */
+  --gold:#f0a71a; --red:#cf2018; --green:#0f6b50; --navy:#22357c;
+  /* undyed and moor: grounds and words, never a quantity of people */
+  --heather:#a99bb6; --moor:#46345a; --ink:#1c1329; --wool:#efe7d8; --pale:#d6ccdc;
+}
+.slide{background:var(--heather);color:var(--ink);font:500 34px/1.24 "Zilla Slab",Rockwell,serif}
+.slide *{box-sizing:border-box;margin:0}
+.slide h1,.slide h2,.big{font-family:Bevan,"Rockwell Extra Bold",Rockwell,serif;font-weight:400;letter-spacing:-.012em;line-height:1.05;font-kerning:normal}
+.slide b{font-weight:700}
+.at{position:absolute}
+.ground{position:absolute;inset:0;opacity:var(--nap,1);background:url(images/tweed.webp),var(--heather);background-blend-mode:hard-light}
+.veil{background-color:#7f7f7f;mix-blend-mode:hard-light}
+.hung[data-fringe],svg[data-wind]{filter:drop-shadow(7px 11px 8px #1c102a77)}
+.moor{--heather:#46345a;color:var(--wool)}
+.pale{--heather:#d6ccdc;--nap:.42}
+.slide svg{position:absolute;display:block;overflow:visible}
+.tab{position:absolute;background:repeating-linear-gradient(0deg,#0000 0 2px,#3a2a1012 2px 3px),#efe7d8;color:var(--ink);box-shadow:3px 6px 9px #0d061a99,0 1px 2px #0d061a88;white-space:nowrap}
+.tab:before,.tab:after{content:"";position:absolute;top:7px;bottom:7px;width:0;border-left:4px dashed var(--red)}
+.tab:before{left:9px}.tab:after{right:9px}
+
+/* 1 */
+#s1 .tab{left:872px;top:210px;width:848px;height:536px}
+#s1 .tab:before,#s1 .tab:after{border-left-width:7px;top:14px;bottom:14px}
+#s1 .tab:before{left:20px}#s1 .tab:after{right:20px}
+/* 2 */
+#s2 .name{left:84px;top:84px;font-size:500px;line-height:1;letter-spacing:0;white-space:nowrap}
+/* 3 */
+.n{position:absolute;transform:translateX(-50%);text-align:center;white-space:nowrap;font-weight:700;font-size:32px;line-height:1.1}
+.n .big{display:block;font-size:62px;line-height:1.05}
+/* 4 */
+#s4 .n{color:var(--wool)}
+/* 5 */
+#s5 .col{position:absolute;top:0;height:744px}
+#s5 h2{font-size:84px} #s5 h3{font:400 56px/1.06 Bevan;letter-spacing:-.02em}
+/* 6 */
+.house{left:72px;width:346px;height:104px;padding:19px 0 0 122px;font-size:28px;line-height:33px}
+.house b{position:absolute;left:28px;top:33px;font:400 32px/38px Bevan;letter-spacing:-.01em}
+.sum{position:absolute;left:1560px;width:320px;font-size:30px;line-height:34px;white-space:nowrap}
+.sum .big{font-size:60px;line-height:62px}
+.sum b{font-size:34px}
+/* 7 */
+#s7 table{position:absolute;left:72px;top:158px;width:1776px;border-collapse:collapse;table-layout:fixed;font-size:31px;line-height:1;font-feature-settings:"lnum","tnum"}
+#s7 th{font-weight:700;font-size:28px;text-align:right;padding:0;vertical-align:middle;height:52px}
+#s7 td{height:68px;padding:0 0 18px;text-align:right;vertical-align:bottom;white-space:nowrap}
+#s7 .w{text-align:left}
+#s7 .no{font-family:Bevan;font-size:32px;padding-bottom:17px}
+#s7 .plain td{height:62px;padding-bottom:10px}
+#s7 .all td{height:62px;font-weight:700;font-size:36px;padding-bottom:8px}
+#s7 .far td{height:174px}
+/* 8 */
+.bit{top:56px;height:150px;padding-top:12px;text-align:center;font-size:28px;font-weight:700;line-height:32px}
+.bit .big{display:block;font-size:48px;line-height:58px}
+.bit:before,.bit:after{display:none}
+</style>
+</head>
+<body data-web-slides-studio>
+<div class="deck-viewport"><main class="deck-stage" aria-live="polite">
+
+<section class="slide active" id="s1" data-title="Eighty-eight of us">
+  <svg data-bleed data-cloth data-thread="22" data-warp="gold 5, red 31, green 14, navy 38" data-weft="navy 10, gold 5, red 31, green 4" style="left:-8px;top:-10px" width="1936" height="1100" role="img" aria-label="A close-up of tartan. Its 88 upright threads are the island's residents: 5 gold, 31 red, 14 green, 38 navy."></svg>
+  <div class="tab">
+    <h1 class="at" style="left:76px;top:56px;font-size:168px;line-height:.98;letter-spacing:.004em">All 88<br>of us</h1>
+    <p class="at" style="left:82px;top:404px;font-size:36px;line-height:1.2">The Isle of Hestray, one thread a person,<br>counted on 1 August 2026</p>
+  </div>
+  <aside class="notes" hidden>This is Hestray on 1 August: 88 threads across, one for each of us. Let people look for themselves before you say which colour is which.</aside>
+</section>
+
+<section class="slide" id="s2" data-title="One thread is one person">
+  <div class="ground"></div>
+  <svg data-bleed data-strand data-dye="gold" data-under="159 124, 758 117, 1151 115, 1547 117, 1717 117" style="left:-20px;top:236px" width="1960" height="270" role="img" aria-label="One gold wool yarn, as thick as an arm, woven over and under the letters of the name."></svg>
+  <h2 class="at name">Eilidh</h2>
+  <svg data-bleed data-strand data-dye="gold" data-over="482 230, 924 207, 1303 198" style="left:-20px;top:236px" width="1960" height="270" aria-hidden="true"></svg>
+  <p class="at big" style="left:92px;top:676px;width:1080px;font-size:66px;line-height:1.16">is one thread.<br>She’s eight, and one of<br>five children on the island.</p>
+  <svg data-strand data-dye="gold" style="left:1290px;top:682px" width="170" height="62" aria-hidden="true"></svg>
+  <svg data-strand data-dye="red" style="left:1290px;top:744px" width="170" height="62" aria-hidden="true"></svg>
+  <svg data-strand data-dye="green" style="left:1290px;top:806px" width="170" height="62" aria-hidden="true"></svg>
+  <svg data-strand data-dye="navy" style="left:1290px;top:868px" width="170" height="62" aria-hidden="true"></svg>
+  <p class="at" style="left:1490px;top:682px;width:380px;font-size:36px;line-height:62px;font-weight:700">a child<br>works on the island<br>works away all week<br>over 65</p>
+  <aside class="notes" hidden>Eilidh is in primary four. From here on, whenever you see gold, think of her. One thread is always one person.</aside>
+</section>
+
+<section class="slide" id="s3" data-title="The cloth then and now">
+  <div class="ground"></div>
+  <svg data-bleed data-cloth data-fringe data-thread="6" data-warp="gold 46, red 94, green 12, navy 32" data-weft="red 13, navy 12, green 5, gold 17, red 21" style="left:72px;top:0" width="1104" height="408" role="img" aria-label="The island's tartan in 1971, 184 threads wide: 46 gold, 94 red, 12 green, 32 navy."></svg>
+  <svg data-bleed data-cloth data-fringe data-thread="6" data-warp="gold 5, red 31, green 14, navy 38" data-weft="navy 18, gold 3, red 16, green 7, navy 24" style="left:1306px;top:0" width="528" height="408" role="img" aria-label="The same tartan in 2026, 88 threads wide: 5 gold, 31 red, 14 green, 38 navy."></svg>
+  <div class="tab big" style="left:104px;top:300px;padding:0 32px;font-size:44px;line-height:78px">1971</div>
+  <div class="tab big" style="right:118px;top:300px;padding:0 32px;font-size:44px;line-height:78px">2026</div>
+  <p class="n" style="left:210px;top:546px"><span class="big">46</span>children</p>
+  <p class="n" style="left:630px;top:546px"><span class="big">94</span>work here</p>
+  <p class="n" style="left:948px;top:546px"><span class="big">12</span>away</p>
+  <p class="n" style="left:1080px;top:546px"><span class="big">32</span>over 65</p>
+  <p class="n" style="left:1338px;top:546px;transform:translateX(-100%);text-align:right"><span class="big">5</span>children</p>
+  <p class="n" style="left:1429px;top:546px"><span class="big">31</span>work here</p>
+  <p class="n" style="left:1564px;top:546px"><span class="big">14</span>away</p>
+  <p class="n" style="left:1720px;top:546px"><span class="big">38</span>over 65</p>
+  <h2 class="at" style="left:72px;top:762px;font-size:84px;width:1120px">We’re less than half<br>the cloth we were.</h2>
+  <p class="at" style="left:1306px;top:768px;width:530px">Same scale, one thread a person. Only two stripes have grown since 1971: the people who work away all week, and the over-65s.</p>
+  <aside class="notes" hidden>Both cloths are drawn to the same scale. Read the fringe: each stripe is as wide as the number under it. The rows across only make it cloth; they count nothing.</aside>
+</section>
+
+<section class="slide moor" id="s4" data-title="Four desks taken">
+  <div class="ground"></div>
+  <h2 class="at" style="left:72px;top:64px;font-size:84px;width:1180px">The schoolroom has<br>24 desks. Four are taken.</h2>
+  <p class="at" style="left:1352px;top:74px;width:496px">Each card has a notch for every desk. One turn of yarn is one pupil on the August roll.</p>
+  <svg data-wind="24" data-room="24" data-turn="22" data-dye="gold" data-seed="0" style="left:61px;top:290px" width="213" height="599" role="img" aria-label="1991: 24 of 24 turns"></svg>
+  <p class="n" style="left:167px;top:908px"><span class="big">24</span>1991</p>
+  <svg data-wind="21" data-room="24" data-turn="22" data-dye="gold" data-seed="1" style="left:287px;top:290px" width="213" height="599" role="img" aria-label="1996: 21 of 24 turns"></svg>
+  <p class="n" style="left:393px;top:908px"><span class="big">21</span>1996</p>
+  <svg data-wind="19" data-room="24" data-turn="22" data-dye="gold" data-seed="2" style="left:514px;top:290px" width="213" height="599" role="img" aria-label="2001: 19 of 24 turns"></svg>
+  <p class="n" style="left:620px;top:908px"><span class="big">19</span>2001</p>
+  <svg data-wind="14" data-room="24" data-turn="22" data-dye="gold" data-seed="3" style="left:740px;top:290px" width="213" height="599" role="img" aria-label="2006: 14 of 24 turns"></svg>
+  <p class="n" style="left:846px;top:908px"><span class="big">14</span>2006</p>
+  <svg data-wind="13" data-room="24" data-turn="22" data-dye="gold" data-seed="4" style="left:967px;top:290px" width="213" height="599" role="img" aria-label="2011: 13 of 24 turns"></svg>
+  <p class="n" style="left:1073px;top:908px"><span class="big">13</span>2011</p>
+  <svg data-wind="9" data-room="24" data-turn="22" data-dye="gold" data-seed="5" style="left:1193px;top:290px" width="213" height="599" role="img" aria-label="2016: 9 of 24 turns"></svg>
+  <p class="n" style="left:1299px;top:908px"><span class="big">9</span>2016</p>
+  <svg data-wind="6" data-room="24" data-turn="22" data-dye="gold" data-seed="6" style="left:1419px;top:290px" width="213" height="599" role="img" aria-label="2021: 6 of 24 turns"></svg>
+  <p class="n" style="left:1525px;top:908px"><span class="big">6</span>2021</p>
+  <svg data-wind="4" data-room="24" data-turn="22" data-dye="gold" data-seed="7" style="left:1646px;top:290px" width="213" height="599" role="img" aria-label="2026: 4 of 24 turns"></svg>
+  <p class="n" style="left:1752px;top:908px"><span class="big">4</span>2026</p>
+  <aside class="notes" hidden>Twenty-four desks, the same room since 1991. The council has not said it will close the school. Nobody expects it to stay open for four.</aside>
+</section>
+
+<section class="slide" id="s5" data-title="What eighty of us said">
+  <div class="col" style="left:0;width:1104px;background:var(--moor)"></div>
+  <div class="col" style="left:1104px;width:576px;background:var(--pale)"></div>
+  <div class="col" style="left:1680px;width:240px;background:var(--wool)"></div>
+  <div class="ground veil" style="--nap:.5;bottom:336px"></div>
+  <div class="at" style="left:0;top:744px;width:1920px;height:336px;background:var(--ink)"></div>
+  <svg data-bleed data-strung data-hem data-thread="24" data-warp="moor 46, pale 24, wool 10" style="left:0;top:744px" width="1920" height="336" role="img" aria-label="Eighty loose threads, one for each answer: 46, 24 and 10."></svg>
+  <svg style="left:0;top:714px" width="1920" height="12" aria-hidden="true"><path d="M5 6H1920" stroke="#cf2018" stroke-width="5" stroke-dasharray="14 10"/></svg>
+  <div class="tab" style="left:72px;top:872px;padding:0 44px;font-size:34px;font-weight:700;line-height:84px">Eighty of us answered. Each answer is one thread.</div>
+  <div class="at" style="left:72px;top:72px;width:940px;color:var(--wool)">
+    <h2 style="font-size:96px">46 of us said<br>build first.</h2>
+    <p style="margin-top:40px;font-size:42px;line-height:1.3">There is nowhere to live. In four years nine families have asked the trust for a house, and we had none to offer. Two of them had jobs waiting, at the fish farm and at the surgery. The boat they wanted was running. They went to the mainland because that’s where the keys were.</p>
+  </div>
+  <div class="at" style="left:1152px;top:76px;width:486px">
+    <h3>24 said fix the ferry first.</h3>
+    <p style="margin-top:44px;font-size:38px;line-height:1.3">Last winter the boat was off for 31 days. A family that can’t get to a dentist, or to a funeral, won’t stay however good the house is. Mend the crossing, they say, and people will build for themselves.</p>
+  </div>
+  <div class="at" style="left:1712px;top:76px;width:184px">
+    <h3>10 can’t say yet.</h3>
+    <p style="margin-top:44px;font-size:30px;line-height:1.3">Most want to see what it costs first.</p>
+  </div>
+  <aside class="notes" hidden>Eighty of the 83 adults answered. The columns are as wide as the answers. Give the ferry argument its full time: most of those 24 want the houses too, only later.</aside>
+</section>
+
+<section class="slide pale" id="s6" data-title="Where twenty-four people land">
+  <div class="ground"></div>
+  <h2 class="at" style="left:72px;top:60px;font-size:72px;width:1200px">Six houses put back<br>24 threads. Eleven are gold.</h2>
+  <p class="at" style="left:1352px;top:66px;width:500px;font-size:32px">Houses are let on points: children first, then work on the island. So 20 of the 24 are gold or red.</p>
+  <svg data-draft data-thread="6.3" data-gap="20" data-groups="gold 2, red 2; gold 3, red 1, green 1; gold 1, red 2; gold 2, red 2; gold 2, red 1, green 1; gold 1, red 1, green 1, navy 1" data-base="gold 5, red 31, green 14, navy 38" data-pitch="127" style="left:400px;top:250px" width="1130" height="800" role="img" aria-label="Twenty-four threads leave six houses and join four stripes: eleven children, nine who work here, three who work away and one over 65."></svg>
+  <div class="tab house" style="top:257px"><b>No. 1</b>two adults,<br>two children</div>
+  <div class="tab house" style="top:384px"><b>No. 2</b>two adults,<br>three children</div>
+  <div class="tab house" style="top:511px"><b>No. 3</b>two adults,<br>one child</div>
+  <div class="tab house" style="top:638px"><b>No. 4</b>two adults,<br>two children</div>
+  <div class="tab house" style="top:765px"><b>No. 5</b>two adults,<br>two children</div>
+  <div class="tab house" style="top:892px"><b>No. 6</b>two adults,<br>a child, a granny</div>
+  <p class="sum" style="top:253px"><span class="big">16</span> <b>children</b><br>5 now, 11 new</p>
+  <p class="sum" style="top:454px"><span class="big">40</span> <b>work here</b><br>31 now, 9 new</p>
+  <p class="sum" style="top:657px"><span class="big">17</span> <b>work away</b><br>14 now, 3 new</p>
+  <p class="sum" style="top:858px"><span class="big">39</span> <b>over 65</b><br>38 now, 1 new</p>
+  <aside class="notes" hidden>Follow one yarn from its house to its stripe. The points rule is what decides the colours, so this is the slide to stop on if somebody asks who gets a house.</aside>
+</section>
+
+<section class="slide" id="s7" data-title="What it costs" style="--heather:#efe7d8;--nap:.42">
+  <div class="ground"></div>
+  <h2 class="at" style="left:72px;top:54px;font-size:63px;white-space:nowrap">Rents carry the loan, with £552 a month to spare.</h2>
+  <svg data-rules data-thread="3.4" data-rows="gold 2, red 2; gold 3, red 1, green 1; gold 1, red 2; gold 2, red 2; gold 2, red 1, green 1; gold 1, red 1, green 1, navy 1" data-pitch="68" style="left:72px;top:208px" width="1776" height="420" role="img" aria-label="Under each house, one yarn for each person it is built for."></svg>
+  <svg data-rules data-thread="3.4" data-rows="gold 11, red 9, green 3, navy 1" data-pitch="82" style="left:72px;top:722px" width="1776" height="90" role="img" aria-label="All twenty-four yarns together: 11 gold, 9 red, 3 green, 1 navy."></svg>
+  <table>
+    <colgroup><col style="width:150px"><col style="width:500px"><col style="width:166px"><col style="width:240px"><col style="width:240px"><col style="width:240px"><col style="width:240px"></colgroup>
+    <thead><tr><th class="w">House</th><th class="w">Built for</th><th class="w">Bedrooms</th><th>Cost to build</th><th>Grant, 60%</th><th>We pay, 40%</th><th>Rent a month</th></tr></thead>
+    <tbody>
+    <tr><td class="w no">No. 1</td><td class="w">Two adults, two children</td><td class="w">3</td><td>£292,000</td><td>£175,200</td><td>£116,800</td><td>£520</td></tr>
+    <tr><td class="w no">No. 2</td><td class="w">Two adults, three children</td><td class="w">4</td><td>£338,000</td><td>£202,800</td><td>£135,200</td><td>£590</td></tr>
+    <tr><td class="w no">No. 3</td><td class="w">Two adults, one child</td><td class="w">2</td><td>£248,000</td><td>£148,800</td><td>£99,200</td><td>£440</td></tr>
+    <tr><td class="w no">No. 4</td><td class="w">Two adults, two children</td><td class="w">3</td><td>£292,000</td><td>£175,200</td><td>£116,800</td><td>£520</td></tr>
+    <tr><td class="w no">No. 5</td><td class="w">Two adults, two children</td><td class="w">3</td><td>£292,000</td><td>£175,200</td><td>£116,800</td><td>£520</td></tr>
+    <tr><td class="w no">No. 6</td><td class="w">Two adults, a child, a granny</td><td class="w">3</td><td>£304,000</td><td>£182,400</td><td>£121,600</td><td>£520</td></tr>
+    <tr class="plain"><td class="w" colspan="3">Road, water and power to the field</td><td>£214,000</td><td>£128,400</td><td>£85,600</td><td></td></tr>
+    <tr class="all"><td class="w" colspan="3">Six houses, 24 people</td><td>£1,980,000</td><td>£1,188,000</td><td>£792,000</td><td>£3,110</td></tr>
+    <tr class="plain far"><td class="w" colspan="5">Less our loan, 40 years at 4%, once the turbine fund has put in £180,000</td><td>£612,000</td><td>£2,558</td></tr>
+    <tr class="all"><td class="w" colspan="6">Left each month for repairs</td><td>£552</td></tr>
+    </tbody>
+  </table>
+  <aside class="notes" hidden>The yarns under each house are the people it is built for, and the thick band is all 24 of them. Rents come to £3,110 a month and the loan takes £2,558.</aside>
+</section>
+
+<section class="slide" id="s8" data-title="The vote">
+  <div class="ground"></div>
+  <div class="at" style="left:912px;top:0;width:1008px;height:640px;background:var(--ink)"></div>
+  <svg data-bleed data-strung data-thread="9" data-warp="gold 16, red 40, green 17, navy 39" style="left:912px;top:0" width="1008" height="640" role="img" aria-label="A loom strung with 112 threads: 16 gold, 40 red, 17 green, 39 navy."></svg>
+  <svg data-bleed data-cloth data-thread="9" data-warp="gold 16, red 40, green 17, navy 39" data-weft="red 14, gold 16, navy 20" style="left:912px;top:640px" width="1008" height="440" aria-hidden="true"></svg>
+  <div class="tab bit" style="left:918px;width:132px"><span class="big">16</span>children<br>5 now</div>
+  <div class="tab bit" style="left:1141px;width:190px"><span class="big">40</span>work here<br>31 now</div>
+  <div class="tab bit" style="left:1434px;width:116px"><span class="big">17</span>away<br>14 now</div>
+  <div class="tab bit" style="left:1650px;width:190px"><span class="big">39</span>over 65<br>38 now</div>
+  <svg data-bleed style="left:980px;top:560px" width="900" height="190" aria-hidden="true"><filter id="s8b" x="-20%" y="-60%" width="140%" height="220%"><feGaussianBlur stdDeviation="13"/></filter><ellipse cx="462" cy="92" rx="408" ry="56" fill="#0d0618" opacity=".62" filter="url(#s8b)"/></svg>
+  <img class="at" data-bleed src="images/shuttle.webp" alt="A boxwood weaver’s shuttle with undyed wool in it, lying across the threads." style="left:1000px;top:552px;width:860px">
+  <h2 class="at" style="left:72px;top:84px;font-size:124px;line-height:1;width:800px">Say yes to<br>six houses.</h2>
+  <p class="at" style="left:76px;top:392px;width:740px;font-size:40px;line-height:1.3">Your vote lets the trust borrow £612,000 and start the road in March. Then there are 112 of us, and 16 are children.</p>
+  <p class="at big" style="left:76px;top:660px;width:780px;font-size:58px;line-height:1.14">Saturday 14 November,<br>2 pm, in the hall</p>
+  <p class="at" style="left:76px;top:836px;width:720px;font-size:34px;line-height:1.3">One vote for everyone aged 16 or over. On the boat? Morag has postal papers at the shop.</p>
+  <aside class="notes" hidden>The warp is strung with 112 threads: the 88 of us and 24 more. Nothing is woven until Saturday the 14th.</aside>
+</section>
+
+</main></div>
+<script>
+/* Weaves each drawing from the counts written on it. One count = one thread, turn or tassel end. */
+(() => {
+  let uid = 0;
+  const I = 'images/', hue = c => c[0] === '#' ? c : `var(--${c})`;
+  const list = s => s.split(',').map(p => { const [c, n] = p.trim().split(/\s+/); return [hue(c), +n]; });
+  const box = (x, y, w, h, c, more = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" style="fill:${c}${more}"/>`;
+  const pic = (f, x, y, w, h) => `<image href="${I}${f}.webp" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="none"/>`;
+  const cut = (f, vb, W, H, x, y, w, h) => `<svg x="${x}" y="${y}" width="${w}" height="${h}" viewBox="${vb}" preserveAspectRatio="none" style="position:static;overflow:hidden">${pic(f, 0, 0, W, H)}</svg>`;
+  const tile = (id, f, s, e = s / (f[0] === 'f' ? 96 : 32)) => `<pattern id="${id}" patternUnits="userSpaceOnUse" width="${s}" height="${s}">${pic(f, -e, -e, s + 2 * e, s + 2 * e)}</pattern>`;
+  /* dye: colour + light, seen only where the mask is white */
+  const wool = (id, colour, light, mask, W, H) => `<mask id="${id}" maskUnits="userSpaceOnUse" x="-60" y="-60" width="${W + 120}" height="${H + 120}">${mask}</mask><g mask="url(#${id})">${colour}<g style="mix-blend-mode:hard-light">${light}</g></g>`;
+  const stripes = (l, t, H, down) => { let p = 0; return l.map(([c, n]) => { const r = down ? box(0, p, H, n * t, c) : box(p, 0, n * t, H, c); p += n * t; return r; }).join(''); };
+
+  document.querySelectorAll('svg[data-cloth],svg[data-strung]').forEach(e => {
+    const d = e.dataset, t = +d.thread, W = +e.getAttribute('width'), H = +e.getAttribute('height'), k = `w${++uid}`, warp = list(d.warp);
+    const strung = 'strung' in d, f = strung ? 'strung' : t >= 12 ? 'twill' : 'fine', s = (f === 'fine' ? 96 : 32) * t;
+    let o = `<defs>${tile(k + 'm', f + '-mask', s)}${tile(k + 'l', f + '-relief', s)}</defs>`;
+    if (strung) o += wool(k + 'a', stripes(warp, t, H), box(0, 0, W, H, `url(#${k}l)`), box(0, 0, W, H, `url(#${k}m)`), W, H) + ('hem' in d ? `<linearGradient id="${k}h" x2="0" y2="1"><stop stop-color="#0d0618" stop-opacity=".6"/><stop offset="1" stop-color="#0d0618" stop-opacity="0"/></linearGradient>${box(0, 0, W, 34, `url(#${k}h)`)}` : '');
+    else {
+      let weft = list(d.weft), n = weft.reduce((a, b) => a + b[1], 0); while (n * t < H) { weft = weft.concat(list(d.weft)); n *= 2; }
+      o += `<clipPath id="${k}c"><rect width="${W}" height="${H}"/></clipPath><g clip-path="url(#${k}c)" style="isolation:isolate">${stripes(weft, t, W, 1)}<mask id="${k}a" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}">${box(0, 0, W, H, `url(#${k}m)`)}</mask><g mask="url(#${k}a)">${stripes(warp, t, H)}</g>${box(0, 0, W, H, `url(#${k}l)`, ';mix-blend-mode:hard-light')}</g>`;
+      o += `<linearGradient id="${k}f"><stop stop-color="#fff" stop-opacity=".07"/><stop offset=".3" stop-color="#100418" stop-opacity=".10"/><stop offset=".55" stop-color="#fff" stop-opacity=".06"/><stop offset=".82" stop-color="#100418" stop-opacity=".12"/><stop offset="1" stop-color="#100418" stop-opacity=".02"/></linearGradient>${box(0, 0, W, H, `url(#${k}f)`)}`;
+    }
+    if ('fringe' in d) { /* six ends to a tassel, and never two stripes in one tassel */
+      let x = 0, m = '', l = '', i = 0; const h = 22 * t;
+      warp.forEach(([, n]) => { const g = Math.max(1, Math.round(n / 6)), w = n * t / g; for (let j = 0; j < g; j++, i++) { const v = (i * 5 + 3) % 8, a = [`${v * 6} 0 6 22`, 48, 22, x + j * w, H - .5, w, h]; m += cut('tassel-mask', ...a); l += cut('tassel-relief', ...a); } x += n * t; });
+      o += `<g transform="translate(0 0)">${wool(k + 't', `<g transform="translate(0 ${H - 1})">${stripes(warp, t, h)}</g>`, l, m, W, H + h)}</g>`;
+    }
+    e.innerHTML = o; e.classList.add('hung');
+  });
+
+  document.querySelectorAll('svg[data-strand]').forEach(e => { /* data-over="x width, ..." keeps only the parts that pass in front */
+    const W = +e.getAttribute('width'), H = +e.getAttribute('height'), w = H * 1920 / 330, k = `w${++uid}`, soft = `<filter id="${k}b" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="7"/></filter>`; let m = '', l = '', o = '';
+    for (let x = 0; x < W; x += w) { m += pic('strand-mask', x, 0, w + .5, H); l += pic('strand-relief', x, 0, w + .5, H); }
+    const yarn = `<clipPath id="${k}z"><rect y="-60" width="${W}" height="${H + 120}"/></clipPath><g clip-path="url(#${k}z)">${wool(k, box(0, 0, W, H, hue(e.dataset.dye)), l, m, W, H)}</g>`;
+    if (e.dataset.over) e.dataset.over.split(',').forEach((p, i) => { const [x, w] = p.trim().split(' ').map(Number); o += `<clipPath id="${k}o${i}"><rect x="${x}" y="-40" width="${w}" height="${H + 80}"/></clipPath><g clip-path="url(#${k}o${i})"><rect x="${x + 22}" y="${H * .30}" width="${w - 36}" height="${H * .53}" fill="#0d0618" opacity=".6" filter="url(#${k}b)"/></g>`; });
+    const under = (e.dataset.under || '').split(',').filter(Boolean).map(p => { const [x, w] = p.trim().split(' ').map(Number); return `<rect x="${x - 7}" y="${H * .24}" width="${w + 14}" height="${H * .56}" fill="#0d0618" opacity=".5" filter="url(#${k}b)"/>`; }).join('');
+    e.innerHTML = soft + (o ? `<clipPath id="${k}o">${e.dataset.over.split(',').map(p => { const [x, w] = p.trim().split(' '); return `<rect x="${x}" y="-60" width="${w}" height="${H + 120}"/>`; }).join('')}</clipPath>${o}<g clip-path="url(#${k}o)">${yarn}</g>` : yarn + under);
+  });
+
+  document.querySelectorAll('svg[data-wind]').forEach(e => { /* a notched card with room for so many turns */
+    const d = e.dataset, n = +d.wind, room = +d.room, u = +d.turn, k = `w${++uid}`, W = +e.getAttribute('width'), cw = 8.7 * u, x0 = (W - cw) / 2, head = 1.6 * u, r = .55 * u;
+    let p = `M${x0 + r} 0H${x0 + cw - r}Q${x0 + cw} 0 ${x0 + cw} ${r}V${head}`, m = '', l = '';
+    for (let i = 0; i < room; i++) p += `l${-.26 * u} ${u * .5}l${.26 * u} ${u * .5}`;
+    p += `v${head - r}q0 ${r} ${-r} ${r}H${x0 + r}q${-r} 0 ${-r} ${-r}V${head + room * u}`;
+    for (let i = 0; i < room; i++) p += `l${.26 * u} ${-u * .5}l${-.26 * u} ${-u * .5}`;
+    p += `V${r}Q${x0} 0 ${x0 + r} 0Z`;
+    for (let left = n, y = head + room * u; left > 0;) { const c = Math.min(24, left), from = 24 - c - (+d.seed || 0) * 3 % Math.min(4, 25 - c); y -= c * u; const a = [`0 ${from} 9.6667 ${c}`, 9.6667, 24, W / 2 - 4.8333 * u, y, 9.6667 * u, c * u]; m += cut('wind-mask', ...a); l += cut('wind-relief', ...a); left -= c; }
+    // The clipped yarn tiles extend beyond the visible turns. The card itself still has to fit.
+    const y1 = head + (room - n) * u, w = `<g data-bleed>${wool(k, box(0, y1, W, n * u, hue(d.dye)), l, m, W, 9999)}</g>`;
+    e.innerHTML = `<path d="${p}" fill="#efe7d8"/><path d="${p}" fill="none" stroke="#1c1329" stroke-opacity=".25" stroke-width="1.5"/><circle cx="${W / 2}" cy="${head * .52}" r="${u * .3}" fill="#46345a"/><path d="M${x0 + 4} ${y1 + n * u + 3}h${cw - 8}" stroke="#1c1329" stroke-opacity=".28" stroke-width="7"/>${w}`;
+  });
+
+  /* a drawn yarn: colour, twist marks and a lit edge, along any row of points */
+  const yarn = (pts, c, w) => {
+    const f = v => v.toFixed(1), line = o => pts.map(([x, y, nx, ny], i) => `${i ? 'L' : 'M'}${f(x + nx * o)} ${f(y + ny * o)}`).join('');
+    let tw = '', run = 0; for (let i = 1; i < pts.length; i++) { const [x, y, nx, ny] = pts[i], s = Math.hypot(x - pts[i - 1][0], y - pts[i - 1][1]); run += s; if (run >= w * .92) { run = 0; const a = w * .42; tw += `M${f(x + nx * a - ny * a * 1.1)} ${f(y + ny * a + nx * a * 1.1)}L${f(x - nx * a + ny * a * 1.1)} ${f(y - ny * a - nx * a * 1.1)}`; } }
+    return `<path d="${line(0)}" stroke="#1c1329" stroke-opacity=".45" stroke-width="${w + 1.6}"/><path d="${line(0)}" style="stroke:${c}" stroke-width="${w * .94}"/><path d="${line(-w * .2)}" stroke="#fff3dc" stroke-opacity=".32" stroke-width="${w * .22}"/><path d="${tw}" stroke="#1c1329" stroke-opacity=".34" stroke-width="${w * .17}"/>`;
+  };
+  const flat = (x0, x1, y, st = 2) => { const p = []; for (let x = x0; x <= x1; x += st) p.push([x, y, 0, 1]); return p; };
+  const wrapG = s => `<g fill="none" stroke-linecap="butt" stroke-linejoin="round">${s}</g>`;
+
+  document.querySelectorAll('svg[data-rules]').forEach(e => { /* under each row, one yarn per person in it */
+    const d = e.dataset, t = +d.thread, W = +e.getAttribute('width'); let o = '';
+    d.rows.split(';').forEach((r, i) => { let y = +d.pitch * (i + 1) - 1; const l = list(r), n = l.reduce((a, b) => a + b[1], 0); y -= n * t / 2; l.forEach(([c, n]) => { while (n--) { o += yarn(flat(0, W, y), c, t); y += t; } }); });
+    e.innerHTML = wrapG(o);
+  });
+
+  document.querySelectorAll('svg[data-draft]').forEach(e => { /* groups on the left, sorted into their stripes on the right */
+    const d = e.dataset, t = +d.thread, gap = +d.gap, W = +e.getAttribute('width'), base = list(d.base), groups = d.groups.split(';').map(list); let o = '', y = 0; const slot = {};
+    const k = `w${++uid}`, x0 = W * .66, gone = 4, laid = []; /* new threads lie beside the ones already there */
+    base.forEach(([c, n]) => { const add = groups.flat().filter(g => g[0] === c).reduce((a, g) => a + g[1], 0); slot[c] = y + t / 2; laid.push([y, W - x0, add * t, c], [y + add * t + gone, W - x0, n * t, c]); y += (add + n) * t + gone + gap; });
+    const turn = f => tile(k + f[0], 'strung-' + f, 32 * t).replace('<pattern', '<pattern patternTransform="rotate(90)"');
+    const right = `<defs>${turn('mask')}${turn('relief')}</defs>` + laid.map(r => box(x0, ...r.slice(0, 3), 'var(--ink)')).join('') + wool(k, laid.map(r => box(x0, ...r)).join(''), laid.map(r => box(x0, ...r.slice(0, 3), `url(#${k}r)`)).join(''), laid.map(r => box(x0, ...r.slice(0, 3), `url(#${k}m)`)).join(''), W, y);
+    const a = 0, b = W * .66;
+    groups.forEach((g, i) => { const n = g.reduce((s, q) => s + q[1], 0); let q = +d.pitch * i + 52 - n * t / 2; g.forEach(([c, m]) => { while (m--) { const y0 = q, y1 = slot[c], p = []; for (let j = 0; j <= 300; j++) { const x = a + (b + 6 - a) * j / 300, u = Math.min(1, Math.max(0, (x - a - 60) / (b - a - 90))), k = u * u * u * (u * (6 * u - 15) + 10), dk = 30 * u * u * (u - 1) * (u - 1) * (y1 - y0) / (b - a - 90), z = Math.hypot(1, dk); p.push([x, y0 + (y1 - y0) * k, -dk / z, 1 / z]); } o += yarn(p, c, t); slot[c] += t; q += t; } }); });
+    e.innerHTML = wrapG(o) + right;
+  });
+})();
+</script>
+<script src="runtime/deck-stage.js"></script>
+</body>
+</html>

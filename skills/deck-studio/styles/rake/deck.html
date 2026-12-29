@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Row L · Rillwick Theatre</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="runtime/deck-stage.css">
+<style>
+@font-face{font-family:Archivo;src:url("fonts/Archivo.ttf") format("truetype");font-weight:100 900;font-display:block}
+@font-face{font-family:"IBM Plex Mono";src:url("fonts/IBMPlexMono-Medium.ttf") format("truetype");font-weight:500;font-display:block}
+:root{
+ --ink:#192326;--red:#c32b0d;--signal:#ff431c;--mono:"IBM Plex Mono",monospace;
+ --slide-fg:var(--ink);--slide-bg:#e1e4e4;--margin:82px;
+}
+.slide{
+ font:460 40px/1.23 Archivo,sans-serif;letter-spacing:-.018em;word-spacing:.015em;
+ background:radial-gradient(ellipse at 32% 26%,#f2f4f3 0%,#e6e9e9 44%,#d1d5d5 100%);
+ font-synthesis:none;
+}
+.slide>*,.pos{position:absolute;margin:0}
+.slide img,.slide>svg{pointer-events:none}
+h1,h2,.head{font-weight:770;line-height:1.02;letter-spacing:-.036em;word-spacing:.035em}
+h1,h2{left:var(--margin);top:64px;font-size:92px}
+h1{font-size:103px}
+strong{font-weight:745}
+em{font-style:normal;color:var(--red)}
+.mono{font:500 30px/1.26 var(--mono);letter-spacing:-.025em;word-spacing:0}
+.full{inset:0;width:1920px;height:1080px}
+.slice{left:0;filter:drop-shadow(7px 11px 9px #202f312d)}
+.ray{left:0;width:1920px;height:450px}
+.stock{background:linear-gradient(112deg,#fff,#f8f8f5);box-shadow:0 2px #fff,2px 6px #cdd0cf,4px 10px #b4b8b8,9px 18px 22px #20292d30,16px 31px 52px #15202620}
+.trays img{left:985px}
+.traytag{left:1086px;font-size:29px}
+.plans img{top:260px}
+.plans .mono{top:965px;font-size:32px}
+.ledger{left:84px;top:230px;width:1720px;height:628px}
+.totals .strip{left:1534px;top:216px;width:240px;height:652px;background:#c73211;box-shadow:0 6px #902509,6px 11px 9px #0e101327}
+.totals table{border-collapse:collapse;table-layout:fixed;top:230px;left:124px;width:1650px;font-size:36px;font-variant-numeric:tabular-nums}
+.totals tr{height:88px}
+.totals thead tr{height:89px}
+.totals td,.totals th{padding:0 34px 0 0;text-align:right;font-weight:510;white-space:nowrap}
+.totals tbody th,.totals tfoot th,.totals thead th:first-child{text-align:left}
+.totals tbody th{padding-left:120px}
+.totals thead th{font-size:30px;font-weight:670}
+.totals tr>:last-child{color:white;font-weight:720;padding-right:60px}
+.totals tbody tr{border-top:2px solid #aeb5b6}
+.totals tbody tr>:last-child{border-top:2px solid #d9644d}
+.totals tfoot tr{height:99px;border-top:4px solid var(--ink)}
+.totals tfoot td,.totals tfoot th{font-size:46px;font-weight:760}
+.totals tfoot td:last-child{border-top:4px solid white}
+.bars .mono{font-size:31px}
+.bartext{font-size:45px;font-weight:700;line-height:1;text-align:center;width:158px;font-variant-numeric:tabular-nums}
+.bars .day{width:158px;text-align:center;top:936px}
+</style>
+</head>
+<body data-web-slides-studio>
+<div class="deck-viewport"><main class="deck-stage" aria-live="polite">
+<section class="slide active" data-title="Take out a row. Offer 48 more seats.">
+  <img id="house" width="1400" height="920" style="left:0;top:160px" alt="Three black cameras stand in front of nine rows of eight red seats. A red frame spans all three blocks of the back row.">
+  <h1>Take out a row. Offer 48 more seats.</h1>
+  <div class="head" style="left:1390px;top:325px;font-size:54px">Rillwick Theatre</div>
+  <p style="left:1392px;top:417px">On broadcast nights,<br>the camera platform<br>blocks the view from<br><strong><em>72 centre seats.</em></strong></p>
+  <p style="left:1392px;top:665px">Move the cameras<br>to the back and we<br>can offer <strong>264 tickets<br>instead of 216.</strong></p>
+  <div class="mono" style="left:116px;top:744px;transform-origin:left center;transform:rotate(12.65deg)">Row L · 24 seats out</div>
+</section>
+<section class="slide" data-title="The view from K12">
+  <h2 style="font-size:87px;top:52px">Can you see the edge of the stage?</h2>
+  <img id="blocked" class="slice" width="1920" height="450" style="top:125px" alt="Side section through K12. The line from a seated spectator’s eye to the stage edge hits the camera platform.">
+  <svg id="line1" class="ray" style="top:125px" viewBox="0 0 1920 450" aria-hidden="true"></svg>
+  <div class="mono" style="left:178px;top:255px">K12 now</div>
+  <div class="head" style="left:177px;top:304px;font-size:48px">The platform blocks it.</div>
+  <img id="clear" class="slice" width="1920" height="450" style="top:582px" alt="With the platform behind K, the same spectator has an uninterrupted view of the stage edge.">
+  <svg id="line2" class="ray" style="top:582px" viewBox="0 0 1920 450" aria-hidden="true"></svg>
+  <div class="mono" style="left:178px;top:712px">K12 after the move</div>
+  <div class="head" style="left:177px;top:761px;font-size:48px">A clear view.</div>
+</section>
+<section class="slide trays" data-title="Why take out the whole row?">
+  <div class="stock" aria-hidden="true" style="inset:0 1000px 0 0"></div>
+  <h2 style="top:107px;font-size:105px">Why take out<br>the whole row?</h2>
+  <p style="left:85px;top:404px;font-size:44px;line-height:1.28">The cameras fit in the middle<br>eight places. But the sound booth<br>is on the left, and the only door<br>wide enough for the equipment<br>cases is on the right.</p>
+  <p style="left:85px;top:751px;font-size:44px;line-height:1.28">If we remove the side banks too,<br>the crew can bring in cases and<br>run cables behind row K. Both<br>aisles stay clear.</p>
+  <img id="left-bank" width="935" height="352" style="top:4px" alt="The left bank of row L, eight white seats.">
+  <img id="middle-bank" width="935" height="352" style="top:340px" alt="The middle bank, eight red seats already held back.">
+  <img id="right-bank" width="935" height="352" style="top:676px" alt="The right bank, eight white seats.">
+  <div class="mono traytag" style="top:287px">L1–8 · 8 on sale</div>
+  <div class="mono traytag" style="top:623px"><em>L9–16 · 8 already off sale</em></div>
+  <div class="mono traytag" style="top:959px">L17–24 · 8 on sale</div>
+</section>
+<section class="slide plans" data-title="64 seats back in the centre. 16 gone from the sides.">
+  <h2 style="font-size:84px">64 back in the centre. 16 gone from the sides.</h2>
+  <div class="head" style="top:199px;left:100px;font-size:50px">Now · 216 on sale</div>
+  <div class="head" style="top:199px;left:1053px;font-size:50px">Proposed · 264 on sale</div>
+  <img id="old-plan" width="960" height="715" style="left:0" alt="Plan before the move. Rows D through L in the centre are off sale. The back row crosses all three blocks.">
+  <img id="new-plan" width="960" height="715" style="left:960px" alt="Plan after the move. The cameras replace row L and the centre seats in D through K are back on sale.">
+  <div class="mono" style="top:381px;left:941px;text-align:center;width:37px;line-height:36.72px;color:#434f52">A<br>B<br>C</div>
+  <div class="mono" style="top:611px;left:941px;text-align:center;width:37px;line-height:36.72px;color:#434f52">D<br>E<br>F<br>G<br>H<br>I<br>J<br>K<br>L</div>
+  <div class="mono" style="left:101px"><em>72 blocked</em> · 9 rows of 8</div>
+  <div class="mono" style="left:1054px"><em>64 restored</em> · 8 rows of 8</div>
+</section>
+<section class="slide totals" data-title="The box office count">
+  <h2>The box office count</h2>
+  <div class="mono" style="top:111px;right:114px">Broadcast nights · seats</div>
+  <div class="stock ledger" aria-hidden="true"></div>
+  <div class="strip" aria-hidden="true"></div>
+  <svg class="full" id="keys" viewBox="0 0 1920 1080" aria-hidden="true"></svg>
+  <table aria-label="Seats available on a broadcast night, by block">
+    <colgroup><col style="width:386px"><col style="width:180px"><col style="width:190px"><col style="width:220px"><col style="width:187px"><col style="width:247px"><col style="width:240px"></colgroup>
+    <thead><tr><th scope="col">Rows</th><th scope="col">Installed</th><th scope="col">Held now</th><th scope="col">On sale now</th><th scope="col">Removed</th><th scope="col">On sale after</th><th scope="col">Change</th></tr></thead>
+    <tbody></tbody><tfoot></tfoot>
+  </table>
+  <p style="left:84px;top:938px;font-size:39px">On nights without cameras, we put row L back and offer all <strong>288 seats.</strong></p>
+</section>
+<section class="slide bars" data-title="Would 48 more seats be enough?">
+  <h2>Would 48 more seats be enough?</h2>
+  <p style="left:85px;top:196px">On <strong>five of the last eight broadcast nights,</strong> more than 48 people were still waiting at curtain time.</p>
+  <svg class="full" id="chart" viewBox="0 0 1920 1080" role="img" aria-label="People on the waiting list at curtain time. Five of eight lists exceed the 48 extra seats."></svg>
+  <div class="mono" style="top:320px;left:85px">People<br>waiting</div>
+  <div class="mono" style="top:468px;left:84px">48 seats</div>
+  <div class="mono" style="top:936px;left:84px">Date</div>
+</section>
+<section class="slide reveal" data-title="A broadcast night without row L">
+  <img id="lift" class="full" width="1920" height="1080" alt="The roof lifted off the model. The raked floor holds eleven rows of white seats with the three cameras behind them. The 24 seats of row L slide out on a single red tray.">
+  <h2 style="top:97px;font-size:89px">One night<br>without L.</h2>
+  <div class="mono" style="left:87px;top:367px">264 in the house<br><em>24 in storage</em></div>
+</section>
+<section class="slide vote" data-title="Give us one rehearsal">
+  <img id="pair" width="1100" height="1080" style="top:0;right:0" alt="A single red chair and a black camera on the workbench, both facing the stage.">
+  <h2 style="top:149px;font-size:115px">Give us one<br>rehearsal.</h2>
+  <p style="left:86px;top:485px;line-height:1.26">Mara Venn will move the cameras<br>to row L for the dress rehearsal<br>of <strong>The Tin Orchard.</strong></p>
+  <p style="left:86px;top:710px;line-height:1.26">We’ll offer the extra 48 tickets<br>only if we can see the stage from<br>every seat, get all three shots and<br>refit the row before opening night.</p>
+</section>
+</main></div>
+<script src="source/card.js"></script>
+<script src="source/room.js"></script>
+<script>
+function render(id,options,build) {
+  const img=document.getElementById(id);
+  if(!img)return; // a slide you delete is skipped
+  const model=card({width:img.width,height:img.height,...options});
+  const census=build(model);
+  if(census)img.dataset.counts=JSON.stringify(census);
+  model.draw(img);
+}
+render('house',{scale:5.41,yaw:17.5,tilt:45.5,at:[327,70],ground:-6},m=>auditorium(m,'before'));
+for(const after of [false,true]){
+  render(after?'clear':'blocked',{scale:9.55,yaw:-90,tilt:0,at:[283,391],lamp:[-.11,-.54]},m=>{
+    const {a,b,e,f,v,w}=section(m,after);
+    const svg=document.getElementById(after?'line2':'line1');
+    svg.innerHTML=
+      '<path d="M'+e+' '+f+' L'+(after?a:v)+' '+(after?b:w)+'" stroke="#dc3012" stroke-width="4"/>'+
+      (after?'':'<path d="M'+a+' '+b+' L'+v+' '+w+'" stroke="#777e7f" stroke-dasharray="9 10" stroke-width="2.5"/>'+
+        '<circle cx="'+v+'" cy="'+w+'" r="9" stroke="#fff" stroke-width="3" fill="#dc3012"/>')+
+      '<circle cx="'+a+'" cy="'+b+'" r="7" fill="#dc3012"/>'+
+      '<circle cx="'+e+'" cy="'+f+'" r="5" fill="#172022"/>';
+  });
+}
+['left-bank','middle-bank','right-bank'].forEach((id,i)=>{
+  render(id,{scale:15.65,yaw:178,tilt:32,at:[852,235],ground:0,lamp:[.58,-.26]},m=>tray(m,i));
+});
+for(const [id,mode] of [['old-plan','before'],['new-plan','restored']])
+  render(id,{scale:4.08,tilt:90,at:[112,76],ground:-6,lamp:[-.34,-.26]},m=>auditorium(m,mode));
+
+// Each line of the ledger is a selection of physical seats. Tiny three-bay
+// locators are plans, not charts; the same predicates drive those too.
+const groups=[
+  ['A–C · all',p=>p.r<3],
+  ['D–K · sides',p=>p.r>=3 && !removed(p) && p.b!==1],
+  ['D–K · centre',p=>p.r>=3 && !removed(p) && p.b===1],
+  ['L · sides',p=>removed(p) && p.b!==1],
+  ['L · centre',p=>removed(p) && p.b===1]
+];
+function ledgerRow(name,selected) {
+  const heldNow=selected.filter(held).length, installed=selected.length;
+  const out=selected.filter(removed).length, net=heldNow-out;
+  const cells=[installed,heldNow,installed-heldNow,out,installed-out,net>0?'+'+net:net<0?'−'+(-net):0];
+  return '<tr><th scope="row">'+name+'</th>'+cells.map(n=>'<td>'+n+'</td>').join('')+'</tr>';
+}
+const table=document.querySelector('.totals table');
+if(seats.some(p=>groups.filter(([,test])=>test(p)).length!==1))throw Error('Row grouping');
+if(table)for(const [i,[name,test]] of groups.entries()){
+  table.tBodies[0].insertAdjacentHTML('beforeend',ledgerRow(name,seats.filter(test)));
+  const key=document.getElementById('keys');
+  for(const [j,row] of [[0,0],[1,3],[2,11]])for(let b=0;b<3;b++){
+    const x=125+b*29,y=336+i*88+[0,17,45][j],h=[12,24,7][j];
+    key.innerHTML+='<rect x="'+(x+2)+'" y="'+(y+2)+'" width="25" height="'+h+'" fill="#afb4b4"/>'+
+      '<rect x="'+x+'" y="'+y+'" width="25" height="'+h+'" fill="'+(test({r:row,b})?'#263135':'#e5e8e7')+'"/>';
+  }
+}
+if(table)table.tFoot.innerHTML=ledgerRow('Whole house',seats);
+
+// The front edges alone set the reading scale. The nine-pixel return
+// is thickness, never counted in the value.
+const waiting=[29,53,43,61,72,38,64,57], base=899, per=8;
+const dates=['8 Sep','15 Sep','22 Sep','29 Sep','6 Oct','13 Oct','20 Oct','27 Oct'];
+if(dates.length!==waiting.length || waiting.filter(v=>v>count.gain).length!==5)
+  throw Error('Review the waiting-list headline and dates');
+const chart=document.querySelector('#chart'),bars=chart?.parentElement;
+let art='<defs><filter id="bar-shade" x="-50%" y="-30%" width="220%" height="180%"><feGaussianBlur stdDeviation="10"/></filter></defs>';
+function plank(x,y,w,h,top,front,side){
+  return '<g><rect x="'+(x+20)+'" y="'+(y+8)+'" width="'+w+'" height="'+h+'" fill="#273239" opacity=".22" filter="url(#bar-shade)"/>'+
+    '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="'+front+'"/>'+
+    '<path d="M'+x+' '+y+'l14 -9h'+w+'l-14 9z" fill="'+top+'"/>'+
+    '<path d="M'+(x+w)+' '+y+'l14 -9v'+h+'l-14 9z" fill="'+side+'"/></g>';
+}
+art+='<path d="M269 899l14 -9h1554l-14 9z" fill="#435053"/>';
+waiting.forEach((v,i)=>{
+  const x=315+i*193, h=v*per, high=v>count.gain;
+  const rise=Math.min(v,count.gain)*per;
+  art+=plank(x,base-rise,113,rise,'#fff','#fdfdfb','#b6bfc1');
+  if(high)art+=plank(x,base-h,113,h-rise,'#ff6944','#f0431e','#af270d');
+  bars?.insertAdjacentHTML('beforeend','<div class="bartext" style="left:'+(x-22)+'px;top:'+(base-77)+'px">'+v+'</div>'+
+    '<div class="mono day" style="left:'+(x-20)+'px">'+dates[i]+'</div>');
+});
+art+='<path d="M84 '+(base-count.gain*per)+'H1820" stroke="#1b2527" stroke-width="3"/>';
+art+='<path d="M269 899h1554v12H269z" fill="#192326"/><path d="M1823 899l14 -9v12l-14 9z" fill="#101819"/>';
+if(chart)chart.innerHTML=art;
+
+render('lift',{scale:5.55,yaw:21,tilt:28,at:[850,372],ground:-6,lamp:[-2.06,.22]},m=>exploded(m));
+render('pair',{scale:41,yaw:213,tilt:16,at:[679,858],ground:-.83,lamp:[.48,-.41]},m=>{
+  m.footprint(-5.4,-7.2,-.83,19.5,12,1);
+  m.box(-5.4,-7.2,-.83,19.5,12,.76,core);
+  m.box(-5.4,-7.2,-.07,19.5,12,.07,white);
+  camera(m,0,0,0);
+  chair(m,10.5,-2.8,0,signal);
+});
+</script>
+<script src="runtime/deck-stage.js"></script>
+</body></html>

@@ -1,69 +1,70 @@
 ---
 name: "deck-studio"
-description: "Decks: create, revise and publish communication decks as HTML, PDF and native editable PowerPoint. Start from a vague request, approved content, an existing deck or an accepted release. Shape narrative and evidence. Publication targets the Decks library; not generic websites, format-only document edits or unrelated hosting."
+description: "Decks: create, revise and publish communication decks as HTML, PDF and editable PowerPoint. Start from a vague request, approved content, an existing deck or an accepted release. Shape narrative and evidence. Publication targets the Decks library; not generic websites, format-only document edits or unrelated hosting."
 ---
 
 # Deck Studio
 
-Make the communication work for its receiver: a live audience can follow the
-argument, a reader can understand it without a narrator, and either can see the
-intended next step. Read each guide linked below in full before the step it
-covers.
+Make the deck work for the people who receive it: a live audience can follow
+the argument, a reader can understand it without a narrator, and either can see
+what comes next. Read each guide in full when a step sends you to it.
 
-**Decks emits the trifecta: HTML, PDF and native editable PPTX.** Deliver all
-three for an ordinary deck request; the user does not need to name PowerPoint
-or ask for an export, and only an explicit narrower instruction changes that. A
-missing producer or renderer leaves that output unfinished: do not silently
-substitute another format or call the delivery complete. A finished local deck
-is a complete outcome when publication was not requested.
+**Every deck is delivered as HTML, PDF and editable PowerPoint** unless the
+person asks for less; they don't have to ask for each. You compose it once, in
+HTML, and make the other two from that finished page. If one of them can't be
+made, say which and why: don't substitute another format or call the delivery
+complete. A checked deck on this computer is a complete result; publishing it is
+a separate request.
 
-## Start at the useful point
+## Start from what you were given
 
-Use what the user supplied. A vague request needs enough understanding of
-audience, what the audience already knows, outcome, live versus async use, and
-evidence to choose a story and a register: read
-[communication.md](references/communication.md) and the diagnostic sections of
-[DECKS.md](DECKS.md). Approved content needs composition, in the register it
-names or its audience calls for. An existing deck needs inspection of the
-requested change. An accepted release needs admission and publication, not a
-new interview or redesign. Stop at analysis when analysis is the request.
+A vague request needs a story before it needs slides: who receives it, what they
+already know, what should happen afterwards, whether it is presented or read,
+and what evidence exists. Read [communication.md](references/communication.md)
+for that, and whenever a revision changes what the deck says. Approved content
+needs composition, in the register it names or its audience calls for. An
+existing deck needs the requested change, inspected in place. An accepted
+release needs publishing, not a new interview or a redesign. When analysis is
+the request, stop at analysis.
 
-Ask only when a missing answer changes meaning, audience risk, artifact choice
-or authority. Settle routine narrative and visual details without a
-questionnaire, approval round or preview gallery; a supplied lock or explicit
-review checkpoint still binds. Text accessibility, searchable PDF, document
-needs or a supplied PowerPoint whose own masters must survive can change the
-production route: read [artifact-routing.md](references/artifact-routing.md).
+Ask only when a missing answer changes the meaning, the risk to the audience,
+the kind of file or what you are allowed to do. Settle the rest yourself,
+without a questionnaire, an approval round or a gallery of options; a review
+point the person set still holds. If they need searchable or accessible text, a
+document, or a supplied PowerPoint kept with its own masters, read
+[artifact-routing.md](references/artifact-routing.md) first.
 
 ## Prepare the runtime
 
-For `<skill>`, use this package's path as the host resolves it, or its source
-directory, never the caller's own scripts or dependencies. Run
-`node <skill>/scripts/setup_runtime.mjs --check` before producing. Run
-`--install` only when the result's `reason` is `runtime_missing` or
-`runtime_outdated`; it downloads the locked packages and Chromium into this
-package and changes nothing else. On `sandbox_refused`, stop for the host
-administrator; on any other reason, do what `next` says.
+`<skill>` below is this package's folder as your host resolves it, never the
+caller's own scripts or dependencies. Before producing anything run
+`node <skill>/scripts/setup_runtime.mjs --check`. Run `--install` only when the
+result's `reason` is `runtime_missing` or `runtime_outdated`: it downloads the
+locked packages and a browser into this package and changes nothing else. On
+`sandbox_refused`, stop for the computer's administrator; on any other reason,
+do what `next` says.
 
-## Keep one semantic source
+## Keep one source of meaning
 
-Build all three outputs from one source of meaning: the approved outline, brief
-or deck, or a compact one you write with audience and register, thesis,
-sequence, headlines, claims and evidence, qualifications, and ask. A user lock
-is fixed; otherwise reopen the source when composition needs it and carry the
-change through every output
-([revision](references/communication.md#one-source-through-revision)). Write
-slide lines in the voice the audience will receive, and keep a limitation they
-need beside its claim. Proof limits, work status and guardrails stay backstage:
-a guardrail is kept by what the slides leave out, never by stating its negation.
+Work from the approved outline, brief or deck, or write a compact one: audience
+and register, thesis, sequence, headlines, claims with their evidence,
+qualifications, and the ask. What the person locked is fixed; anything else you
+may reopen when composition needs it, changing the source first and then every
+file made from it. Write slide lines in the voice the audience will receive, and
+keep a limitation they need beside its claim. Proof limits, work status and
+guardrails stay backstage: a guardrail is kept by what the slides leave out,
+never by stating its negation.
 
 ## Compose for the real material
 
-Take the look from the subject before any catalog system. When the deck
-already has a look, the user names a system or the audience requires its house
+Take the look from the subject before any ready-made style. When the deck
+already has a look, the person names a style or the audience requires its house
 template, keep that look unless a concrete conflict needs discussion. Of the
 steps below, only step 4 then applies: build the hardest slide in that look
-first, to test it.
+first, to test it. Before step 4 read
+[composition.md](references/composition.md),
+[deck-runtime.md](references/deck-runtime.md) and
+[check-and-export.md](references/check-and-export.md).
 
 1. Enter the subject's own world: the occasion, its stakes and the room, screen
    or printed page the deck serves; the objects, documents and instruments its
@@ -95,45 +96,28 @@ first, to test it.
    diagram or a dense reading page rather than the cover, in each direction.
    Author and render them as described below, after the runtime setup check,
    and keep the one the renders show serves this audience and evidence better;
-   [visual acceptance](references/visual-acceptance.md) records what it was
-   tested against. If a new look would suit an unrelated subject just as well,
-   push it further before building the rest.
-5. Only then may [the catalog](templates/README.md) or `templates/index.json`
-   speed the rest: use a system that already fits the direction and the hard
-   slide, adapt one, or continue with a custom system
-   ([template selection](references/template-selection.md)).
+   [the visual review](references/check-and-export.md#record-the-review) records
+   what it was tested against. If a new look would suit an unrelated subject
+   just as well, push it further before building the rest.
+5. Only then may [a ready-made style](references/styles.md) speed the rest: use
+   one that already fits the direction and the hard slide, adapt one, or continue
+   with your own.
 
-Read [composition](references/composition.md) for hierarchy, density and pacing,
-and [visual assets](references/visual-assets.md) when imagery, screenshots,
-diagrams, charts or brand references carry the message. Plan the three outputs
-together. Before authoring HTML read [deck-runtime.md](references/deck-runtime.md);
-before authoring PowerPoint read [native-pptx.md](references/native-pptx.md) and
-build native slide objects in the same direction, never slide images.
+## Check, repair, deliver
 
-## Inspect, repair, deliver
+[The same guide](references/check-and-export.md) gives the commands in order:
+check, render, look, repair, export the PDF and the
+[PowerPoint](references/powerpoint.md), then record the review. The tools find
+mechanical faults. Whether the deck works is your judgment: look at every slide
+at full size, compare it with the source and try the navigation. A deck nobody
+has looked at is a candidate, not a finished deck.
 
-From the deck folder:
+Hand over links to the three files, a line on how to present from the HTML, and
+the limitations that matter.
 
-```bash
-python3 <skill>/scripts/validate_deck.py deck.html
-node <skill>/scripts/render_qa.mjs deck.html --out proof
-```
+## Publish only when asked
 
-[Rendered QA](references/rendered-qa.md) explains the report. It supplies
-signals, not the judgment: inspect every slide yourself at its intended reading
-size, compare it with the source and try the navigation. Repair, rerun, record
-[visual acceptance](references/visual-acceptance.md). Inspect the exported PPTX
-separately and [export the PDF](references/pdf-export.md), whose pages are
-images. Without inspection, call the deck an unaccepted candidate.
-
-Deliver links to all three files, brief navigation guidance and the limitations
-that matter.
-
-## Publish only when requested
-
-Creating a deck never authorizes hosting it. Obtain explicit authorization for
-the exact library and audience before a provider mutation, public grant or key
-delivery. Read [publishing.md](references/publishing.md), also for the link to
-share and the hosted viewer's controls, and
-[release-bundle.md](references/release-bundle.md) before capturing proof: a
-release needs QA and PDF captured with `--delivery library`.
+Making a deck never authorizes hosting it. Before you change a library, open a
+deck to the public or hand over a key, have explicit permission for that library
+and that audience. [publishing.md](references/publishing.md) covers packaging,
+access and the link to share.

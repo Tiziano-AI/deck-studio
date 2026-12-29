@@ -1,86 +1,112 @@
-# Deck runtime
+# Building the HTML deck
 
-Use `runtime/deck-stage.css` and `runtime/deck-stage.js` for HTML decks unless a
-user explicitly asks for a different runtime. The internal protocol names
-`data-web-slides-studio`, `window.WebSlidesStudio` and `webslides:slidechange`
-remain intentional runtime interfaces; the public skill is Deck Studio.
+One HTML page holds every slide at 1920×1080. A small runtime scales it to the
+screen and handles keys, touch and the slide address. The PDF and the PowerPoint
+are made from this page, so what you build here is what every recipient gets.
 
-## Required HTML shape
+## Start
+
+Copy the package's `runtime/` folder beside the deck, then write `deck.html`:
 
 ```html
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>North Quay flood plan</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="runtime/deck-stage.css">
+<style>
+@font-face { font-family: "Deck Text"; src: url("fonts/deck-text.ttf"); }
+:root { --stage-bg: black; --slide-bg: white; --slide-fg: black; }
+.slide { padding: 96px 120px; font: 32px/1.4 "Deck Text", sans-serif; }
+h1, h2 { margin: 0; font-size: 72px; line-height: 1.05; }
+</style>
+</head>
 <body data-web-slides-studio>
-  <div class="deck-viewport">
-    <main class="deck-stage" aria-live="polite">
-      <section class="slide active" data-title="Title">...</section>
-      <section class="slide" data-title="Next">...</section>
-    </main>
-  </div>
+<div class="deck-viewport">
+  <main class="deck-stage" aria-live="polite">
+    <section class="slide active" data-title="Opening">
+      <h1>The quay floods from behind</h1>
+    </section>
+    <section class="slide" data-title="Depths">
+      <h2>Two culverts carry most of the water</h2>
+    </section>
+  </main>
+</div>
+<script src="runtime/deck-stage.js"></script>
 </body>
+</html>
 ```
 
-## Invariants
+The colors, sizes and typeface are placeholders: your direction decides them.
+The script comes after the stage, because it looks for the slides as soon as it
+runs. `--stage-bg` colors the area around the slide, `--slide-bg` and
+`--slide-fg` the slide itself.
 
-- `.deck-stage` is 1920px by 1080px.
-- `.slide` is 1920px by 1080px, absolute, and `overflow: hidden`.
-- Exactly one slide receives `.active` / `.visible`. Inactive slides remain in
-  the DOM, hidden through `visibility`, `opacity` and `pointer-events`, with
-  `aria-hidden="true"` and `inert` so their controls cannot receive focus.
-- If navigation leaves focus inside the previous slide, focus moves to the
-  stage. The stage is programmatically focusable; runtime navigation buttons
-  have visible keyboard focus, and controls remain visible while focused.
-- No slide switch may rely on `display: none`.
-- Ids inside inline SVG are document-wide. A shape that uses a marker, clip
-  path, mask or pattern defined on another slide loses it or disappears while
-  that slide is inactive, and a repeated id resolves to its first definition:
-  define each in the slide that uses it, under an id unique in the deck.
-- Deck chrome outside the slide may scale with the viewport; slide internals do
-  not reflow.
-- Use CSS variables for the direction's colors, type, spacing, density, and
-  motion.
+For one file that travels alone, put the stylesheet, script, fonts and images
+inside the HTML. Otherwise deliver the whole folder.
 
-## Interaction
+## What the deck may load
 
-- ArrowRight, Space, PageDown advance.
-- ArrowLeft, PageUp go back.
-- Home/End jump to first/last slide.
-- Numeric entry jumps to a one-based slide number after a short delay or Enter;
-  Escape cancels the pending number.
-- The auto-hiding bottom pill contains previous/next arrows, slide count and a
-  refresh-icon restart button. `R` resets to slide 1. Pointer movement or a
-  middle-third touch tap reveals the pill; keyboard focus keeps it visible.
-- The hosted viewer adds its own return control to this pill
-  ([publishing](publishing.md#share-the-hosted-viewer)); do not author one.
-- Keyboard shortcuts leave interactive elements, composition and modified key
-  combinations alone, so links, forms and embedded controls retain their keys.
-  A mouse press on the pill hands the focus to the stage, so the keyboard and a
-  presenter's clicker keep working after it.
-- Touch taps on noninteractive slide areas navigate in the left/right thirds;
-  the middle third reveals controls. The runtime observes taps without adding
-  an overlay, skips interactive targets, and rejects movement beyond its tap
-  threshold. Links and controls remain directly usable.
-- The URL uses `#slide-N`. Initialization and reload restore that slide;
-  hash changes and browser Back/Forward update the stage. Navigation clamps
-  out-of-range slide numbers and defaults invalid hashes to the first slide.
+**Everything a deck uses sits beside it or inside it.** Nothing comes from the
+web: no hosted fonts, images, scripts or embedded sites. A deck must look the
+same without a connection, and next year.
 
-## Runtime API
+- Link files by relative path, inside the deck's folder. No symbolic links, no
+  names starting with a dot, no absolute paths.
+- Use HTML, CSS, JS, SVG, PNG, JPEG, WebP, GIF, AVIF, WOFF, WOFF2, TTF, OTF, MP4,
+  WebM, MP3 or WAV. Other types are refused.
+- Put data in the page or in an ordinary script. `fetch` is blocked, and a
+  module script (`type="module"`, `import`) doesn't run when somebody opens the
+  file from disk. The first check only warns about it.
 
-`window.WebSlidesStudio` exposes `current()`, `total()`, `goTo(index)`, `next()`,
-`prev()`, `reset()` and `scaleStage()`. API indices are zero-based; visible
-counters and URL hashes are one-based. The stage emits `webslides:slidechange`
-with current/previous indices, total, reason and active slide. Use the public
-API for renderer navigation rather than changing slide classes independently.
+## Rules for slides
 
-Document data attributes expose readiness and the current slide for checks.
-These runtime observations are not evidence that all slides are visually
-accepted. Exercise focus, content links and history as well as arrow navigation
-when those paths matter to the deck.
+- Keep `.deck-stage` and every `.slide` at 1920×1080. Slides sit on top of each
+  other, one visible at a time; never hide one with `display: none`.
+- Don't let content run past the slide or be cut by its box. A picture or shape
+  that bleeds off the edge on purpose gets `data-bleed`, and holds no text.
+- Every animation ends. One that repeats forever, or anything else that keeps
+  moving, makes the whole capture fail. The state it ends in is what the PDF and
+  the PowerPoint show.
+- People open decks in Safari too, and the checks here run only in Chrome. Safari
+  ignores `filter` on a canvas (a canvas shadow works), takes a second or more at
+  every slide change when an SVG filter covers the whole slide, and may shrink a
+  wide space the font doesn't have: use `&nbsp;` or a gap in the layout.
+- SVG ids belong to the whole page. Give each marker, gradient, clip path or
+  mask an id used once in the deck, and define it in the slide that uses it, or
+  it disappears while its slide is hidden.
+- Write words as HTML text, not as outlines, pictures or SVG text; make tables
+  with `<table>` and lists with `<ul>` or `<ol>`. That is what stays editable in
+  PowerPoint. Don't hold back a drawing for PowerPoint's sake.
+- Give each slide one heading, set `lang` on the page and on any passage in
+  another language, and give images an `alt`, meaningful SVG a `role="img"` with
+  an `aria-label`.
 
-## Standalone delivery
+- Speaker notes go into `<aside class="notes" hidden>` inside their slide.
+  PowerPoint shows them under the slide; the browser and the PDF don't show them.
 
-Inline the runtime and assets when a single portable `deck.html` is practical.
-A self-contained folder with relative linked resources is also a complete
-deliverable; include every dependency. Choose from the requested destination
-and asset size instead of assuming that only one file can be standalone. Do
-not use absolute local filesystem paths in a delivered deck. Release-bound
-rendering requires local or inline resource bytes so QA can bind their exact
-identities; mutable external resources cannot supply immutable release proof.
+What PowerPoint can't do like a browser, and how to ask for a chart with a data
+sheet, is in [powerpoint.md](powerpoint.md).
+
+## Presenting
+
+Right arrow, Space and Page Down go forward; left arrow and Page Up go back;
+Home and End jump to the ends. A slide number, with Enter to skip the short
+wait, jumps to that slide; Escape cancels it. **R** restarts. On a touch screen,
+tapping the left or right third moves between slides and the middle shows the
+controls, a small bar at the bottom that hides itself. `deck.html#slide-7` opens
+on slide 7, and the browser's Back button works.
+
+These keys leave links, buttons, fields and media on a slide alone. Don't build
+your own navigation, or a button back to a gallery: the gallery adds one.
+
+## From a script on the page
+
+`window.WebSlidesStudio` has `current()`, `total()`, `goTo(index)`, `next()`,
+`prev()`, `reset()` and `scaleStage()`. Indexes there start at 0; the counter and
+the address start at 1. The stage sends `webslides:slidechange` with the current
+and previous index, the total, the reason and the slide. Move between slides
+through this interface rather than by changing classes.

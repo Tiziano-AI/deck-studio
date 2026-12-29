@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Eight cinemas, one loan</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="runtime/deck-stage.css">
+<style>
+@font-face{font-family:"Archivo Expanded ExtraBold";src:url(fonts/ArchivoExpandedExtraBold.ttf)}
+@font-face{font-family:"Archivo SemiExpanded ExtraBold";src:url(fonts/ArchivoSemiExpandedExtraBold.ttf)}
+@font-face{font-family:"Archivo SemiExpanded SemiBold";src:url(fonts/ArchivoSemiExpandedSemiBold.ttf)}
+:root{
+  --navy:#12293f; --paint:#eef0ea; --wet:#dcefec; --red:#b32a1c; --rope:#f3b63a; --sea:#05262e; --fog:#c9d2d2;
+  --stage-bg:#0a1a26; --slide-bg:#12293f; --slide-fg:#eef0ea;
+  --marks:"Archivo Expanded ExtraBold","Archivo Black",Arial,sans-serif;
+  --lead:"Archivo SemiExpanded ExtraBold",Archivo,Arial,sans-serif;
+  --text:"Archivo SemiExpanded SemiBold",Archivo,Arial,sans-serif;
+}
+.slide{font:400 32px/1.26 var(--text)}
+.slide h2{margin:0;font:400 96px/1.04 var(--marks);letter-spacing:-.022em}
+.slide p{margin:0}
+.a{position:absolute}
+/* A coat of paint is a window (--x --y --w --h) on one big steel plate. --z enlarges the plate, --sx and --sy slide it:
+   set those three on the slide, so every coat on it shows the same steel and the welds run on from paint to paint. */
+.coat{position:absolute;overflow:hidden;left:var(--x,0px);top:var(--y,0px);width:var(--w,1920px);height:var(--h,1080px)}
+.slide .coat img{position:absolute;left:calc(var(--sx,0px) - var(--x,0px));top:calc(var(--sy,0px) - var(--y,0px));width:calc(1920px*var(--z,1));height:calc(1080px*var(--z,1));max-width:none;max-height:none}
+/* The sea: move --level and all of it moves. */
+.sea{position:absolute;left:0;width:1920px;top:var(--level);height:calc(1080px - var(--level));background:linear-gradient(180deg,rgba(14,92,97,.70) 0,rgba(8,64,72,.80) 150px,rgba(4,38,47,.90) 420px)}
+.wet{position:absolute;left:0;width:1920px;top:calc(var(--level) - 34px);height:42px;background:linear-gradient(180deg,rgba(3,8,12,0),rgba(3,8,12,.46))}
+.slide img.edge{position:absolute;left:0;top:calc(var(--level) - 40px);width:1920px;height:300px;max-width:none}
+.slide img.full{position:absolute;left:0;top:0;width:1920px;height:1080px}
+svg.full{position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:visible}
+/* Draught marks: figures 44 px tall whose foot stands on the value */
+.dm{position:absolute;height:44px;font:400 64px/44px var(--marks);letter-spacing:-.01em;transform:translateY(-100%);white-space:nowrap}
+.tag{position:absolute;transform:translateY(-50%);white-space:nowrap;line-height:1}
+.big{font-family:var(--marks)}
+.lead{font-family:var(--lead)}
+/* The table is the ship's side: the red line falls where the limit falls */
+#sales{position:absolute;left:0;top:160px;width:1920px;border-collapse:collapse;table-layout:fixed;font:400 36px/1 var(--text);font-feature-settings:"tnum"}
+#sales th,#sales td{padding:0 0 0 0;text-align:right;font-weight:400;vertical-align:middle}
+#sales tr>:first-child{width:330px;text-align:left;padding-left:68px}
+#sales tr>:last-child{width:262px;padding-right:68px}
+#sales thead tr{height:92px} #sales thead th{font-size:28px;line-height:1.12;vertical-align:bottom;padding-bottom:12px}
+#sales .dry{height:92px} #sales .under{height:76px}
+#sales .line{height:60px} #sales .line td{text-align:left;padding-left:68px;font-size:30px}
+#sales tbody th{font-family:var(--marks);font-size:40px;letter-spacing:-.01em}
+#sales .room{font-family:var(--marks);font-size:44px}
+#sales .under{color:var(--wet)} #sales .dry td,#sales .dry th{font-size:44px} #sales .dry .room{font-size:52px}
+#sales .none th,#sales .none td{border-top:3px solid rgba(220,239,236,.45);border-bottom:3px solid rgba(220,239,236,.45)}
+</style>
+</head>
+<body data-web-slides-studio>
+<div class="deck-viewport"><main class="deck-stage" aria-live="polite">
+
+<!-- 1. £1m = 88 px. y(v) = 640 + (20.8 - v) * 88 -->
+<section class="slide active" data-title="We float at 4 percent" id="s1" style="--level:640px;--z:1.5;--sx:-302px;--sy:-178px">
+  <div class="coat" style="--h:564px"><img src="images/plate-navy.webp" alt="" data-bleed></div>
+  <div class="coat" style="--y:564px;--h:86px"><img src="images/plate-red.webp" alt="" data-bleed></div>
+  <div class="coat" style="--y:650px;--h:430px"><img src="images/plate-navy.webp" alt="" data-bleed></div>
+  <svg class="full" role="img" aria-label="The side of a ship. The sea stands at 20.8, just below the 4 percent mark at 21.7. The marks for 4.5 percent, at 19.3, and 5 percent, at 17.3, are under water." fill="none" stroke="#eef0ea" stroke-width="13">
+    <circle cx="282" cy="570" r="104"/><path d="M102 570H462M876.5 564V640M836 570.5H1050"/>
+  </svg>
+  <div class="wet"></div><div class="sea"></div>
+  <img class="edge" src="images/sea-edge.webp" alt="">
+  <svg class="full" aria-hidden="true" fill="none" stroke="#dcefec" stroke-width="13"><path d="M876.5 676V958M836 782H1050M836 951.6H1050"/></svg>
+  <h2 class="a" style="left:66px;top:52px;font-size:101px">We float at 4 percent.<br>We refinance in January.</h2>
+  <p class="a" style="left:72px;top:306px;width:1010px;font-size:34px">Eight cinemas, one loan of £20.8m. The bank wants our earnings to cover the interest three times over, so the dearer the money, the less we can carry.</p>
+  <div class="tag big" style="left:1074px;top:584px;font-size:44px">4 percent</div><div class="tag" style="left:1358px;top:586px">we can carry £21.7m</div>
+  <div class="tag big" style="left:1074px;top:795px;font-size:44px;color:var(--wet)">4.5 percent</div><div class="tag" style="left:1410px;top:797px;color:var(--wet)">£19.3m</div>
+  <div class="tag big" style="left:1074px;top:965px;font-size:44px;color:var(--wet)">5 percent</div><div class="tag" style="left:1358px;top:967px;color:var(--wet)">£17.3m</div>
+  <svg class="full" aria-hidden="true"><path d="M492 604h34l-17 30z" fill="#eef0ea"/></svg>
+  <div class="tag lead" style="left:538px;top:614px;font-size:34px">We owe £20.8m</div>
+  <div class="ladder" data-from="16" data-to="26" data-step="1" data-u="88" data-zero="640" data-at="20.8" data-right="66"></div>
+  <div class="coat" style="--h:285px;--w:1700px"><img src="images/wear-navy.webp" alt="" data-bleed></div>
+  <div class="coat" style="--x:1700px;--y:290px;--w:220px;--h:274px"><img src="images/wear-navy.webp" alt="" data-bleed></div>
+  <div class="coat" style="--x:1700px;--y:564px;--w:220px;--h:72px"><img src="images/wear-red.webp" alt="" data-bleed></div>
+  <div class="coat" style="--x:90px;--y:450px;--w:390px;--h:114px"><img src="images/wear-navy.webp" alt="" data-bleed></div>
+  <div class="coat" style="--x:90px;--y:564px;--w:390px;--h:72px"><img src="images/wear-red.webp" alt="" data-bleed></div>
+  <aside class="notes" hidden>The water is the debt. Each mark is the most we can owe at that interest rate: earnings of £2.6m, divided by three, divided by the rate. Today one mark is dry and two are under.</aside>
+</section>
+
+<!-- 2 -->
+<section class="slide" data-title="Where the harbour can see it" id="s2" style="--z:1.5;--sx:-955px;--sy:-470px;--slide-bg:#b32a1c">
+  <div class="coat"><img src="images/plate-red.webp" alt="" data-bleed></div>
+  <h2 class="a" style="left:62px;top:58px;font-size:166px;line-height:.95;letter-spacing:-.03em">A ship’s limit<br>is painted where<br>the whole port<br>can see it.</h2>
+  <div class="coat" style="--h:720px"><img src="images/wear-red.webp" alt="" data-bleed></div>
+  <p class="a" style="right:74px;top:966px;font-size:32px">Ours was on page 41 of the loan agreement.</p>
+  <aside class="notes" hidden>Nobody hid it. Nobody painted it on the side either.</aside>
+</section>
+
+<!-- 3. £1,000 = 1.2 px, from the foot of the slide -->
+<section class="slide" data-title="Our biggest cinema earns the least" id="s3" style="--z:1.5;--sx:-588px;--sy:-170px;--slide-bg:#e9ebe5;--slide-fg:#12293f">
+  <div class="coat"><img src="images/plate-white.webp" alt="" data-bleed></div>
+  <div id="hulls"></div>
+  <h2 class="a" style="left:66px;top:58px;font-size:101px">Our biggest cinema<br>earns the least.</h2>
+  <p class="a" style="left:1462px;top:330px;width:410px">What each cinema earned last year before interest, in £ thousand. Together, £2.6m.</p>
+  <aside class="notes" hidden>The Halcyon has seven screens and 1,240 seats. The Corso has six screens and earns nearly five times as much.</aside>
+</section>
+
+<!-- 4. Three log scales. y(rate) = 560 - 4400 log10(r/4.5); y(carry) = 560 - 4400 log10(c/19.259); y(earn) = 560 - 2200 log10(e/2.6) -->
+<section class="slide" data-title="Earnings are the pivot" id="s4" style="--z:1.5;--sx:-715px;--sy:-132px">
+  <div class="coat"><img src="images/plate-navy.webp" alt="" data-bleed></div>
+  <div class="a" style="left:1540px;top:413px;width:380px;height:667px;background:linear-gradient(180deg,rgba(14,92,97,.76),rgba(4,46,55,.90))"></div>
+  <h2 class="a" style="left:66px;top:58px;font-size:78px;line-height:1.02">What we<br>earn is<br>the pivot.</h2>
+  <p class="a" style="left:70px;top:356px;width:440px;font-size:34px">Start at the rate. Pull the rope tight through what we earn. It ends at what we can carry.</p>
+  <p class="a" style="left:70px;top:612px;width:440px;font-size:34px">At 4 percent it ends above the £20.8m we owe. At 4.5 and at 5 it ends under water.</p>
+  <p class="a" style="left:70px;top:922px;width:460px;font-size:30px;line-height:1.3">Carry = earnings ÷ 3 ÷ rate<br>£2.6m ÷ 3 ÷ 5% = £17.3m</p>
+  <div id="nomogram"></div>
+  <aside class="notes" hidden>This is a real instrument. Lay a ruler across it at any rate and any earnings, and the right-hand scale gives the most we can owe.</aside>
+</section>
+
+<!-- 5. £1m = 55 px. y(v) = 690 + (16.0 - v) * 55 -->
+<section class="slide" data-title="Same price, same water" id="s5" style="--level:690px;--slide-bg:#c9d2d2;--slide-fg:#12293f">
+  <div class="a" style="inset:0;background:linear-gradient(180deg,#b9c6ca 0,#d5d9d4 45%,#ead9c6 690px)"></div>
+  <div class="a" style="left:0;top:690px;width:1920px;height:390px;background:#0d3f47"></div>
+  <div id="bows"></div>
+  <aside class="notes" hidden>Both buyers offer £4.8m, so the water drops the same either way. The marks are set by what is left earning. Losing the Corso takes £580,000 a year with it, so every mark comes down. Losing the Halcyon takes £120,000.</aside>
+</section>
+
+<!-- 6 -->
+<section class="slide" data-title="One sale in eight clears 5 percent" id="s6" style="--z:1.5;--sx:-540px;--sy:-207px">
+  <div class="coat" style="--h:344px"><img src="images/plate-navy.webp" alt="" data-bleed></div>
+  <div class="coat" style="--y:344px;--h:60px"><img src="images/plate-red.webp" alt="" data-bleed></div>
+  <div class="coat" style="--y:404px;--h:676px"><img src="images/plate-navy.webp" alt="" data-bleed></div>
+  <div class="a" style="left:0;top:404px;width:1920px;height:676px;background:linear-gradient(180deg,rgba(10,74,80,.80),rgba(4,38,47,.92))"></div>
+  <h2 class="a" style="left:66px;top:46px;font-size:76px">One sale out of eight clears 5 percent.</h2>
+  <table id="sales">
+    <thead><tr><th>If we sell</th><th>Bought</th><th>Screens</th><th>Seats</th><th>It earns<br>£k</th><th>Offer<br>£m</th><th>We then<br>owe £m</th><th>We could<br>carry £m</th><th>Room<br>£m</th></tr></thead>
+    <tbody></tbody>
+  </table>
+  <aside class="notes" hidden>Carry is at 5 percent with interest covered three times. Three of the eight sales leave us worse off than selling nothing, because the cinema earns more than its price is worth to the bank.</aside>
+</section>
+
+<!-- 7 -->
+<section class="slide" data-title="Lighter by one" id="s7">
+  <img class="full" src="images/riding-high.webp" alt="A ship riding high at dawn. A belt of weed on her red paint shows where the water used to stand; the load line is well clear of the sea.">
+  <h2 class="a" style="left:1130px;top:92px;font-size:150px;color:var(--navy);line-height:.94">Lighter<br>by one.</h2>
+  <p class="a" style="left:1138px;top:414px;width:740px;color:var(--navy);font-size:34px">The weed shows where the water stood.</p>
+  <aside class="notes" hidden>Seven cinemas, £16m owed.</aside>
+</section>
+
+<!-- 8 -->
+<section class="slide" data-title="Yes or no" id="s8" style="--slide-bg:#e9ebe5;--slide-fg:#12293f">
+  <img class="full" src="images/plate-white-close.webp" alt="">
+  <h2 class="a" style="left:66px;top:58px;font-size:84px;width:1780px">Sell the Halcyon for £4.8m,<br>and refinance with seven?</h2>
+  <svg class="full" aria-hidden="true" fill="none" stroke="#12293f" stroke-width="26"><circle cx="960" cy="497" r="150"/><path d="M0 497H1920"/></svg>
+  <div class="a big" style="left:66px;top:352px;font-size:150px;line-height:120px;letter-spacing:-.02em">Yes</div>
+  <div class="a big" style="right:66px;top:352px;font-size:150px;line-height:120px;letter-spacing:-.02em">No</div>
+  <p class="a" style="left:72px;top:706px;width:800px;font-size:36px;line-height:1.32">We owe £16.0m. At 4 percent we clear the mark by £4.7m, and at 5 percent by £0.5m. The Halcyon shows its last film on 30 November, and its 23 staff are offered work at the other seven.</p>
+  <p class="a" style="left:1056px;top:706px;width:800px;font-size:36px;line-height:1.32">We keep eight cinemas and owe £20.8m. If the rate holds at 4 percent we clear the mark by £0.9m. At 4.5 percent we are £1.5m over it, and the bank can choose which cinema goes.</p>
+  <p class="a lead" style="left:72px;top:976px;font-size:36px">Vote tonight.</p>
+  <p class="a lead" style="left:1056px;top:976px;font-size:36px">The offer lapses on 14 November.</p>
+  <aside class="notes" hidden>One vote per member. The ring is the ballot.</aside>
+</section>
+
+</main></div>
+<script>
+/* Everything with a quantity is placed from numbers here. A slide you delete is skipped. */
+const $=(s,r=document)=>r.querySelector(s), mk=(t,c,st,h)=>{const e=document.createElement(t);if(c)e.className=c;if(st)e.style.cssText=st;if(h!=null)e.innerHTML=h;return e};
+const RATE=[4,4.5,5], EARN=2.6, OWE=20.8, carry=(e,r)=>e/3/(r/100);
+// draught marks
+document.querySelectorAll('.ladder').forEach(l=>{const d=l.dataset;for(let v=+d.from;v<=+d.to;v+=+d.step){const y=+d.zero+(+d.at-v)*d.u;l.append(mk('div','dm',`right:${d.right}px;top:${y.toFixed(1)}px;${y>+d.zero?'color:var(--wet)':''}`,v))}});
+// 3: eight lengths of hull
+const C=[['Alma',1998,3,410,310,1.9],['Beacon',2001,4,620,340,2.9],['Corso',2004,6,980,580,4.8],['Dorado',2007,4,590,290,1.7],['Electra',2010,5,760,370,2.7],['Fulmar',2013,2,240,150,.8],['Garland',2016,5,830,440,3.4],['Halcyon',2022,7,1240,120,4.8]];
+if($('#hulls'))[...C].sort((a,b)=>b[4]-a[4]).forEach((c,i)=>{const h=c[4]*1.2,y=1080-h,x=i*240,r=c[0]=='Halcyon',g=$('#hulls');
+  g.append(mk('div','coat',`--x:${x}px;--y:${y}px;--w:240px;--h:${h}px`,`<img src="images/plate-${r?'red':'navy'}.webp" alt="" data-bleed>`));
+  g.append(mk('div','dm',`left:${x+22}px;top:${y-16}px;${r?'color:var(--red)':''}`,c[4]));
+  g.append(mk('div','a lead',`left:${x+22}px;top:958px;font-size:42px;line-height:1;color:var(--paint)`,c[0]));
+  g.append(mk('div','a',`left:${x+22}px;top:1014px;font-size:28px;line-height:1;color:var(--paint)`,c[2]+' screens'))});
+// 4: the rope over three ladders
+if($('#nomogram')){const L=Math.log10,yr=r=>560-4400*L(r/4.5),yc=c=>560-4400*L(c/carry(EARN,4.5)),ye=e=>560-2200*L(e/EARN),X=[740,1140,1540],P='#eef0ea',g=$('#nomogram');
+ let s='';
+ const tick=(x,y,w)=>s+=`<path d="M${x} ${y}h${w}" stroke="${P}" stroke-width="8"/>`;
+ for(let r=3.5;r<=5.51;r+=.5){tick(X[0]-34,yr(r),34);g.append(mk('div','dm',`right:${1920-X[0]+50}px;top:${yr(r)+22}px`,r+'%'))}
+ for(let c=15;c<=24;c++){tick(X[2],yc(c),34);g.append(mk('div','dm',`left:${X[2]+50}px;top:${yc(c)+22}px`,c))}
+ for(let e=20;e<=32;e+=2){if(e!=26){tick(X[1]-24,ye(e/10),24);g.append(mk('div','dm',`left:${X[1]+22}px;top:${ye(e/10)+14}px;height:28px;font-size:41px;line-height:28px`,(e/10).toFixed(1)))}}
+ s+=`<path d="M${X[0]} 173V1044M${X[1]} 358V815M${X[2]} 135V1041" stroke="${P}" stroke-width="8"/>`;
+ RATE.forEach(r=>{const a=yr(r),b=yc(carry(EARN,r));s+=`<path d="M${X[0]} ${a}L${X[2]} ${b}" stroke="#0a1826" stroke-opacity=".55" stroke-width="12" transform="translate(5 9)"/><path d="M${X[0]} ${a}L${X[2]} ${b}" stroke="#9c6413" stroke-width="12"/><path d="M${X[0]} ${a}L${X[2]} ${b}" stroke="#f6c04c" stroke-width="9" stroke-linecap="round" stroke-dasharray="7 8.5"/>`});
+ s+=`<circle cx="${X[1]}" cy="560" r="45" stroke="${P}" stroke-width="12"/>`;
+ g.prepend(mk('div','',null,`<svg class="full" fill="none" role="img" aria-label="Three scales joined by ropes that cross at earnings of 2.6 million. 4 percent leads to 21.7 million, 4.5 percent to 19.3 million, 5 percent to 17.3 million.">${s}</svg>`));
+ [['The rate',X[0]-180],['We can carry, £m',X[2]-6]].forEach(([t,x])=>g.append(mk('div','a lead',`left:${x}px;top:52px;font-size:32px`,t)));
+ s=yc(OWE);g.append(mk('div','',null,`<svg class="full" aria-hidden="true"><path d="M1700 ${s-28}h30l-15 28z" fill="#eef0ea"/></svg>`));g.append(mk('div','a lead',`left:1738px;top:${s-68}px;font-size:30px;line-height:1.06`,'We owe<br>£20.8m'));
+ g.append(mk('div','a big',`left:${X[1]-170}px;top:${ye(3.2)-90}px;width:340px;text-align:center;font-size:32px;line-height:1`,'We earn £2.6m'));
+}
+// 5: one ship, two futures
+if($('#bows')){const y=v=>690+(16-v)*55,g=$('#bows');
+ const F=[['Sell the Corso',EARN-.58,0,'The Corso earns £580,000 a year. Without it we’re still £1m over the line at 4.5%.'],['Sell the Halcyon',EARN-.12,960,'The Halcyon earns £120,000. The water drops, the marks hardly move, and all three stand clear.']];
+ F.forEach(([t,e,x0])=>{const p=y(carry(e,4));for(const[n,a,b]of[['navy',0,p],['red',p,700],['navy',700,1080]])g.append(mk('div','a',`left:${x0}px;top:${a}px;width:960px;height:${b-a}px;overflow:hidden`,`<img src="images/bow-${n}.webp" alt="" style="position:absolute;left:-90px;top:${-a}px;width:960px;height:1080px;max-width:none;max-height:none" data-bleed>`))});
+ g.append(mk('div','sea'));g.append(mk('img','edge'));g.lastChild.src='images/sea-edge.webp';g.lastChild.alt='';
+ let s='';
+ F.forEach(([t,e,x0,why])=>{const x=x0+390+26;let ys=RATE.map(r=>y(carry(e,r)));s+=`<path d="M${x} ${ys[0]}V${ys[2]+11}" stroke="#eef0ea" stroke-width="11"/>`;
+  RATE.forEach((r,i)=>{const v=carry(e,r),yy=ys[i];s+=`<path d="M${x-46} ${yy+5.5}h156" stroke="#eef0ea" stroke-width="11"/>`;
+   // a thin line on to the figure: white on the hull, ink on the sky (the hull's edge at height y is 720 - 0.3 (y - 400))
+   const q=x0+720-(yy-400)*.3,z=x0+722,ln=(p,to,c)=>s+=`<path d="M${p} ${yy+5.5}H${to}" stroke="${c}" stroke-width="4"/>`;if(yy<690){ln(x+110,q,'#eef0ea');ln(q,z,'#12293f')}else ln(x+110,z,'#dcefec');
+   g.append(mk('div','tag big',`right:${1920-x+60}px;top:${yy+6}px;font-size:36px;color:var(--paint)`,r+'%'));
+   g.append(mk('div','tag big',`left:${x0+734}px;top:${yy+6}px;font-size:37px;color:${yy<690?'var(--navy)':'var(--wet)'}`,'£'+v.toFixed(1)+'m'))});
+  g.append(mk('div','a big',`left:${x0+72}px;top:252px;font-size:50px;line-height:1;color:var(--navy)`,t+' <span style="font:400 32px/1 var(--text)">&nbsp;and owe £16.0m</span>'));
+  g.append(mk('p','a',`left:${x0+72}px;top:962px;width:800px;font-size:30px;line-height:1.24;color:var(--paint)`,why))});
+ g.append(mk('div','',null,`<svg class="full" fill="none" role="img" aria-label="Two bows in the same water at 16.0. Without the Corso the marks stand at 16.8, 15.0 and 13.5, and two are under water. Without the Halcyon they stand at 20.7, 18.4 and 16.5, all dry.">${s}</svg>`));
+ g.append(mk('h2','a','left:66px;top:52px;font-size:80px;color:var(--navy)','Same price, same water.<br>Only one sale keeps the marks dry.'));
+}
+// 6: the table is a ship's side
+if($('#sales')){const n1=v=>v.toFixed(1),rows=C.map(c=>({c,owe:OWE-c[5],can:carry(EARN-c[4]/1000,5)}));rows.push({c:null,owe:OWE,can:carry(EARN,5)});
+ rows.sort((a,b)=>(b.can-b.owe)-(a.can-a.owe));const tb=$('#sales tbody');let cut=false;
+ rows.forEach(({c,owe,can})=>{const room=can-owe;if(room<0&&!cut){cut=true;tb.append(mk('tr','line',null,'<td colspan="9">The 5 percent mark. Above it we float; below it we are too heavy.</td>'))}
+  const s=(room<0?'−':'+')+n1(Math.abs(room));
+  tb.append(mk('tr',room<0?(c?'under':'under none'):'dry',null,c?`<th scope="row">${c[0]}</th><td>${c[1]}</td><td>${c[2]}</td><td>${c[3].toLocaleString('en-GB')}</td><td>${c[4]}</td><td>${n1(c[5])}</td><td>${n1(owe)}</td><td>${n1(can)}</td><td class="room">${s}</td>`:`<th scope="row">Nothing</th><td></td><td></td><td></td><td></td><td></td><td>${n1(owe)}</td><td>${n1(can)}</td><td class="room">${s}</td>`))});
+}
+</script>
+<script src="runtime/deck-stage.js"></script>
+</body>
+</html>

@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Breath on other subjects: a paragraph scored, a chart, a number, a question</title>
+<link rel="stylesheet" href="../runtime/deck-stage.css">
+<style>
+/* The first block is copied from deck.html; the recipes follow it. */
+@font-face { font-family: "Breath Whisper"; src: url("../fonts/BreathWhisper.ttf") }
+@font-face { font-family: "Breath Say"; src: url("../fonts/BreathSay.ttf") }
+@font-face { font-family: "Breath Hurry"; src: url("../fonts/BreathHurry.ttf") }
+@font-face { font-family: "Breath Land"; src: url("../fonts/BreathLand.ttf") }
+:root { --room: #4a0d1d; --voice: #cfe6f4; --second: 80px; --stage-bg: #22060d; --slide-bg: var(--room); --slide-fg: var(--voice) }
+.whisper { font-family: "Breath Whisper"; --stem: -.11em }
+.say     { font-family: "Breath Say"; --stem: -.054em }
+.hurry   { font-family: "Breath Hurry"; --stem: -.04em }
+.land    { font-family: "Breath Land"; --stem: -.075em }
+.slide { font: 400 184px/1 "Breath Say"; padding: 74px 90px }
+.slide h1, .slide h2, .slide p { margin: 0; font-weight: 400; font-size: inherit }
+.slide .line { display: block; line-height: .711; white-space: nowrap }
+.slide .line + .line { margin-top: 62px }
+.slide .hush { display: block; height: calc(var(--s) * var(--second)) }
+.slide .hush + .line { margin-top: 0 }
+.slide .stem { margin-left: var(--stem) }
+.other { background: var(--voice); color: var(--room) }
+
+/* a held note: length is the value, thickness only says where to look */
+#branches { font-size: 108px }
+#branches .line + .line { margin-top: 42px }
+#branches .bars { position: absolute; left: 90px; top: 338px; font-size: 60px }
+#branches .bar { display: flex; align-items: center; height: 84px; line-height: 1 }
+#branches .bar > :first-child { width: 330px }
+#branches .bar > :last-child { margin-left: 24px }
+#branches .held { height: 8px; background: var(--voice); width: calc(var(--n) * 10px) }      /* 10px each, for every bar */
+#branches .key .held { height: .711em }
+#number .huge { font-size: 760px; margin-left: -.02em }
+#number .whisper { position: absolute; left: 90px; bottom: 74px }
+#ask .other { position: absolute; left: 0; right: 0; top: 798px; bottom: 0; padding: 74px 90px }
+</style>
+</head>
+<body data-web-slides-studio>
+<div class="deck-viewport"><main class="deck-stage" aria-live="polite">
+
+<!-- the hospital paragraph of style.md, on two slides. One minute is 10px here, so 47 minutes are 470px. -->
+<section class="slide active" data-title="Forty-seven" style="font-size:168px; --second:10px">
+  <h1>
+    <span class="line hurry">At noon you wait twelve minutes.</span>
+    <span class="line say">At night you wait</span>
+    <span class="hush" style="--s:47"></span>
+    <span class="line land">forty-seven.</span>
+  </h1>
+</section>
+<section class="slide" data-title="There is one nurse" style="font-size:176px; padding-top:0">
+  <h2>
+    <span class="hush" style="--s:5"></span>
+    <span class="line whisper">There is one nurse.</span>
+    <span class="hush" style="--s:4"></span>
+    <span class="line land" style="font-size:204px">Give us two.</span>
+  </h2>
+</section>
+
+<section class="slide" id="branches" data-title="Harbour is not">
+  <h2><span class="line hurry">Seven branches are quiet.</span><span class="line land stem">Harbour is not.</span></h2>
+  <div class="bars">
+    <p class="bar key"><span class="hurry">Harbour</span><i class="held" style="--n:112"></i><span class="land">112</span></p>
+    <p class="bar"><span class="hurry">Old Town</span><i class="held" style="--n:38"></i><span>38</span></p>
+    <p class="bar"><span class="hurry">Station</span><i class="held" style="--n:35"></i><span>35</span></p>
+    <p class="bar"><span class="hurry">Mill Lane</span><i class="held" style="--n:31"></i><span>31</span></p>
+    <p class="bar"><span class="hurry">Hospital</span><i class="held" style="--n:29"></i><span>29</span></p>
+    <p class="bar"><span class="hurry">Northgate</span><i class="held" style="--n:22"></i><span>22</span></p>
+    <p class="bar"><span class="hurry">Airfield</span><i class="held" style="--n:19"></i><span>19</span></p>
+    <p class="bar"><span class="hurry">Ferry Road</span><i class="held" style="--n:12"></i><span>12</span></p>
+  </div>
+</section>
+
+<section class="slide" id="number" data-title="47">
+  <p class="line land huge">47</p>
+  <p class="line whisper">minutes, at night.</p>
+</section>
+
+<section class="slide" id="ask" data-title="Why is the sky dark at night">
+  <h2><span class="line say">Why is the sky dark</span><span class="line say">at night?</span></h2>
+  <div class="hush" style="--s:5"></div>
+  <div class="other"><p class="line say">Light needs time.</p></div>
+</section>
+
+</main></div>
+<script src="../runtime/deck-stage.js"></script>
+</body>
+</html>

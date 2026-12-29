@@ -1,189 +1,128 @@
-# Deck Studio architecture
+# How Deck Studio is built, and why
 
-## Owners
+Deck Studio helps an agent say something worth understanding, deciding or doing,
+in a form an audience can use. Everything here serves two results: a checked deck
+on somebody's computer, and, only if they want it, that deck in a gallery they
+host. The first never depends on the second.
 
-- `skills/deck-studio`: proportional communication discovery, semantic source,
-  visual composition, 56 systems, 1920×1080 HTML runtime, render inspection and
-  screenshot PDF, plus native editable PowerPoint authoring and inspection.
-  Its doctrine copy is byte-identical to root `DECKS.md`.
-- `scripts/package_deck_release.py`: immutable byte-bound bundles and the
-  operator catalog in an explicitly selected library.
-- `skills/deck-studio/scripts/release_admission.py`: the single read-only
-  admission core used by packaging, source validation and gateway selection.
-- `skills/deck-studio/scripts/release_store.py`: stable cooperative library lock,
-  same-filesystem staging/promotion, idempotent reconciliation and atomic catalog.
-- `skills/deck-studio/scripts/delivery_profile.mjs`: standalone MIME, CSP and
-  audience-path contract imported by capture and gateway; its complete bytes
-  identify the profile bound by library QA and PDF reports.
-- `publisher/static-server`: audience gateway, policy, management API and CLI.
+## Parts
 
-One implementation serves local production and optional hosting. The plugin
-does not need an MCP server, a hosted account or a second publishing engine.
-Native plugin installation owns discovery; explicit runtime setup installs only
-locked dependencies and hermetic Chromium inside the selected skill package.
-The native producer uses that package's pinned PptxGenJS, not a host-private
-artifact SDK or a second slide DSL. Its author module calls the upstream API
-directly. Rendering uses available LibreOffice and Poppler with an isolated
-profile; setup does not install these system applications.
+| Part | Owns |
+| --- | --- |
+| `skills/deck-studio/` | The skill, its guides, the slide runtime, the styles and every tool that makes or checks a deck. Installed whole, it works without this repository. |
+| `scripts/` | What only the repository needs: packaging a release, checking the source, tests |
+| `publisher/static-server/` | The gallery: pages, viewer, access policy, management API and its command line |
 
-## Intake/render boundary
+Inside the skill's `scripts/`, a few files are the single owner of something
+others depend on:
 
-The agent starts from the actual request, approved content, existing deck or
-accepted bundle. Before visual execution it settles a semantic source: audience,
-register, thesis, sequence, headlines, claims and evidence, qualifications and
-ask. Approved meaning is not silently changed for fit. Reopen the affected
-content when copyfitting would change it; ask only for decisions belonging to
-the person. Style comparisons preserve identical meaning.
+- `browser_contract.mjs` and `browser_runtime.mjs`: which browser, and the only
+  way it is started;
+- `capture_runtime.mjs`: how a deck is opened, settled and photographed, for the
+  check and the PDF alike;
+- `delivery_profile.mjs`: which files a deck may use and which network and script
+  rules it runs under, for the check and the gallery alike;
+- `export_pptx.mjs` with `pptx/`: the editable PowerPoint, measured from the deck
+  as the browser draws it;
+- `release_admission.py`: whether a deck may be stored or shown;
+- `release_store.py`: the only way into a library.
 
-Internal proof limits, production status and drafting guardrails stay backstage.
-Audience-needed limitations stay attached to their claims in the audience's
-language. Templates aid composition; they decide neither the story nor the
-look. Other formats route to their proper artifact capability with the semantic
-source intact.
-Native PowerPoint stays here: format-specific compositions consume the same
-approved meaning source. There is no universal HTML/CSS converter or arbitrary
-PPTX importer. Native text, tables, charts and diagrams retain the structures
-needed for editing; exported PPTX bytes get separate render and visual review.
+`styles/` holds finished decks to study, each with a guide to its look. No tool
+reads them, so one can be added or dropped without touching code.
 
-## Release bytes and policy are different owners
+## One composition
 
-An external library has `decks/<deck_id>/<release_id>/` folders containing
-`deck.html`, `deck.pdf`, native editable `deck.pptx`, `deck-manifest.json`, local presentation resources and
-`proof/`. New manifests use schema v3; render, review and PDF records bind exact
-bytes. A dedicated `cover.png` may copy the already-bound first-slide screenshot
-byte for byte. Audience delivery never exposes `proof/` to obtain a cover.
-The required native companion has an explicit manifest field and separate
-byte-bound native inspection/render/review. It cannot enter as an unreviewed
-generic HTML asset. Native source modules remain at the authoring owner.
+An agent composes a deck once, as a fixed 1920×1080 HTML page. The PDF is
+photographed from it and the PowerPoint is converted from it, so the three can't
+drift apart, and a correction is made in one place. What the deck means lives
+outside it, in the outline or brief it was made from, so a visual repair can be
+checked against something other than itself.
 
-Library capture mounts the bundle at `/decks/qa/candidate/`, applies that same
-delivery profile, and records its identity in render v3 and PDF v2 reports
-before review. Local capture is still general-purpose; a successful local
-capture without the bound profile cannot establish library admission. CSP
-violations observed during capture fail even when deck code catches the error.
-Capture exercises rendered slides and navigation, not every future execution
-of arbitrary JavaScript. Relative modules or inline data replace JSON fetches;
-no new data-fetch permission is granted.
+The page is checked under the gallery's own rules: no network, known file types,
+nothing outside its folder. A deck that passes on a computer therefore works
+offline, next year, and in the gallery, without being made again.
 
-The admission core is stdlib-only. Its standalone import closure is
-`release_admission.py`, `proof_identity.py`, `validate_deck.py`,
-`pptx_inspection.py` and the profile
-module read as bytes. The gateway asynchronously runs that fixed core without
-a shell, with a minimal token-free environment, bounded concurrency, output
-and process lifetime. It matches returned release/manifest/profile identities
-against the loaded contract and rechecks bytes immediately before the policy
-transaction. Helper failure leaves selection and access unchanged. Per-request
-Node path, policy and byte checks remain delivery defenses, not a second proof
-validator. A gateway distribution must carry this closure at its canonical
-relative location, plus Python; producer npm dependencies are not needed.
+## The browser
 
-The shared store admits same-filesystem staging outside `decks/`, then locks
-the persistent `.package.lock` inode, rechecks and renames a complete bundle.
-Cooperating writers never unlink the lock. An identical admitted destination
-is `already_present`; a different, incomplete or linked destination is a
-conflict. Automatic IDs hash the canonical full manifest except `release_id`,
-including sorted artifact identities and source lineage. Catalog writes use
-a temporary file plus `os.replace` under the same lock. Rename provides atomic
-visibility, not universal power-loss durability. Residues are reported rather
-than automatically deleted; staging is never enumerated or served. A partially
-successful multi-release run preserves promoted bundles and reports them.
+The package brings its own copy of one exact Chrome for Testing version, starts
+only that, and always with its sandbox. Whatever browser a person has would
+change line breaks and pictures from one computer to the next. Setup verifies the
+version's official metadata before downloading. Nothing downloads while a deck is
+being made.
 
-Historical bundles, including HTML/PDF-only v3 releases, remain immutable and
-readable. Explicit library validation can check their consistency, but new
-selection requires v3 with the complete HTML/PDF/PPTX trio; there is no automatic import,
-audience grant or retrofit of old acceptance. Packaging writes `visibility:
-unassigned` as descriptive metadata. Actual public visibility, current release
-and key assignments live only in the policy database.
+## Proof is tied to bytes
 
-The policy SQLite file is configured outside the artifact library. Initialization
-is explicit and empty. Missing, corrupt or unsupported policy refuses startup;
-the gateway does not reconstruct grants from a catalog or manufacture a new
-database. Run one gateway writer with durable library and database storage.
-Startup also exercises a real SQLite page/journal write in a rolled-back
-transaction, including an empty policy. Merely opening the database or obtaining
-its write lock is not evidence that mounted storage is writable. This probe
-preserves policy bytes and grants; ordinary audience reads do not run it.
+The check, the review, the PDF and the PowerPoint each record the SHA-256 of the
+files they saw. Change a file and its proof no longer counts. This lets a gallery
+trust a check that ran on another computer, and it stops an old "looks good" from
+following a changed deck.
 
-## Viewer and management paths
+A tool can record that slides were rendered, never that they are good. That is
+the review's job, written by whoever looked.
 
-`GET /` shows public decks. `GET /collection` shows only a viewer key's assigned
-decks, or all selected decks for an owner viewer. A single-deck collection can
-open directly after login. `GET/POST /login` creates an opaque server-side
-session; `POST /logout` ends it. Public and keyed galleries stay distinct.
-`/ui/` contains only the fixed gallery resources and licensed fonts.
+The reports also carry the SHA-256 of `delivery_profile.mjs`. **Changing one byte
+of that file, even a comment, means no stored release can be selected again until
+it is checked anew,** going back to an earlier release included. Decks already
+shown aren't affected. Leave the file out of tidying.
 
-The canonical trailing-slash `/decks/<deck_id>/<release_id>/` entry is a
-gateway-owned, presentation-first viewer. Its frame fills the viewport without
-a top bar or reserved navigation band. The gateway extends the deck runtime's
-existing auto-hiding bottom control pill with a home-icon return control and
-the **B** shortcut. The restart control uses an SVG refresh icon and retains
-the **R** shortcut; previous/next arrows and slide count stay in the same pill.
-The viewer embeds the release's unchanged `deck.html`; both the viewer
-request and the embedded artifact request are independently authorized. Exact
-`deck.html` and other artifact paths remain raw byte-verified delivery for
-standalone use, capture and downloads. Integration happens in the viewer at
-runtime, outside the immutable release bytes, and applies to already selected
-releases without republishing them. It changes no delivery-profile identity.
-The standalone runtime supplies slide navigation and its refresh-icon restart,
-but no collection return control or **B** shortcut.
+## A release and its audience are different things
 
-Anonymous public viewers return to `/`; signed-in viewers default to
-`/collection`. Public-gallery links explicitly select `return_to=/`, so they
-return to the public gallery even when signed in. Only `/` and `/collection`
-are permitted return destinations. An initial `#slide-N` reaches the embedded
-deck, and its current slide hash is synchronized to the viewer URL with
-`replaceState`. The viewer adds no Escape shortcut and does not rewrite the
-deck's slide-history behavior.
-Ordinary slide links navigate the top-level page rather than trying to frame
-their destinations; in-deck fragments, explicit new-window targets, modified
-clicks and downloads keep their native behavior.
+A **release** is a complete, checked folder at `decks/<deck>/<release>/` in a
+library, with a manifest listing every file and its digest. It is staged beside
+its destination, admitted, then renamed into place under a lock, so it exists
+whole or not at all. It never changes afterwards. The id comes from the contents
+unless somebody names it.
 
-Viewer sessions and keys cannot manage. The separate management bearer accesses
-`/api/v1`; the CLI exposes the same policy and release operations. It cannot be
-used as a viewer key. Key issue/rotation returns the secret once; list and
-diagnostics never return it. An uncertain issue result must be resolved by key
-listing and explicit rotation/revocation, not blind reissuance.
+The **policy** is a SQLite file outside the library. It says which release of a
+deck is shown, whether it is public, and which keys may open it. Storing a
+release grants nothing, and nothing in the library can grant access. If the
+policy is missing or damaged the gallery refuses to start, because a guess could
+show a private deck to everybody.
 
-Authorization is evaluated on every HTML, PDF, PPTX, cover, font, image and other
-presentation-resource request, including already-open viewer sessions. Revoking
-a key or removing an assignment takes effect without waiting for session expiry.
-Only the current release is audience-readable. Old releases, the full catalog,
-manifests, proof and lineage remain management-only, even for owner viewers.
+New selections need HTML, PDF and PowerPoint with their proof. Releases stored
+before that rule, without a PowerPoint, are still served if they are selected.
+They can't be selected afresh, and nobody rewrites them.
 
-Files must appear in the manifest allowlist, remain within the library, and not
-traverse symlinks. Immutable bytes must not be modified underneath the gateway;
-new content means a new release. Only trusted publishing operators supply decks:
-deck HTML and scripts are active same-origin content, not sandboxed uploads from
-untrusted authors. Bearer keys do not establish a recipient's identity or prevent
-forwarding and downloaded copies.
+`release_admission.py` uses only Python's standard library and four files beside
+it: `proof_identity.py`, `validate_deck.py`, `pptx_inspection.py` and
+`delivery_profile.mjs`. Packaging, promotion and the gallery all run it, so there
+is one answer to "may this be shown". The gallery runs it as a separate process
+without secrets, with limits on time and output, and checks the bytes again just
+before it changes the selection. If it fails, the selection and its audience stay
+as they were.
 
-Sessions use HttpOnly/SameSite cookies and Secure in production. Origin and CSRF
-checks protect session mutations; login failures and request bodies are bounded.
-Private responses are not shared-cache content. A reverse proxy must preserve
-the configured origin; untrusted forwarding headers are not an authorization or
-rate-limit identity. Production management is HTTPS or loopback for local use.
+## Who can read what
 
-## Configuration
+| Who | Can read |
+| --- | --- |
+| Anybody | Public decks |
+| A key's holder | The decks granted to that key |
+| An owner's key (`--scope all`) | Every selected deck |
+| The management token | Everything, through `/api/v1` and the command line |
 
-- `DECKS_LIBRARY_ROOT`: absolute artifact root, explicitly selected.
-- `DECKS_POLICY_PATH`: absolute policy SQLite path outside the library.
-- `DECKS_MANAGEMENT_TOKEN`: independent high-entropy management bearer.
-- `DECKS_ORIGIN`: exact external origin, HTTPS in production.
-- `DECKS_ADMISSION_PYTHON`: optional Python executable, default `python3`; never
-  a request-supplied helper, digest or validator path.
-- `DECKS_SITE_TITLE`, `DECKS_SITE_BRAND`: optional gallery identity; neutral by default.
-- `PORT`, `HOST`, `NODE_ENV`: process binding and environment. Local work defaults
-  to loopback; the deployment supplies its intended binding.
+- Every file of a deck is authorized on its own request, so a revoked key or a
+  removed deck stops working in pages already open.
+- Visitors reach only the selected release. Earlier releases, manifests and proof
+  are for management.
+- A viewing key can't manage, and the management token can't be used as a key.
+- A key is shown once, when it is made. After an unclear result, find it in the
+  list and rotate or revoke it; issuing another could leave a live key nobody
+  knows about.
+- A key is a secret, not an identity: whoever holds it gets in.
 
-Deployment selects the exact project, service, persistent storage, origin and
-secrets separately. A source push deploys nothing. No provider identity or author
-library is part of the public plugin.
+**The people who publish are trusted.** A deck's HTML and scripts run on the
+gallery's own address. This is a gallery for your own decks, not a place for
+strangers to upload.
 
-## Evidence layers
+The page at `/decks/<deck>/<release>/` is the gallery's viewer around the deck's
+unchanged `deck.html`. The way back to the collection is added there, so it can
+improve without touching a stored deck.
 
-Source syntax and package validation do not prove access policy. HTTP tests
-exercise anonymous, separate collections, owner and management paths, direct
-resources, revocation, persistence and hostile paths. Real browser use establishes
-gallery rendering, login, links, navigation and responsive behavior. Producer
-tests establish rendering/proof mechanics, not narrative or aesthetic acceptance.
-Installed discovery and hosted delivery each require evidence at that destination.
+## What a passing check proves
+
+| Passing | Shows | Doesn't show |
+| --- | --- | --- |
+| Source checks and tests | The tools do what their tests say | That an installed copy or a gallery does |
+| Render check | Nothing mechanical is broken | That the slides are clear or good |
+| Review | Somebody looked and accepted these exact slides | That the claims in them are true |
+| Admission | The files are complete and are the reviewed ones | That the right people can see them |

@@ -1,78 +1,38 @@
 # Deck Studio plan
 
-Planned work only. Current behavior is owned by [README.md](README.md),
-[ARCH.md](ARCH.md) and [docs/](docs/). Every item below is **not started** and
-waits for the maintainer's go. For publication and installation, check
-[what the approval covers](AGENTS.md#changes-and-validation).
+Only work that is still owed. How things are now stands in [README.md](README.md),
+[ARCH.md](ARCH.md) and [docs/](docs/). Nothing below has been started, and each
+item waits for the maintainer's go. Remove an item when it ships or is dropped.
 
-**Proposed order:** gateway runtime upkeep first; the catalog waits for its own
-decision and Windows for a user who needs it. The upstream watches act when
-their release appears.
+## Windows
 
-## Catalog after the visual-direction change
+Neither making decks on Windows nor opening the PowerPoint there has been tried.
+They are two separate questions.
 
-The skill now takes a deck's look from its subject and opens the catalog only
-afterwards, as an accelerator; the catalog itself still holds all 56 systems.
-What that change did not touch (checked at `4c34601`): 29 of 56 systems put
-warm paper on most slides; most bold demos share one chrome and one content
-layout (tracked-mono kicker and folio, equal numbered card rows, rows of big
-numbers and plain bar charts); the eight house starters are one skeleton in
-eight palettes; the 12 safe presets are short seeds with no render; and the
-catalog table still leads with tone.
+- **Opening the PowerPoint** comes first, because anybody may receive a file.
+  Open converted decks in PowerPoint for Windows and look at the embedded
+  typefaces, the shadows and the pictures beside the browser. If something
+  differs, repair the converter or name it in
+  [the PowerPoint guide](skills/deck-studio/references/powerpoint.md).
+- **Making decks** can wait for somebody who needs it. From reading the source,
+  not from a run: setup looks for npm where Unix keeps it and stops its children
+  as a Unix process group; it reads the browser's version from standard output,
+  which Chrome for Windows doesn't print; and the check calls Python as
+  `python3`. Repair these, then run every test in [AGENTS.md](AGENTS.md) there.
 
-Any change to the catalog's size is the maintainer's separate decision. Settle
-clusters first, then render one hard comparison slide for one representative
-per cluster (about 15–18), not all 56, and bring the proposal with those
-renders. Proposed: fold the eight house starters into two or three systems
-developed from unlike worlds; retire near-duplicates only after rendering one
-of Deck Studio's own recipes per cluster; stop leading with the count. A count
-change is a release that touches `README.md`, `ARCH.md`, `plugin.json`,
-`docs/DISTRIBUTION.md`, the template-index tests,
-`skills/deck-studio/templates/index.json` and both catalog descriptions.
+## The gallery's base
 
-**Unknown:** how closely the upstream demo decks match the edited recipes (no
-render of a bold recipe exists yet). Recipes also name fonts that are neither
-bundled nor loaded; the catalog tells an adaptation to acquire or localize
-them, so each one does that or replaces them before its first render.
+The gallery runs on Node 26 only.
 
-## Windows producer
+- **The database class.** Node 26.11 renamed `DatabaseSync` to `Database` and
+  keeps the old name without a warning. Node 24 knows only the old name, and
+  some tests import the gallery on Node 24. Rename when they no longer do.
+- **The operating system.** The image uses Debian 12, whose long-term support
+  ends on 30 June 2028, before Node 26's does. Move to a newer Debian, with its
+  newer Python, before then, and test it as a change of its own.
 
-No release has run on Windows, and the docs say so. From a reading of the
-source, not a run: `setup_runtime.mjs` looks for npm's JavaScript entry only
-where Unix installations place it, and stops its install children through POSIX
-process groups; it and `browser_runtime.mjs` require a version
-line on stdout that the GUI `chrome.exe` does not print; the entry checks in
-`setup_runtime.mjs` and `build_pptx.mjs` compare `realpathSync` results, which
-leave 8.3 short names and drive-letter case unresolved; and `build_pptx.mjs`
-defaults to a `python3` command. The symlinked-skill test in
-`scripts/test_pptx_producer.py` needs symlink privilege and the same Python
-choice. Qualifying Windows means fixing these and running the Development
-gates there; until a user needs it, the docs' statement stands.
+## Waiting for others
 
-## Gateway runtime upkeep
-
-The gateway runs on the Node 26 line only. Two follow-ups are owed:
-
-- *SQLite class name.* Node 26.11 renamed `DatabaseSync` to `Database` and
-  keeps the old name as a documented, warning-free alias. Node 24 has only the
-  old name, and the producer's delivery and viewer tests import the gateway on
-  that line, so the rename waits until those tests stop running on Node 24.
-- *Base system.* The image stays on Debian 12 (`bookworm-slim`), whose long
-  term support ends on 30 June 2028, before Node 26 does. Move to the Node 26
-  image's default Debian release, with its newer Python, as a qualified image
-  change before then.
-
-## Upstream watches
-
-- *Playwright's bundled packages.* The locked Playwright 1.66.1 bundles one
-  package that a published advisory covers, a low-severity one that Deck Studio
-  does not reach ([distribution](docs/DISTRIBUTION.md) gives the check). Take the
-  next stable release that bundles hono 4.13.26 or later.
-- *PptxGenJS `image-size` override.* The scoped npm override stays until
-  PptxGenJS updates its own dependency declaration; reassess it then.
-- *PptxGenJS output repairs.* `build_pptx.mjs` removes the paragraph settings
-  that PptxGenJS 4.0.1 repeats and corrects its `folderCorner`. The producer
-  test fails once upstream stops repeating them; drop the repairs then.
-- *PowerPoint speaker-note language.* PptxGenJS tags speaker notes as US
-  English whatever the deck's calls name. The native PowerPoint guide states
-  the limit; drop that sentence when upstream lets an author set it.
+- **Playwright** 1.66.1 carries a package with a published, low-severity advisory
+  that Deck Studio doesn't reach ([how to check](AGENTS.md#refresh-what-is-pinned)). Take the
+  next stable release that carries hono 4.13.26 or later.

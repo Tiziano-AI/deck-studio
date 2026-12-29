@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1720" height="58" viewBox="0 0 1720 58">
+<defs>
+<path id="hull" d="M1 18L7 18 10 9H27L35 16 45 14Q41 23 35 25H4ZM17 8V2M14 3H20M8 8H28" stroke-width="2" fill-rule="evenodd"/>
+<g id="paid" stroke="#102953" fill="#102953"><use href="#hull"/><path d="M12 12H16V16H11ZM18 12H22V16H18ZM24 12H27L31 16H24Z" stroke="none" fill="#fbfcf8"/></g>
+<g id="over" fill="none" stroke="#102953"><use href="#hull"/></g>
+</defs>
+<use href="#paid" x="4" y="7"/><use href="#paid" x="58" y="7"/><use href="#paid" x="112" y="7"/><use href="#paid" x="166" y="7"/><use href="#paid" x="220" y="7"/><use href="#paid" x="291" y="7"/><use href="#paid" x="345" y="7"/><use href="#paid" x="399" y="7"/><use href="#paid" x="453" y="7"/><use href="#paid" x="507" y="7"/><use href="#paid" x="578" y="7"/><use href="#paid" x="632" y="7"/><use href="#paid" x="686" y="7"/><use href="#paid" x="740" y="7"/><use href="#paid" x="794" y="7"/><use href="#paid" x="865" y="7"/><use href="#paid" x="919" y="7"/><use href="#paid" x="973" y="7"/><use href="#paid" x="1027" y="7"/><use href="#paid" x="1081" y="7"/><use href="#paid" x="1152" y="7"/><use href="#paid" x="1206" y="7"/><use href="#paid" x="1260" y="7"/><use href="#paid" x="1314" y="7"/><use href="#paid" x="1368" y="7"/><use href="#paid" x="1439" y="7"/><use href="#over" x="1506" y="7"/><use href="#over" x="1560" y="7"/><use href="#over" x="1614" y="7"/><use href="#over" x="1668" y="7"/>
+<path d="M1495.5 0V55" stroke="#102953" stroke-width="3"/><path d="M0 47H1495" stroke="#102953" stroke-width="4"/><path d="M1497 47H1720" stroke="#102953" stroke-width="2" stroke-dasharray="6 5"/>
+</svg>

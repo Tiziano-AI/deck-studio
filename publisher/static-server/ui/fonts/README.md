@@ -1,7 +1,7 @@
 # Viewer fonts
 
-These WOFF2 files are copied byte for byte from the bundled Decks
-template assets at `skills/deck-studio/templates/house/_smoothoperator-assets/fonts/`.
+These WOFF2 files are byte for byte those of the brand assets that Deck Studio
+packaged with its templates up to 0.2.11.
 No company mark, private presentation or remote font service is included.
 
 - Raleway 400, 600 and 700 normal: Raleway Project Authors, SIL Open Font License

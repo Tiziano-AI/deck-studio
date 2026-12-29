@@ -1,0 +1,133 @@
+<!doctype html><meta charset="utf-8"><title>9 and 60</title><style>
+@font-face{font-family:"Young Serif";src:url(../fonts/YoungSerif-Regular.ttf)}@font-face{font-family:"Radio Canada Big";src:url(../fonts/RadioCanadaBig.ttf);font-weight:400 700}
+*{margin:0;box-sizing:border-box}body{width:1920px;background:#360a13}.f{position:relative;width:1920px;height:1080px;overflow:hidden;font-family:"Radio Canada Big"}svg{position:absolute;inset:0}
+.w{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;text-align:center;color:#788b95;font-weight:600}.bad{color:#d3101f;font-weight:700}
+.n{color:#f3c3ba;font:40px/1 "Young Serif"}.n.bad{color:#fbfaf6;font-size:62px;font-weight:400}.n i{display:block;font:700 30px/1.25 "Radio Canada Big";color:#ff8f93}
+.g{color:#360a13;font:52px/.95 "Young Serif"}.g i{display:block;font:700 28px/1.2 "Radio Canada Big";color:#8f0c26}h1{position:absolute;color:#fbfaf6;font:400 118px/1 "Young Serif";letter-spacing:-.018em;white-space:nowrap}
+.f p{position:absolute;color:#f3c3ba;font-size:34px;font-weight:500;line-height:1.3}</style>
+<div class="f" id="a"></div><div class="f" id="b"></div>
+<script>
+/* The teeth. Everything is in millimetres on a real tooth: y runs from the neck (0) to the
+   biting edge (+) and to the root tip (-); x runs towards the front of the mouth (+).
+   No picture anywhere: a list of names and numbers goes in, shapes come out. */
+const Teeth = (() => {
+  // crown length, root length, width, width at the neck: Wheeler's Dental Anatomy, table 1-1
+  const UP = [, [10.5,13,8.5,7], [9,13,6.5,5], [10,17,7.5,5.5], [8.5,14,7,5], [8.5,14,7,5], [7.5,13,10,8], [7,12,9,7], [6.5,11,8.5,6.5]];
+  const LO = [, [9,12.5,5,3.5], [9.5,14,5.5,4], [11,16,7,5.5], [8.5,14,7,5], [8,14.5,7,5], [7.5,14,11,9], [7,13,10.5,8], [7,11,10,7.5]];
+  const INK = { mouth:'#360a13', gum:'#e4938a', gumEdge:'#f0b3a8', warm:'#efe0c0', gumDeep:'#cd7069', root:'#f2dcae', rootShade:'#d9b57a', rootBack:'#cfa668',
+    enamel:'#fbfaf6', shade:'#cfdadd', groove:'#9fb1b8', red:'#d3101f', blue:'#1f4fae', pocket:['#d47b74','#b5373f','#8f0c26'] };
+  const f1 = n => (Math.round(n * 10) / 10).toString();
+  // every "x y" pair in a path goes through one function: straight jaw, curved jaw, any size
+  const map = (d, F) => d.replace(/(-?\d*\.?\d+)[ ,](-?\d*\.?\d+)/g, (_, x, y) => { const p = F(+x, +y); return f1(p[0]) + ' ' + f1(p[1]); });
+  const N = a => a.map(v => +v.toFixed(3)).join(' ');
+  const size = (n) => { const up = n < 30, p = n % 10; const [c, r, w, k] = (up ? UP : LO)[p]; return { up, p, c, r, w, k, side: (n < 20 || n > 40) ? 1 : -1 }; };
+
+  function crown({ up, p, c, w, k }) {
+    const h = w / 2, n = k / 2, top = `M${N([-n, 0])}C${N([-n * .5, -1.3, n * .5, -1.3, n, 0])}`;
+    if (p < 3) { const r = p == 1 && up ? .9 : p == 1 ? .6 : up ? 1.3 : .8, d = r * 1.7; // incisors: a straight edge, the back corner rounder
+      return { d: top + `C${N([n + .15, c * .28, h, c * .5, h, c * .8])}C${N([h, c - r * .5, h - r * .35, c, h - r * 1.2, c])}L${N([-h + d * 1.15, c - .12])}C${N([-h + d * .35, c - .2, -h, c - d * .7, -h, c * .68])}C${N([-h, c * .42, -n - .2, c * .26, -n, 0])}Z`,
+        s: `M${N([-n, 0])}C${N([-n - .2, c * .26, -h, c * .42, -h, c * .68])}C${N([-h, c - d * .7, -h + d * .35, c - .2, -h + d * 1.15, c - .12])}C${N([-h + w * .16, c * .8, -h + w * .27, c * .4, -n + k * .16, -.72])}Z`, g: up ? [[w * .1, c * .97, w * .09, c * .76], [-w * .17, c * .96, -w * .14, c * .8]] : [] }; }
+    if (p < 6) { const q = c - (p == 3 ? 3.3 : 2.5), b = p == 3 ? .35 : .15, r = p == 3 ? .7 : 1; // canine and premolars: one cusp seen from the cheek
+      return { d: top + `C${N([n + .25, c * .22, h, c * .34, h, q])}C${N([h, q + 1.2, b + r, c, b, c])}C${N([b - r, c, -h, q + .8, -h, q - .4])}C${N([-h, c * .3, -n - .3, c * .2, -n, 0])}Z`,
+        s: `M${N([-n, 0])}C${N([-n - .3, c * .2, -h, c * .3, -h, q - .4])}C${N([-h, q + .8, b - r, c, b, c])}C${N([-h * .4, c * .72, -h * .34, c * .4, -n + k * .18, -.72])}Z`, g: [] }; }
+    // molars: two cusps, three on the lower first
+    const three = !up && p == 6, m = three ? [[.3, 0], [-.05, .1], [-.36, .75]] : [[.25, 0], [-.25, p == 8 ? .6 : .25]], dip = p == 8 ? .7 : 1;
+    const tip = m.map(([x, z]) => [w * x, c - z]), [mx, my] = tip[0], [tx, ty] = tip.at(-1), gr = [];
+    let e = `C${N([n + .35, c * .16, h, c * .22, h, c * .55])}C${N([h, c * .82, mx + (h - mx) * .5, my, mx, my])}`;
+    for (let i = 1; i < tip.length; i++) { const [ax, ay] = tip[i - 1], [bx, by] = tip[i], g = (ax + bx) / 2, gy = Math.min(ay, by) - dip; gr.push([g, gy - .1, g + w * .035, c * .7]);
+      e += `C${N([ax - (ax - g) * .3, ay, g + (ax - g) * .4, gy + (ay - gy) * .5, g, gy])}C${N([g - (g - bx) * .4, gy + (by - gy) * .5, bx + (g - bx) * .3, by, bx, by])}`; }
+    const q = tx - (tx + h) * .5;
+    return { d: top + e + `C${N([q, ty, -h, c * .78, -h, c * .5])}C${N([-h, c * .2, -n - .35, c * .14, -n, 0])}Z`,
+      s: `M${N([-n, 0])}C${N([-n - .35, c * .14, -h, c * .2, -h, c * .5])}C${N([-h, c * .78, q, ty, tx, ty])}C${N([-h * .74, c * .8, -h * .66, c * .35, -n + k * .12, -.6])}Z`, g: gr };
+  }
+  function root({ up, p, r, k }) {
+    const n = k / 2;
+    if (p < 6) { const a = -r * .045 - (p == 3 ? .25 : 0), s = p < 3 ? .5 : .55;
+      return [{ d: `M${N([n, .6])}C${N([n - .05, -r * .36, a + 1.35, -r * .72, a + s, -r + .55])}Q${N([a, -r - .55, a - s, -r + .55])}C${N([a - 1.25, -r * .7, -n + .05, -r * .34, -n, .6])}Z`,
+        s: `M${N([-n, .6])}C${N([-n + .05, -r * .34, a - 1.25, -r * .7, a - s, -r + .55])}Q${N([a - .1, -r - .45, a + .15, -r + .5])}C${N([a - .3, -r * .66, -n * .42, -r * .34, -n * .4, .6])}Z` }]; }
+    const out = [], b = up ? r - (p < 8 ? 1 : 0) : r, fork = p == 8 ? 6.4 : up ? 4.6 : p == 6 ? 3.6 : 4.3; // molars: roots divide a few mm below the neck
+    const mx = p == 8 ? n * .3 : n * .74, dx = p == 8 ? n * .62 : up ? n * .8 : n * .92;
+    if (up && p < 8) out.push({ back: 1, d: `M${N([n * .5, -2])}C${N([n * .42, -r * .5, 1.05, -r * .8, .65, -r + .6])}Q${N([.05, -r - .6, -.6, -r + .6])}C${N([-.95, -r * .8, -n * .4, -r * .5, -n * .46, -2])}Z` });
+    const outer = `C${N([-n * 1.05, -b * .56, -n - .1, -3, -n, .6])}`, inM = `C${N([mx - 1.5, -b * .66, n * .16, -fork - 1.3, 0, -fork])}`, inD = `C${N([-n * .16, -fork - 1.3, -dx + 1.25, -b * .66, -dx + .5, -b + 1])}`;
+    out.push({ d: `M${N([n, .6])}C${N([n + .12, -3, n * 1.02, -b * .6, mx + .55, -b + .6])}Q${N([mx, -b - .6, mx - .55, -b + .6])}` + inM + inD + `Q${N([-dx - .05, -b - .2, -dx - .6, -b + 1])}` + outer + 'Z',
+      s: `M${N([-n, .6])}C${N([-n - .1, -3, -n * 1.05, -b * .56, -dx - .6, -b + 1])}Q${N([-dx - .1, -b - .1, -dx + .12, -b + .95])}C${N([-dx - .1, -b * .6, -n * .62, -3, -n * .56, .6])}ZM${N([mx - .55, -b + .6])}C${N([mx - 1.5, -b * .66, n * .16, -fork - 1.3, 0, -fork])}C${N([n * .34, -fork - .8, mx - .55, -b * .66, mx + .05, -b + .5])}Z` });
+    return out;
+  }
+  const canals = ({ up, p, r, k, c }) => { const n = k / 2, b = up ? r - (p < 8 ? 1 : 0) : r; // where a file would go: pulp to root tip
+    return p < 6 ? [[0, c * .2, -r * .045, -r + 1.2]] : [[n * .3, c * .14, n * (p == 8 ? .32 : .72), -b + 1.4], [-n * .3, c * .14, -n * (p == 8 ? .58 : .84), -b + 1.8]]; };
+  const halfRoot = ({ r, k, p }, d) => k / 2 * (p < 6 ? Math.max(.3, 1 - .68 * Math.pow(d / r, 1.25)) : 1.02 - .1 * d / r);
+  // the pocket: as deep as the number, flat at the bottom so it can be read. Three numbers give three readings along one tooth, each in its own tone.
+  const tone = (d, bad) => INK.pocket[d >= bad ? 2 : d > 3 ? 1 : 0];
+  function pocket(t, mm) { const a = (Array.isArray(mm) ? mm : [mm]).slice(), h = t.w / 2 - .12;
+    if (a.length == 1) { const d = a[0], x = Math.min(h, halfRoot(t, d) + .62), q = Math.min(.9, d * .5); if (!d) return [];
+      return [[d, `M${N([-h, .5])}C${N([-h + .15, -d * .12, -x - .15, -d * .3, -x, -d + q])}Q${N([-x, -d, -x + q, -d])}L${N([x - q, -d])}Q${N([x, -d, x, -d + q])}C${N([x + .15, -d * .3, h - .15, -d * .12, h, .5])}Z`]]; }
+    if (t.side < 0) a.reverse(); const s = h * 2 / a.length; return a.map((d, i) => { const l = -h + s * i + .06, r = l + s - .12, q = Math.min(.35, d * .4); return [d, `M${N([l, .5])}L${N([l, -d + q])}Q${N([l, -d, l + q, -d])}L${N([r - q, -d])}Q${N([r, -d, r, -d + q])}L${N([r, .5])}Z`]; }); }
+
+  // the grease pencil: a stroke with a hand behind it, returned as one filled shape
+  const rnd = s => () => ((s = Math.imul(s ^ s >>> 15, 2246822519) + 0x9e3779b9 | 0) >>> 0) / 4294967296;
+  function pen(pts, w = 12, seed = 1, wob = 1) { const R = rnd(seed * 7919 + 13), P = []; const n = 14;
+    for (let i = 0; i < pts.length - 1; i++) { const a = pts[Math.max(0, i - 1)], b = pts[i], c = pts[i + 1], d = pts[Math.min(pts.length - 1, i + 2)];
+      for (let j = 0; j < n; j++) { const t = j / n, u = t * t, v = u * t; P.push([0, 1].map(q => .5 * (2 * b[q] + (c[q] - a[q]) * t + (2 * a[q] - 5 * b[q] + 4 * c[q] - d[q]) * u + (3 * b[q] - a[q] - 3 * c[q] + d[q]) * v))); } }
+    P.push(pts.at(-1)); let A = [], B = [], ph = R() * 6;
+    P.forEach((p, i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / L, ny = (b[0] - a[0]) / L, t = i / (P.length - 1);
+      const e = Math.min(1, .62 + 5 * Math.min(t, 1 - t)), hw = w / 2 * e * (1 + .13 * Math.sin(ph + t * 9) + .1 * (R() - .5)), o = wob * Math.sin(ph * 2 + t * 7) * w * .08;
+      A.push([p[0] + nx * (hw + o), p[1] + ny * (hw + o)]); B.unshift([p[0] - nx * (hw - o), p[1] - ny * (hw - o)]); });
+    const Q = A.concat(B), mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; let m = mid(Q.at(-1), Q[0]), d = `M${f1(m[0])} ${f1(m[1])}`;
+    Q.forEach((q, i) => { const e = mid(q, Q[(i + 1) % Q.length]); d += `Q${f1(q[0])} ${f1(q[1])} ${f1(e[0])} ${f1(e[1])}`; }); return d + 'Z'; }
+
+  const blob = p => { const n = p.length, q = i => p[(i + n) % n]; let d = `M${N(p[0])}`; for (let i = 0; i < n; i++) { const [a, b, c, e] = [q(i - 1), q(i), q(i + 1), q(i + 2)]; d += `C${N([b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6, c[0] - (e[0] - b[0]) / 6, c[1] - (e[1] - b[1]) / 6, ...c])}`; } return d + 'Z'; };
+
+  // where the jaw stands. R is the curve in mm (0 = straight), k the scale in px per mm, y the neck line at the middle
+  const frame = ({ k, cx, y, up, R = 0 }) => (u, v) => { if (!R) return [cx + u * k, up ? y + v * k : y - v * k]; const a = u / R; return [cx + (R - v) * Math.sin(a) * k, up ? y + (R - (R - v) * Math.cos(a)) * k : y - (R - (R - v) * Math.cos(a)) * k]; };
+  const P = (d, fill, x = '') => `<path d="${d}" fill="${fill}"${x}/>`;
+
+  function draw(n, F, o = {}) { const t = n.w ? n : size(n), h = t.w / 2, G = (x, y) => F(x * t.side, y), c = crown(t), out = [];
+    if (o.roots !== false) for (const r of root(t)) { out.push(P(map(r.d, G), r.back ? INK.rootBack : INK.root, r.back ? '' : ` stroke="${o.line || '#8a4a3c'}" stroke-width="${o.lw || 1.6}"`)); if (r.s) out.push(P(map(r.s, G), INK.rootShade)); }
+    const tint = (o.pocket ? pocket(t, o.pocket) : []).map(([m, d]) => P(map(d, G), tone(m, o.bad), ` opacity="${m > 3 ? .34 : .2}"`)).join('');
+    const cr = P(map(c.d, G), o.fill || INK.enamel) + P(map(c.s, G), INK.shade) + c.g.map(g => `<path d="${map(`M${N(g.slice(0, 2))}L${N(g.slice(2))}`, G)}" stroke="${INK.groove}" stroke-width="${o.gw || 2.4}" stroke-linecap="round" fill="none"/>`).join('');
+    return { t, G, roots: out.join('') + tint, crown: cr }; }
+
+  // the dentist's marks. Red is work to do, blue is work done. An X would mean the tooth is already gone.
+  function mark(kind, t, G, k, colour, seed = 1) { const w = Math.max(3.2, k * .62), L = [], p = (x, y) => G(x, y), h = t.w / 2;
+    if (kind == 'root canal') canals(t).forEach((c, i) => L.push(pen([p(c[0], c[1]), p((c[0] + c[2]) / 2 + .15, (c[1] + c[3]) / 2), p(c[2], c[3])], w, seed + i)));
+    if (kind == 'crown') { const q = [], a = h + .55; for (let i = 0; i <= 11; i++) { const g = -2.2 + i * (Math.PI * 2 + .35) / 11; const s = Math.sin(g), z = Math.cos(g), e = .74; q.push(p(Math.sign(z) * Math.pow(Math.abs(z), e) * (a + (i == 11 ? .5 : 0)), t.c * .46 + Math.sign(s) * Math.pow(Math.abs(s), e) * (t.c * .5 + .95) + (i == 11 ? .3 : 0))); } L.push(pen(q, w * .9, seed)); }
+    if (kind == 'pull') [-2.3, 2.3].forEach((o, i) => L.push(pen([p(o - .9, t.c + 1.6), p(o + .1, (t.c - t.r) / 2), p(o * .8 + 1, -t.r - .3)], w * 1.1, seed + i)));
+    if (kind == 'filling') L.push(map(`M${N([-h * .4, t.c * .72])}C${N([-h * .36, t.c * .88, h * .4, t.c * .88, h * .42, t.c * .7])}C${N([h * .36, t.c * .58, -h * .3, t.c * .58, -h * .4, t.c * .72])}Z`, G));
+    if (kind == 'gone') [[-h, t.c, h, -t.r], [h, t.c, -h, -t.r]].forEach((c, i) => L.push(pen([p(c[0], c[1]), p((c[0] + c[2]) / 2, (c[1] + c[3]) / 2), p(c[2], c[3])], w, seed + i)));
+    return L.map(d => P(d, colour)).join(''); }
+
+  let count = 0; const ring = n => { const l = [18,17,16,15,14,13,12,11,21,22,23,24,25,26,27,28], a = Math.max(0, 8 - Math.ceil(n / 2)); return l.slice(a, a + n); };
+  /* one jaw. things: [{name, years, care, tooth, w, c, rise}] left to right; anything up to 16.
+     w and c override a tooth's width and crown height in mm, rise lifts it out of line, gap: true leaves a healed space.
+     years may be a number or three numbers. Returns the drawing and where to put the words. */
+  function jaw({ things, up = true, k, cx = 960, y, R = 0, bad = 6, dashLine = true, edge = 60, marks = true, papilla = 2.6, front = false }) {
+    const nums = ring(things.length).map(n => up ? n : (n < 20 ? n + 30 : n + 10)), T = things.map((t, i) => ({ ...size(t.tooth || nums[i]), ...(t.w && { w: t.w, k: t.w * .8 }), ...(t.c && { c: t.c }) })), W = T.reduce((s, t) => s + t.w, 0), F = frame({ k, cx, y, up, R });
+    let u = -W / 2, at = [], pock = '', roots = '', crowns = '', red = '', far = edge; const low = front ? .5 : -.55;
+    const id = 'enamel' + (++count), [, y0] = F(0, 0), [, y1] = F(0, 3.4), fill = front ? `url(#${id})` : ''; const out = R ? Math.max(30, 94 - W / 2) : 70; let rim = `L${N([-W / 2 - out, 1])}L${N([-W / 2, papilla * .8])}`;
+    T.forEach((t, i) => { const th = things[i], c = u + t.w / 2, a = u, b = u + t.w, H = (x, v) => F(c + x, v + (th.rise || 0)), mm = th.years, many = Array.isArray(mm), worst = many ? Math.max(...mm) : mm || 0;
+      if (th.gap) { rim += `C${N([a + .6, papilla * 1.84, a + t.w * .2, papilla * .5, c, papilla * .5])}C${N([b - t.w * .2, papilla * .5, b - .6, papilla * 1.84, b, papilla])}`; at.push({ ...th, at: H(0, t.c * .5), number: H(0, t.c * .5), neck: H(0, 0) }); u = b; return; }
+      const o = draw(t, H, { pocket: mm, bad, gw: k * .15, lw: Math.max(1.4, k * .1), roots: !front, fill });
+      if (mm) pock += pocket(t, mm).map(([m, d]) => P(map(d, o.G), tone(m, bad))).join('');
+      roots += o.roots; crowns += o.crown; if (marks && th.care) red += mark(th.care, t, o.G, k, th.done ? INK.blue : INK.red, i + (up ? 1 : 40));
+      const pp = t.p < 4 ? papilla * 1.2 : papilla; rim += `C${N([a + .5, pp * .3, c - t.w * .3, low, c, low])}C${N([c + t.w * .3, low, b - .5, pp * .3, b, pp])}`;
+      at.push({ ...th, tooth: th.tooth || nums[i], worst, neck: H(0, 0), number: H(0, t.c * (th.care == 'root canal' ? .6 : th.care == 'filling' ? .27 : t.p > 5 ? .42 : .46)), read: many ? mm.map((_, j) => H(t.w * .9 * ((j + .5) / mm.length - .5), t.c * .36)) : [], tip: H(0, -t.r), edge: H(0, t.c), k: t }); u = b; });
+    rim += `L${N([W / 2 + out, 1])}`; const line = map('M' + rim.slice(1), F), gum = P(map(`M${N([-W / 2 - out, -far])}${rim}L${N([W / 2 + out, -far])}Z`, F), INK.gum) + (front ? `<path d="${line}" fill="none" stroke="${INK.gumEdge}" stroke-width="${f1(k * .3)}" stroke-linejoin="round"/>` : '');
+    let dash = ''; if (dashLine && !front) { dash = 'M'; for (let q = -W / 2 - 3; q <= W / 2 + 3; q += 2) { const p = F(q, -bad); dash += (dash == 'M' ? '' : 'L') + f1(p[0]) + ' ' + f1(p[1]); } dash = `<path d="${dash}" fill="none" stroke="${INK.mouth}" stroke-width="3" stroke-dasharray="3 11" stroke-linecap="round"/>`; }
+    return { at, F, svg: front ? `<defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" y1="${f1(y0)}" x2="0" y2="${f1(y1)}"><stop offset="0" stop-color="${INK.warm}"/><stop offset="1" stop-color="${INK.enamel}"/></linearGradient></defs>` + crowns + gum + red : gum + pock + dash + roots + crowns + red }; }
+  return { INK, size, crown, root, canals, pocket, pen, blob, frame, map, draw, mark, jaw, P, N, ring };
+})();
+</script>
+<script>
+const word=(x,y,h,c,s='')=>`<div class="w ${c}" style="left:${x}px;top:${y}px;${s}">${h}</div>`, svg=s=>`<svg viewBox="0 0 1920 1080">${s}</svg>`;
+{ // 9 things: half a mouth, twice as large. Every name fits upright under its own tooth, at two heights so neighbours never meet.
+  const L=[['roof',11,'pull'],['windows',4],['kitchen',7,'crown'],['lockers',2],['lights',1],['stairs',3],['toilets',9,'root canal'],['fence',5],['gym floor',6,'filling']], k=26.5;
+  const j=Teeth.jaw({things:L.map(([name,years,care])=>({name,years,care})),up:true,k,y:474});
+  a.innerHTML=svg(j.svg)+j.at.map((t,i)=>{const b=t.worst>=6;return word(...t.number,t.years,b?'bad':'',`font-size:${b?72:52}px`)+word(t.edge[0],i%2?872:804,t.name+(b?`<i>${t.care}</i>`:''),'n'+(b?' bad':''))}).join('')+`<h1 style="left:80px;top:940px">Nine things, one school.</h1>`; }
+{ // 60 things: three readings along each of twenty teeth, as gums are really probed. One tooth is a ward, each reading one thing in it.
+  const N=['eyes','ward 2','ward 3','theatre','lab','ward 6','X-ray','ward 8','stores','ward 10','ward 11','pharmacy','ward 13','kitchen','ward 15','ward 16','ward 17','ward 18','laundry','clinic'];
+  const Y=[[1,2,1],[3,2,2],[2,3,1],[2,8,3],[2,3,4],[1,2,2],[3,1,1],[2,2,5],[1,3,2],[4,2,1],[2,1,1],[1,2,3],[2,2,1],[7,9,6],[1,1,2],[3,4,2],[1,2,1],[2,1,2],[2,3,7],[1,3,2]];
+  const T=N.map((name,i)=>({name,years:Y[i]})), k=16.4, cx=1240, u=Teeth.jaw({things:T.slice(0,10),up:true,k,cx,y:356}), l=Teeth.jaw({things:T.slice(10),up:false,k,cx,y:724});
+  b.innerHTML=svg(u.svg+l.svg)+[...u.at,...l.at].map((t,i)=>t.years.map((v,j)=>word(...t.read[j],v,v>=6?'bad':'',`font-size:${v>=6?34:28}px`)).join('')
+   +(t.worst>=6?word(t.tip[0],t.tip[1]+(i<10?-50:58),`${t.name}<i>${t.years.filter(v=>v>=6).length} of 3</i>`,'g'):'')).join('')
+   +`<h1 style="left:80px;top:438px;font-size:84px;line-height:1.04">Sixty checks,<br>five late.</h1>`; }
+</script>

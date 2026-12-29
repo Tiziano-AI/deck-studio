@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "deck-studio",
   "version": "0.2.11",
-  "description": "Shape, create, revise and publish communication decks in HTML, PDF and editable PowerPoint.",
+  "description": "Turn notes, a document or an old deck into a presentation, as HTML, PDF and editable PowerPoint.",
   "author": {
     "name": "Tiziano AI",
     "url": "https://github.com/Tiziano-AI"
@@ -16,8 +16,8 @@
       "requires_local_executor": true,
       "interface": {
         "displayName": "Deck Studio",
-        "shortDescription": "Create and refine communication decks",
-        "longDescription": "Turn notes, approved content or an existing deck into HTML, PDF and native editable PowerPoint: all three are ordinary Decks deliverables, with 56 visual systems and rendered inspection. Requires a local executor, Node.js 24.x (24.24.0+) or 26.x (26.15.1+), npm, Python 3.9+ and explicit package-owned dependency setup. Qualified with Node 24.24.0 and 26.15.1 on macOS arm64. HTML rendering uses package-owned Chromium; PowerPoint render inspection also needs LibreOffice and Poppler. The HTML PDF export contains slide images. Optional self-hosted galleries use your own library, access policy and gateway; installation publishes nothing and includes no hosted account. Removing the plugin preserves your decks and independently running services.",
+        "shortDescription": "Presentations as HTML, PDF and PowerPoint",
+        "longDescription": "Turn notes, a document or an old deck into a presentation your audience can follow, as HTML to present, PowerPoint to edit and PDF to send. The look comes from your subject, and every slide is looked at before you get it. Your agent must be able to run commands. Needs Node.js 24.x (24.24.0+) or 26.x (26.15.1+), npm and Python 3.9+; checking the PowerPoint also needs LibreOffice and Poppler. The first deck downloads the plugin's own browser and packages into the plugin, and nothing else on your computer changes. PDF pages are pictures, so their text can't be searched. Decks stay on your computer unless you publish them to a gallery you host yourself. Removing the plugin keeps your decks.",
         "developerName": "Tiziano AI",
         "websiteURL": "https://github.com/Tiziano-AI/deck-studio",
         "category": "Productivity",

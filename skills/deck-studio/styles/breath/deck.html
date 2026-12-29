@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My name takes six seconds</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="runtime/deck-stage.css">
+<style>
+@font-face { font-family: "Breath Whisper"; src: url("fonts/BreathWhisper.ttf") }
+@font-face { font-family: "Breath Say"; src: url("fonts/BreathSay.ttf") }
+@font-face { font-family: "Breath Hurry"; src: url("fonts/BreathHurry.ttf") }
+@font-face { font-family: "Breath Shout"; src: url("fonts/BreathShout.ttf") }
+@font-face { font-family: "Breath Land"; src: url("fonts/BreathLand.ttf") }
+
+:root {
+  --room: #4a0d1d;            /* the room, and everything nobody says */
+  --voice: #cfe6f4;           /* whoever is speaking */
+  --second: 80px;             /* one second of silence, across or down */
+  --stage-bg: #22060d; --slide-bg: var(--room); --slide-fg: var(--voice);
+}
+
+/* The five voices. Never bold, italic, tracked or stretched: each is a finished cut. */
+.whisper { font-family: "Breath Whisper"; --stem: -.11em }  /* quiet and slow. From 130px, and never inside a line */
+.say     { font-family: "Breath Say"; --stem: -.054em }      /* the ordinary voice: everything, unless there is a reason */
+.hurry   { font-family: "Breath Hurry"; --stem: -.04em }     /* quick: what they know already */
+.shout   { font-family: "Breath Shout"; --stem: -.021em }    /* loud and quick */
+.land    { font-family: "Breath Land"; --stem: -.075em }     /* loud and slow: what they should take home */
+
+.slide { font: 400 184px/1 "Breath Say"; padding: 74px 90px }
+.slide h1, .slide h2, .slide p { margin: 0; font-weight: 400; font-size: inherit }
+.slide .line { display: block; line-height: .711; white-space: nowrap }     /* the box is the capital letter, nothing more */
+.slide .line + .line { margin-top: 62px }                   /* a breath: always less than one second */
+.slide .hush { display: block; height: calc(var(--s) * var(--second)) }     /* a silence, down */
+.slide .across { display: flex }                              /* a line with a silence in it: each side is a piece of its own */
+.slide .across .hush { flex: none; height: 1px; width: calc(var(--s) * var(--second)); margin-right: -.07em }  /* minus the next letter's own side space */
+.slide .hush + .line { margin-top: 0 }
+.other { background: var(--voice); color: var(--room) }      /* somebody else has the floor: ground and ink change places */
+
+.slide .stem { margin-left: var(--stem) }                    /* a large line that opens with an upright (B D E H I K L M N P R n h): bring it to the margin */
+
+/* 2 */
+#cut .other { position: absolute; left: 0; right: 0; top: 445px; bottom: 0; padding: 74px 90px }
+#cut .who { position: absolute; left: 90px; bottom: 74px; font-size: 60px }
+/* 3 */
+#here { font-size: 240px; padding-top: 66px }
+#here .lead { font-size: 64px }
+#here .line + .line { margin-top: 55px }
+/* 4 */
+#ears { font-size: 108px }
+#ears .line + .line { margin-top: 44px }
+#ears .late { position: absolute; left: 958px; right: 0; top: 602px; bottom: 0 }
+#ears .rows { position: absolute; left: 90px; right: 0; top: 344px }
+#ears .row { display: flex; align-items: center; height: 86px; font-size: 60px; line-height: 1 }
+#ears .row b { font-weight: 400; width: 70px; text-align: right }
+#ears .row span { width: 534px; text-align: right; white-space: nowrap }
+#ears .row i { font-style: normal; margin-left: calc(20px + var(--s) * var(--second)) }
+#ears .row.past i { color: var(--room) }
+#ears .aside { position: absolute; right: 90px; text-align: right; font-size: 48px; line-height: 60px }
+/* 5 */
+#log { font-size: 80px }
+#log .line + .line { margin-top: 38px }
+#log table { position: absolute; left: 0; top: 270px; width: 1920px; height: 810px; table-layout: fixed; border-collapse: collapse; font-size: 52px; line-height: 1 }
+#log th, #log td { font-weight: 400; text-align: right; padding: 0 14px 0 0 }
+#log th:first-child, #log td:first-child { text-align: left; padding-left: 90px; white-space: nowrap }
+#log th { font-size: 40px; line-height: 46px; height: 132px }
+#log th.other { font-size: 48px }
+#log th.other, #log td.other { background: none }      /* one slab behind the column: filled cells show seams at small sizes */
+#log .slab { position: absolute; left: 0; top: 270px; width: 900px; bottom: 0 }
+#log td { height: 86px }
+#log .loud td { height: 206px }
+#log .loud td + td { font-family: "Breath Land"; font-size: 126px }
+#log tr:last-child td { height: 128px; padding-bottom: 42px }
+#log td:last-child, #log th:last-child { padding-right: 90px }
+#log .loud td { padding-right: 0 }
+#log .loud td:last-child { padding-right: 76px }
+/* 6 */
+#timer { font-size: 62px }
+#timer .talk { position: absolute; top: 57px; line-height: 78px; white-space: nowrap }
+#timer .talk div.hush { margin-top: calc(.711em - 78px) }     /* the line gap is already part of the silence */
+#timer h2 { position: absolute; left: 90px; bottom: 74px; font-size: 184px }
+/* 7 */
+#much { padding-top: 0 }
+/* 8 */
+#yes .vote { font-size: 256px }
+#yes .call { font-size: 92px; margin-top: 142px }
+#yes .other { position: absolute; left: 0; right: 0; bottom: 0; padding: 74px 90px }
+</style>
+</head>
+<body data-web-slides-studio>
+<div class="deck-viewport">
+<main class="deck-stage" aria-live="polite">
+
+<section class="slide active" id="name" data-title="My name is">
+  <h1>
+    <span class="line say stem">My name is</span>
+    <span class="hush" style="--s:6"></span>
+    <span class="line land stem">Berit Oakes,</span>
+    <span class="line whisper">and I stammer.</span>
+  </h1>
+  <aside class="notes" hidden>Take the time it takes. The slide shows six seconds because that is Berit's longest silence in front of a full room; if today's is shorter or longer, nothing is wrong. Do not talk over the gap. The members' meeting of a savings bank; each member has two minutes at the microphone. Berit, the bank and every figure are invented. One second is 80 pixels, here and on every slide.</aside>
+</section>
+
+<section class="slide" id="cut" data-title="Your telephone, after three seconds">
+  <p class="line say stem">My name is</p>
+  <div class="hush" style="--s:3"></div>
+  <div class="other">
+    <p class="line say stem">I did not hear you.</p>
+    <p class="line say">Goodbye.</p>
+    <p class="line say who">Your telephone, after three seconds.</p>
+  </div>
+  <aside class="notes" hidden>Change to this slide without a word. The first line stays where it was, and the telephone lands on the silence, three seconds after “is”. Every pause starts a fresh count. The telephone has one voice, never loud and never slow.</aside>
+</section>
+
+<section class="slide" id="here" data-title="I am here">
+  <h2 class="line hurry lead">While it counted, my head was saying:</h2>
+  <p class="line whisper stem">I am here.</p>
+  <p class="line say stem">I am here.</p>
+  <p class="line shout stem">I am here.</p>
+  <p class="line land stem">I am here.</p>
+  <aside class="notes" hidden>Read all four, each one as it is set. If you cannot, read the first and let them read the rest.</aside>
+</section>
+
+<section class="slide" id="ears" data-title="The less time I get, the more I need">
+  <h2>
+    <span class="line hurry">The less time I get,</span>
+    <span class="line land">the more I need.</span>
+  </h2>
+  <div class="late other"></div>
+  <div class="rows">
+    <p class="row" style="--s:0"><b>0</b><span class="hurry">To my dog I am</span> <i class="land">Berit.</i></p>
+    <p class="row" style="--s:1"><b>1</b><span class="hurry">To my daughter I am</span> <i class="land">Berit.</i></p>
+    <p class="row" style="--s:2"><b>2</b><span class="hurry">To the baker I am</span> <i class="land">Berit.</i></p>
+    <p class="row past" style="--s:4"><b>4</b><span class="hurry">To a new neighbour I am</span> <i class="land">Berit.</i></p>
+    <p class="row past" style="--s:5"><b>5</b><span class="hurry">To my doctor I am</span> <i class="land">Berit.</i></p>
+    <p class="row past" style="--s:6"><b>6</b><span class="hurry">To a full room I am</span> <i class="land">Berit.</i></p>
+    <p class="row past" style="--s:8"><b>8</b><span class="hurry">To a ticket window I am</span> <i class="land">Berit.</i></p>
+    <p class="row past" style="--s:11"><b>11</b><span class="hurry">To your telephone I am</span> <i class="land">Berit.</i></p>
+  </div>
+  <p class="aside" style="top:358px">My longest silences last year,<br>in seconds.</p>
+  <p class="aside" style="top:634px; color:var(--room)">After three seconds,<br>your telephone<br>has gone.</p>
+  <aside class="notes" hidden>Give them time to read down to the telephone. Each name starts after as many seconds as the number on the left; the pale ground starts at three. Zero is one space, not nothing.</aside>
+</section>
+
+<section class="slide" id="log" data-title="Twenty-seven calls ended at my name">
+  <h2>
+    <span class="line hurry stem">I rang you forty times.</span>
+    <span class="line"><span class="say">Twenty-seven calls ended at</span> <span class="land">my name.</span></span>
+  </h2>
+  <div class="slab other"></div>
+  <table>
+    <colgroup><col style="width:900px"><col style="width:310px"><col style="width:310px"><col></colgroup>
+    <thead><tr><th class="other">Your telephone says</th><th>my longest<br>silence, in s</th><th>calls that<br>got here</th><th>calls that<br>ended here</th></tr></thead>
+    <tbody>
+      <tr><td class="other">Is this about an account? Say yes or no.</td><td>2</td><td>40</td><td>0</td></tr>
+      <tr><td class="other">Say your account number.</td><td>4</td><td>40</td><td>3</td></tr>
+      <tr class="loud"><td class="other">Say your full name.</td><td>11</td><td>37</td><td>27</td></tr>
+      <tr><td class="other">Say your date of birth.</td><td>5</td><td>10</td><td>4</td></tr>
+      <tr><td class="other">What would you like to do today?</td><td>4</td><td>6</td><td>3</td></tr>
+      <tr><td class="other">One moment. I am putting you through.</td><td>–</td><td>3</td><td>0</td></tr>
+    </tbody>
+  </table>
+  <aside class="notes" hidden>Forty calls started; 0 + 3 + 27 + 4 + 3 + 0 = 37 were ended by the telephone, and 3 reached a person. It waits three seconds every time.</aside>
+</section>
+
+<section class="slide" id="timer" data-title="For you, nothing changes">
+  <div class="talk hurry" style="left:90px">
+    <p>When your telephone stops talking,</p>
+    <p>it starts counting the silence.</p>
+    <p>It stops when you speak.</p>
+    <p>Pause, and it starts again at one.</p>
+    <p>You say your name in one go.</p>
+  </div>
+  <div class="talk say" style="left:960px">
+    <p>When I ring, it counts</p>
+    <p class="across"><span>one,</span><span class="hush" style="--s:1"> </span><span>two,</span><span class="hush" style="--s:1"> </span><span>three.</span></p>
+    <div class="hush" style="--s:2"></div>
+    <p>The word is in my mouth.</p>
+    <p>My mouth will not let it go yet.</p>
+    <p class="land">Twelve would do.</p>
+  </div>
+  <h2>
+    <span class="line whisper stem">For you,</span>
+    <span class="line whisper stem" style="--stem:-.09em">nothing changes.</span>
+  </h2>
+  <aside class="notes" hidden>Left: quick, nobody listens to a clock they never meet. Right: count aloud, one second in each gap, two after three. Twelve, because the longest silence was eleven. The honest exception: a line on which nobody ever speaks stays open nine seconds longer.</aside>
+</section>
+
+<section class="slide" id="much" data-title="This much">
+  <h2>
+    <span class="hush" style="--s:6"></span>
+    <span class="line say stem">I am asking for</span>
+    <span class="line say across"><span>this</span><span class="hush" style="--s:12"> </span><span>much.</span></span>
+    <span class="line whisper">Twelve seconds.</span>
+  </h2>
+  <aside class="notes" hidden>Wait six seconds before you begin. Hold your hands apart on 'this much'. The space between the two words is twelve seconds, at the same scale as your name on the first slide.</aside>
+</section>
+
+<section class="slide" id="yes" data-title="Vote yes">
+  <h2 class="line land vote">Vote yes.</h2>
+  <p class="line call say stem across"><span class="say">My name is</span><span class="hush" style="--s:6"> </span><span class="land">Berit Oakes.</span></p>
+  <div class="other">
+    <p class="line say">Thank you, Berit.</p>
+    <p class="line say stem">How can I help?</p>
+  </div>
+  <aside class="notes" hidden>The motion: the telephone waits twelve seconds instead of three. Say 'Vote yes', then sit down. The last voice is the telephone's.</aside>
+</section>
+
+</main>
+</div>
+<script src="runtime/deck-stage.js"></script>
+</body>
+</html>

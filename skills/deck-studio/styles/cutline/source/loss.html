@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alderwick Linen — Q2 2026 downside case</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../runtime/deck-stage.css">
+<style>
+:root {
+  --paper:#dce7fa; --ink:#171d2d; --flare:#ff5939; --rule:#9daac0;
+  --stage-bg:var(--ink); --slide-bg:var(--paper); --slide-fg:var(--ink);
+  --text:Barlow,sans-serif; --number:"Barlow Condensed",sans-serif;
+  --gut:72px; --body:42px; --label:34px; --fade:160ms;
+}
+.slide {font:400 var(--body)/1.16 var(--text); letter-spacing:-.02em; transition-duration:var(--fade); font-synthesis:none}
+h1,h2,p,figure,dl,dd {margin:0}
+h1,h2 {font-size:100px; line-height:1; font-weight:600; letter-spacing:-.049em}
+strong,b {font-weight:600}
+.display {font:500 140px/1 var(--number); letter-spacing:-.033em; white-space:nowrap}
+.position {position:absolute}
+.chart {position:absolute; display:block; inset:0}
+.sheet {width:100%; table-layout:fixed; border-spacing:0; border-collapse:collapse; text-align:right; font-variant-numeric:tabular-nums}
+.sheet th,.sheet td {padding:0 32px; font-weight:400; vertical-align:middle}
+.sheet th {font-weight:600}
+.sheet th:first-child {text-align:left; padding-left:var(--gut)}
+.sheet :is(th,td):last-child {padding-right:var(--gut)}
+.ink {background:var(--ink);color:var(--paper)}
+.flare {background:var(--flare);color:var(--ink)}
+.folio {position:absolute; right:44px; bottom:19px; font:500 35px/1 var(--number); letter-spacing:0}
+.bridge .folio {color:var(--paper)}
+.scale {position:absolute; font-size:31px; font-weight:600; letter-spacing:-.01em}
+.key {position:absolute; right:var(--gut); display:flex; gap:47px; font-size:32px}
+.key span {display:flex; align-items:center; gap:14px}
+.key i {width:52px; height:28px; background:var(--ink); border:5px solid var(--ink)}
+.key span:last-child i {background:var(--paper)}
+.results .key {top:39px; right:285px}
+.bridge .key {top:172px}
+/* The first comparison. Set both ends of a shared horizontal scale, not a split layout. */
+.mast {display:flex; align-items:baseline; gap:40px; margin:51px var(--gut) 0; font-size:38px; letter-spacing:-.03em}
+.mast b {margin-right:auto; font-size:47px; letter-spacing:-.045em}
+.open h1 {left:68px; top:153px; font-size:98px}
+.open .amount {position:absolute; left:535px; right:var(--gut); display:flex; align-items:baseline; justify-content:space-between}
+.open .amount b {font-size:76px; letter-spacing:-.043em}
+.open .display {font-size:230px; letter-spacing:-.04em}
+.open .sales {top:370px; color:var(--paper)}
+.open .profit {top:770px}
+.open .scale {left:var(--gut); top:619px}
+.bridge .scale {left:696px; top:457px}
+/* Results. The plan variance is plotted only for comparable units. */
+.results .well {position:absolute; left:448px; width:300px; inset-block:0; background:var(--ink)}
+.results .sheet {position:relative}
+.results thead tr {height:206px}
+.results thead th {font-size:35px; vertical-align:bottom; padding-bottom:30px}
+.results h2 {font-size:75px}
+.results thead .units {font-size:30px; font-weight:400; margin-top:12px}
+.results tbody tr {height:164px; border-top:2px solid var(--rule)}
+.results tbody th {font-size:45px; line-height:1.04; letter-spacing:-.035em}
+.results tbody td {font:500 62px/1 var(--number); letter-spacing:-.02em}
+.results .sheet tr>:nth-child(2) {background:var(--ink);color:var(--paper); padding-right:40px}
+.results tbody tr>:nth-child(2) {font-size:99px; letter-spacing:-.035em}
+.results .sheet tr>:nth-child(5) {padding-right:12px}
+.results tbody tr:last-child {border-block:3px solid var(--ink)}
+.results tbody tr:nth-child(3)>:nth-child(2) {color:var(--flare)}
+.results .note {display:flex; justify-content:space-between; align-items:center; position:absolute; top:864px; bottom:0; left:var(--gut);right:var(--gut); font-size:36px}
+.results .note p:last-child {width:1060px; font-size:41px}
+.results .plots {position:absolute; top:206px; left:1384px}
+.results .reference {position:absolute; bottom:904px; width:100px; text-align:center; font-size:30px}
+.results .sheet tr>:last-child {border-left:2px solid var(--rule); padding-left:12px; white-space:nowrap}
+/* Operating profit reconciliation. */
+.bridge h2 {position:absolute; left:68px; top:50px; font-size:86px}
+.bridge .units {top:169px; left:var(--gut); font-size:36px}
+.waterfall {position:absolute; left:0; right:0; bottom:0; height:1080px; display:flex}
+.waterfall>div {position:relative; flex:1; min-width:0; text-align:center}
+.waterfall p {position:absolute; width:100%; font-size:33px; line-height:1.06; font-weight:600}
+.waterfall .display {display:block; font-size:97px; letter-spacing:-.035em}
+.waterfall .total {color:var(--paper)}
+.bridge .zero {position:absolute; left:var(--gut); font:500 48px/1 var(--number)}
+</style>
+<style>
+@font-face { font-family:Barlow; font-weight:400; src:url(../fonts/Barlow-Regular.ttf) format("truetype") }
+@font-face { font-family:Barlow; font-weight:600; src:url(../fonts/Barlow-SemiBold.ttf) format("truetype") }
+@font-face { font-family:"Barlow Condensed"; font-weight:500; src:url(../fonts/BarlowCondensed-Medium.ttf) format("truetype") }
+</style>
+</head>
+<body data-web-slides-studio>
+<div class="deck-viewport">
+<main class="deck-stage" aria-live="polite">
+<section class="slide active open" data-title="Alderwick Linen — Q2 2026 downside case">
+  <!-- Both variances start at plan on the right. £60k per notch: 46 and 61 intervals. -->
+  <svg class="chart" width="1920" height="1080" role="img" aria-label="Revenue missed plan by £2.76 million and operating profit by £3.66 million. Both bars extend left from plan.">
+    <rect x="472.13115" y="306" width="1447.86885" height="387" fill="var(--ink)"/>
+    <rect y="693" width="1920" height="387" fill="var(--flare)"/>
+    <path d="M0 693H1920" stroke="var(--ink)" stroke-width="3"/>
+    <g data-ticks="46" data-start="1920" data-step="-31.47540984" data-base="693" data-depth="-23" stroke="var(--paper)" stroke-width="3"></g>
+    <g data-ticks="61" data-start="1920" data-step="-31.47540984" data-base="693" data-depth="23" stroke="var(--ink)" stroke-width="3"></g>
+  </svg>
+  <div class="mast position" style="inset:0 0 auto"><b>Alderwick Linen</b><span>Q2 2026</span><span>Downside case</span></div>
+  <h1 class="position">Revenue and profit both fell short of plan.</h1>
+  <div class="amount sales"><b>Revenue</b><span class="display">−£2.76m</span></div>
+  <div class="amount profit"><b>Operating profit</b><span class="display">−£3.66m</span></div>
+  <div class="scale">£60k per notch</div>
+  <span class="folio">01</span>
+</section>
+
+<section class="slide results" data-title="Actuals, plan and last year">
+  <div class="well"></div>
+  <table class="sheet" aria-label="Quarterly performance in thousands of pounds; hotel retention in per cent.">
+    <colgroup><col style="width:448px"><col style="width:300px"><col style="width:207px"><col style="width:207px"><col style="width:200px"><col style="width:310px"><col style="width:248px"></colgroup>
+    <thead><tr>
+      <th><h2>Q2 results</h2><p class="units">£ thousands</p></th>
+      <th>Q2 2026</th><th>Plan</th><th>Q2 2025</th><th>vs plan</th><th aria-label="Variance in pounds"></th><th>vs 2025</th>
+    </tr></thead>
+    <tbody>
+      <tr><th>Hotel laundry revenue</th><td>6,240</td><td>9,000</td><td>8,400</td><td>−2,760</td><td></td><td>−2,160</td></tr>
+      <tr data-cost><th>Operating costs</th><td>8,820</td><td>7,920</td><td>7,500</td><td>+900</td><td></td><td>+1,320</td></tr>
+      <tr><th>Operating profit</th><td>−2,580</td><td>1,080</td><td>900</td><td>−3,660</td><td></td><td>−3,480</td></tr>
+      <tr><th>Hotel retention</th><td>62%</td><td>95%</td><td>92%</td><td>−33 pts</td><td></td><td>−30 pts</td></tr>
+    </tbody>
+  </table>
+  <svg class="plots" width="266" height="492" role="img" aria-label="Differences from plan for the three money rows, on one scale."></svg>
+  <div class="reference">0</div>
+  <div class="key"><span><i></i>Adds to profit</span><span><i></i>Cuts profit</span></div>
+  <div class="note"><p><b>124 of 200</b> hotels<br>renewed. We had<br>planned on <b>190</b>.</p><p>A <b>£900k profit</b> last year became a <b>£2.58m loss</b>.<br>We lost 76 hotels, 66 more than planned.</p></div>
+  <span class="folio">02</span>
+</section>
+
+<section class="slide bridge" data-title="Operating profit through zero">
+  <h2>Lower revenue alone erased our planned profit.</h2>
+  <p class="position units">Q2 operating profit, £ thousands</p>
+  <div class="key"><span><i></i>Adds to profit</span><span><i></i>Cuts profit</span></div>
+  <svg class="chart" width="1920" height="1080" role="img" aria-label="Planned profit of £1,080k becomes a loss of £1,680k after the revenue miss. Costs put us another £900k behind, for a loss of £2,580k."></svg>
+  <div class="waterfall">
+    <div><p>Plan<span class="display">1,080</span></p></div>
+    <div class="exception"><p>Less revenue<span class="display">−2,760</span></p></div>
+    <div><p>Wash savings<span class="display">+360</span></p></div>
+    <div><p>Extra wages<span class="display">−300</span></p></div>
+    <div><p>Courier trips<span class="display">−960</span></p></div>
+    <div><p>Actual<span class="display">−2,580</span></p></div>
+  </div>
+  <div class="scale">£120k per notch</div>
+  <span class="folio">03</span>
+</section>
+</main></div>
+<script>
+function number(cell) {
+  return Number(cell.textContent.replaceAll(',', '').replace('−', '-'));
+}
+function rect(x,y,width,height,colour) {
+  return '<rect x="'+x+'" y="'+y+'" width="'+width+'" height="'+height+'" fill="var(--'+colour+')"/>'
+}
+// Draw the outline inside the data bounds, even for a very small amount.
+function movement(x,y,width,height,colour,change) {
+  const box = rect(x,y,width,height,colour);
+  if (change>=0) return box;
+  const edge = Math.min(20,width*.16,height*.16);
+  return box + rect(x+edge,y+edge,width-2*edge,height-2*edge,'paper');
+}
+// Tick zero and the far edge are already supplied by the fields.
+for (const g of document.querySelectorAll('g[data-ticks]')) {
+  const d = g.dataset;
+  for (let i=1; i<Number(d.ticks); ++i) {
+    const pos = Number(d.start) + i * Number(d.step);
+    const length = Number(d.depth) * (i % Number(d.major || 5) === 0 ? 2 : 1);
+    const path = d.vertical === undefined ? 'M'+pos+' '+d.base+'v'+length : 'M'+d.base+' '+pos+'h'+length;
+    const stroke = pos > Number(d.cut) ? ' stroke="var(--ink)"' : '';
+    g.insertAdjacentHTML('beforeend', '<path d="'+path+'"'+stroke+'/>');
+  }
+}
+// Actual minus plan. Zero can move when the signs change, but never leaves the plot.
+function drawResults() {
+  const rows = [...document.querySelectorAll('.results tbody tr')].slice(0,3);
+  const delta = rows.map(r => number(r.cells[1]) - number(r.cells[2]));
+  const low = Math.min(0,...delta), high = Math.max(0,...delta);
+  const scale = 258 / (high - low || 1), zero = 4 - low * scale;
+  let bars = rect(zero-1,0,2,492,'ink');
+  delta.forEach((value,i) => {
+    const impact = rows[i].hasAttribute('data-cost') ? -value : value;
+    bars += movement(zero+Math.min(0,value)*scale, i*164+50, Math.abs(value)*scale,64,i===2?'flare':'ink',impact);
+  });
+  document.querySelector('.plots').innerHTML = bars;
+  document.querySelector('.reference').style.left = 1384+zero-50+'px';
+}
+drawResults();
+
+// Full-width bridge. Each intermediate step starts at the preceding closing balance.
+function drawBridge() {
+  const columns = [...document.querySelectorAll('.waterfall>div')];
+  const values = columns.map(c => number(c.querySelector('.display')));
+  let balance = 0;
+  const bars = values.map((value,i) => {
+    const start = i === columns.length-1 ? 0 : balance;
+    balance = start + value;
+    return {start, end:balance};
+  });
+  const extents = bars.flatMap(b => [b.start,b.end]);
+  const low = Math.min(...extents), high = Math.max(...extents);
+  const y = v => 1080 - (v-low)*674/(high-low || 1);
+  const width = 1920 / bars.length;
+  let plot = '';
+  bars.forEach(({start,end},i) => {
+    const top = y(Math.max(start,end)), bottom = y(Math.min(start,end));
+    const total = i===0 || i===bars.length-1;
+    const colour = columns[i].classList.contains('exception') ? 'flare' : 'ink';
+    const x = i*width;
+    const gutter = 9;
+    plot += movement(x+(i?gutter:0),top,width-(total?gutter:gutter*2),bottom-top,colour,total ? 0 : end-start);
+    if(i<bars.length-1) plot += rect(x+width-gutter,y(end)-1.5,2*gutter,3,'ink');
+    const label = columns[i].querySelector('p');
+    if ((total || colour==='flare') && bottom-top > 190) {
+      label.style.top = top+31+'px';
+      if (colour==='ink') label.className = 'total';
+    } else {
+      label.style.bottom = 1080-top+22+'px';
+    }
+  });
+  // The missing revenue spans 23 steps of £120k, measured from plan.
+  const right = width*2-9;
+  for (let amount=120; amount<Math.abs(values[1]); amount+=120) {
+    plot += rect(right,y(values[0]-amount)-1.5,amount%600===0 ? 50:24,3,'ink');
+  }
+  plot += rect(0,Math.min(1077,y(0)),1920,3,'ink');
+  if (low<0 && high>0) {
+    const zero = document.createElement('div');
+    zero.className = 'zero';
+    zero.textContent = '0';
+    zero.style.top = y(0)+8+'px';
+    document.querySelector('.bridge').append(zero);
+  }
+  document.querySelector('.bridge .chart').innerHTML = plot;
+}
+drawBridge();
+
+</script>
+<script src="../runtime/deck-stage.js"></script>
+</body></html>

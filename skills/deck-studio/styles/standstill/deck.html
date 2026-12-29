@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nobody came: what 214 days on Kiln Lane taught us about waiting</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="runtime/deck-stage.css">
+<style>
+@font-face{font-family:"Sofia Sans Condensed";src:url("fonts/SofiaSansCondensed-Medium.ttf");font-weight:500}
+@font-face{font-family:"Sofia Sans Condensed";src:url("fonts/SofiaSansCondensed-Black.ttf");font-weight:900}
+:root{--ink:#111;--paper:#fff;--slide-bg:#fff;--slide-fg:#111;--stage-bg:#111}
+.slide{font:500 32px/42px "Sofia Sans Condensed",sans-serif;color:var(--ink);background:var(--paper)}
+.slide h1,.slide h2,.slide p,.slide figure,.slide figcaption,.slide table{margin:0}
+.slide b,.slide th{font-weight:900}
+h1,h2{font-weight:900;letter-spacing:-.012em;white-space:nowrap}
+.at{position:absolute;white-space:nowrap}
+.num{font-weight:900;font-size:84px;line-height:76px;padding-top:4px;letter-spacing:-.01em;display:block}
+.down figcaption{padding-left:12px}
+.across figcaption{position:absolute;left:calc(100% + 24px);top:50%;transform:translateY(-50%);white-space:nowrap}
+.name{font-size:34px;line-height:38px;display:block}
+
+/* A photograph and its run. The script at the end of the page sizes both from the numbers on the figure. */
+.down,.across{position:absolute}
+.down svg,.across svg{display:block;max-width:none;max-height:none}
+.shot{position:absolute;display:block;overflow:hidden}
+.down .shot{left:0;bottom:100%}
+.across .shot{right:100%;top:0}
+.shot img{position:absolute;display:block;max-width:none;max-height:none}
+.strip{position:absolute;display:flex}
+.strip .across{position:relative;display:flex;flex:none;height:100%}
+.strip .shot{position:relative;right:auto;flex:none}
+/* The key: a bracket around the first band, and what one band is. */
+.key{position:absolute;white-space:nowrap;font-size:32px;line-height:32px;font-weight:900}
+.key::after{content:"";position:absolute;border:3px solid currentColor}
+.down .key{right:calc(100% + 26px);top:calc(var(--band)/2 - 17px)}
+.down .key::after{left:calc(100% + 8px);top:calc(17px - var(--band)/2);width:12px;height:var(--band);border-right:0}
+.across .key{left:0;bottom:calc(100% + 22px)}
+.across .key::after{left:0;top:calc(100% + 6px);width:var(--band);height:12px;border-bottom:0}
+
+/* A bracket over any stretch of bands, with its word above it. */
+.over{position:absolute;height:12px;border:3px solid currentColor;border-bottom:0;white-space:nowrap}
+.over b{position:absolute;left:-3px;bottom:14px;font-size:32px;line-height:32px}
+
+/* 1 */
+#s1{background:#120c09;color:#fff}
+#s1 h1{font-size:245px;line-height:230px}
+/* 2 */
+#s2 h1{font-size:120px;line-height:108px}
+/* 3 */
+/* 4 */
+#s4{background:#120c09;color:#fff}
+#s4 h2{font-size:150px;line-height:132px}
+#s4 .days{font-size:39px;line-height:48px;white-space:nowrap}
+/* 5 */
+#s5 h2,#s6 h2,#s7 h2{font-size:92px;line-height:92px}
+/* 6 */
+#s6 table{position:absolute;left:96px;top:158px;width:1728px;border-collapse:collapse;table-layout:fixed;font-size:32px;line-height:36px}
+#s6 th,#s6 td{text-align:left;vertical-align:middle;padding:0 24px 0 0;height:88px}
+#s6 thead th{height:52px;font-weight:500;vertical-align:bottom;padding-bottom:10px}
+#s6 tbody td,#s6 tbody th{border-top:2px solid var(--ink)}
+#s6 tfoot td,#s6 tfoot th{border-top:6px solid var(--ink);height:76px}
+#s6 th span{font-weight:500}
+#s6 .r{text-align:right;padding-right:0}
+#s6 th[scope=row]:not(:first-child),#s6 .in{padding:0 0 0 28px}
+#s6 thead .in{padding-bottom:10px}
+#s6 .big{font-weight:900;font-size:56px;line-height:56px}
+#s6 .bar{padding:0;position:relative}
+#s6 .bar .across{left:0;top:0;height:86px}
+/* 8 */
+#s8 figcaption{top:76px;transform:none}
+#s8 h2{font-size:150px;line-height:130px}
+#s8 .key{left:auto;right:0;bottom:auto;top:calc(100% + 24px)}
+#s8 .key::after{left:auto;right:0;top:auto;bottom:calc(100% + 4px);border:3px solid;border-top:0}
+</style>
+</head>
+<body data-web-slides-studio>
+<div class="deck-viewport"><main class="deck-stage" aria-live="polite">
+
+<section class="slide active" id="s1" data-title="Nobody came">
+  <figure class="across" data-run="47" data-band="27" data-cut=".8037" data-line="#120c09" style="left:651px;top:0;height:1080px"><img src="images/windows.jpg" width="975" height="1300" alt="Two empty window openings covered in plastic at dusk, lamplight on the floor"></figure>
+  <p class="at" style="left:96px;top:76px;font-size:40px;line-height:44px"><b>How we built a bakery</b><br>on Kiln Lane</p>
+  <p class="at" style="left:651px;top:76px;font-size:40px;line-height:44px"><b>31 August</b><br>day 1, no glass</p>
+  <p class="at" style="right:96px;top:76px;font-size:40px;line-height:44px;text-align:right"><b>16 October</b><br>day 47, still none</p>
+  <p class="over" style="left:651px;top:62px;width:27px"></p>
+  <h1 class="at" style="left:638px;top:650px">Nobody came</h1>
+  <aside class="notes" hidden>One evening on Kiln Lane, and then the same evening for 47 days. Each band is one day we stood here and nobody came. We took this picture on 30 August; the glass came on 17 October.</aside>
+</section>
+
+<section class="slide" id="s2" data-title="We built for 93 days and waited for 121">
+  <figure class="down" data-run="4" data-band="12" style="left:216px;top:332px;width:201px"><img src="images/digging.jpg" width="720" height="540" alt="A trench in wet orange clay"><b class="key">one day</b><figcaption><b class="num">4</b><span class="name">Digging</span></figcaption></figure>
+  <figure class="down" data-run="28" data-band="12" style="left:417px;top:332px;width:201px"><img src="images/slab.jpg" width="720" height="540" alt="A fresh concrete slab, blue tarpaulin in front"><figcaption><b class="num">28</b><span class="name">Slab</span></figcaption></figure>
+  <figure class="down" data-run="6" data-band="12" style="left:618px;top:332px;width:201px"><img src="images/walls.jpg" width="540" height="720" alt="Half-built brick walls in hard sun"><figcaption><b class="num">6</b><span class="name">Walls</span></figcaption></figure>
+  <figure class="down" data-run="9" data-band="12" style="left:819px;top:332px;width:201px"><img src="images/roof.jpg" width="720" height="540" alt="Bare roof timbers against a blue sky"><figcaption><b class="num">9</b><span class="name">Roof</span></figcaption></figure>
+  <figure class="down" data-run="47" data-band="12" style="left:1020px;top:332px;width:201px"><img src="images/windows.jpg" width="975" height="1300" alt="Window openings covered in plastic at dusk"><figcaption><b class="num">47</b><span class="name">Windows</span></figcaption></figure>
+  <figure class="down" data-run="3" data-band="12" data-cut=".6" style="left:1221px;top:332px;width:201px"><img src="images/wiring.jpg" width="540" height="720" alt="Cables hanging in a dark hallway"><figcaption><b class="num">3</b><span class="name">Wiring</span></figcaption></figure>
+  <figure class="down" data-run="19" data-band="12" data-cut=".7" style="left:1422px;top:332px;width:201px"><img src="images/plaster.jpg" width="720" height="540" alt="Pink plaster drying in patches"><figcaption><b class="num">19</b><span class="name">Plaster</span></figcaption></figure>
+  <figure class="down" data-run="5" data-band="12" style="left:1623px;top:332px;width:201px"><img src="images/kitchen.jpg" width="540" height="720" alt="The finished kitchen, sun on the tiles"><figcaption><b class="num">5</b><span class="name">Kitchen</span></figcaption></figure>
+  <h1 class="at" style="left:96px;top:800px">We built for 93 days<br>and waited for 121</h1>
+  <p class="at" style="left:1260px;top:890px">Our bakery on Kiln Lane, 12 May to 11 December.<br>One picture from the last day of each job, then<br>every day until somebody came for the next.</p>
+  <aside class="notes" hidden>Start at the left: four days after the digging, twenty-eight on the slab. Then stop talking at the windows and let people look down the page.</aside>
+</section>
+
+<section class="slide" id="s3" data-title="In September nobody came at all">
+  <h2 class="at" style="left:96px;top:60px;font-size:92px;line-height:92px">In September nobody came at all</h2>
+  <p class="at name" style="left:262px;top:182px">May</p>
+  <p class="at name" style="left:262px;top:922px"><b class="num" style="display:inline">4</b> of 20</p>
+  <p class="at" style="left:294px;top:583px">Digging</p>
+  <figure class="down" data-photo="images/digging.jpg" data-run="4" data-band="22" style="left:262px;top:736px;width:184px"></figure>
+  <p class="at" style="left:294px;top:847px">Slab</p>
+  <svg class="at" style="left:262px;top:230px" width="18" height="682" viewBox="0 0 18 682" aria-hidden="true"><path d="M0 253h18M0 275h18M0 297h18M0 319h18M0 341h18M0 363h18M0 385h18M0 407h18M0 429h18M0 451h18M0 473h18M0 495h18M0 605h18M0 627h18M0 649h18M0 671h18" stroke="#111" stroke-width="5"/></svg>
+  <p class="at name" style="left:458px;top:182px">June</p>
+  <p class="at name" style="left:458px;top:922px"><b class="num" style="display:inline">25</b> of 30</p>
+  <p class="at" style="left:490px;top:264px">Slab</p>
+  <figure class="down" data-photo="images/slab.jpg" data-run="25" data-band="22" style="left:458px;top:340px;width:184px"></figure>
+  <svg class="at" style="left:458px;top:230px" width="18" height="682" viewBox="0 0 18 682" aria-hidden="true"><path d="M0 11h18M0 33h18M0 55h18M0 77h18M0 99h18" stroke="#111" stroke-width="5"/></svg>
+  <p class="at name" style="left:654px;top:182px">July</p>
+  <p class="at name" style="left:654px;top:922px"><b class="num" style="display:inline">7</b> of 31</p>
+  <figure class="down" data-photo="images/slab.jpg" data-run="3" data-band="22" style="left:654px;top:230px;width:184px"></figure>
+  <p class="at" style="left:686px;top:539px">Walls</p>
+  <figure class="down" data-photo="images/walls.jpg" data-run="4" data-band="22" style="left:654px;top:824px;width:184px"></figure>
+  <svg class="at" style="left:654px;top:230px" width="18" height="682" viewBox="0 0 18 682" aria-hidden="true"><path d="M0 77h18M0 99h18M0 121h18M0 143h18M0 165h18M0 187h18M0 209h18M0 231h18M0 253h18M0 275h18M0 297h18M0 319h18M0 341h18M0 363h18M0 385h18M0 407h18M0 429h18M0 451h18M0 473h18M0 495h18M0 517h18M0 539h18M0 561h18M0 583h18" stroke="#111" stroke-width="5"/></svg>
+  <p class="at name" style="left:850px;top:182px">August</p>
+  <p class="at name" style="left:850px;top:922px"><b class="num" style="display:inline">12</b> of 31</p>
+  <figure class="down" data-photo="images/walls.jpg" data-run="2" data-band="22" style="left:850px;top:230px;width:184px"></figure>
+  <p class="at" style="left:882px;top:407px">Roof</p>
+  <figure class="down" data-photo="images/roof.jpg" data-run="9" data-band="22" style="left:850px;top:582px;width:184px"></figure>
+  <p class="at" style="left:882px;top:814px">Windows</p>
+  <figure class="down" data-photo="images/windows.jpg" data-run="1" data-band="22" style="left:850px;top:890px;width:184px"></figure>
+  <svg class="at" style="left:850px;top:230px" width="18" height="682" viewBox="0 0 18 682" aria-hidden="true"><path d="M0 55h18M0 77h18M0 99h18M0 121h18M0 143h18M0 165h18M0 187h18M0 209h18M0 231h18M0 253h18M0 275h18M0 297h18M0 319h18M0 341h18M0 561h18M0 583h18M0 605h18M0 627h18M0 649h18" stroke="#111" stroke-width="5"/></svg>
+  <p class="at name" style="left:1046px;top:182px">September</p>
+  <p class="at name" style="left:1046px;top:922px"><b class="num" style="display:inline">30</b> of 30</p>
+  <figure class="down" data-photo="images/windows.jpg" data-run="30" data-band="22" style="left:1046px;top:230px;width:184px"></figure>
+  <p class="at name" style="left:1242px;top:182px">October</p>
+  <p class="at name" style="left:1242px;top:922px"><b class="num" style="display:inline">19</b> of 31</p>
+  <figure class="down" data-photo="images/windows.jpg" data-run="16" data-band="22" style="left:1242px;top:230px;width:184px"></figure>
+  <p class="at" style="left:1274px;top:682px">Wiring</p>
+  <figure class="down" data-photo="images/wiring.jpg" data-run="3" data-band="22" data-cut=".6" style="left:1242px;top:824px;width:184px"></figure>
+  <svg class="at" style="left:1242px;top:230px" width="18" height="682" viewBox="0 0 18 682" aria-hidden="true"><path d="M0 363h18M0 385h18M0 407h18M0 429h18M0 451h18M0 473h18M0 495h18M0 517h18M0 539h18M0 561h18M0 583h18M0 671h18" stroke="#111" stroke-width="5"/></svg>
+  <p class="at name" style="left:1438px;top:182px">November</p>
+  <p class="at name" style="left:1438px;top:922px"><b class="num" style="display:inline">19</b> of 30</p>
+  <p class="at" style="left:1470px;top:330px">Plaster</p>
+  <figure class="down" data-photo="images/plaster.jpg" data-run="19" data-band="22" data-cut=".7" style="left:1438px;top:472px;width:184px"></figure>
+  <svg class="at" style="left:1438px;top:230px" width="18" height="682" viewBox="0 0 18 682" aria-hidden="true"><path d="M0 11h18M0 33h18M0 55h18M0 77h18M0 99h18M0 121h18M0 143h18M0 165h18M0 187h18M0 209h18M0 231h18" stroke="#111" stroke-width="5"/></svg>
+  <p class="at name" style="left:1634px;top:182px">December</p>
+  <p class="at name" style="left:1634px;top:922px"><b class="num" style="display:inline">5</b> of 11</p>
+  <p class="at" style="left:1666px;top:275px">Kitchen</p>
+  <figure class="down" data-photo="images/kitchen.jpg" data-run="5" data-band="22" style="left:1634px;top:362px;width:184px"></figure>
+  <svg class="at" style="left:1634px;top:230px" width="18" height="682" viewBox="0 0 18 682" aria-hidden="true"><path d="M0 11h18M0 33h18M0 55h18M0 77h18M0 99h18M0 121h18" stroke="#111" stroke-width="5"/></svg>
+  <p class="at" style="right:1676px;top:225px;font-size:28px;line-height:32px">1</p>
+  <p class="at" style="right:1676px;top:423px;font-size:28px;line-height:32px">10</p>
+  <p class="at" style="right:1676px;top:643px;font-size:28px;line-height:32px">20</p>
+  <p class="at" style="right:1676px;top:885px;font-size:28px;line-height:32px">31</p>
+  <p class="at" style="left:96px;top:516px;line-height:34px"><b>somebody<br>came</b></p>
+  <p class="at" style="left:96px;top:738px;line-height:34px"><b>nobody<br>came</b></p>
+  <aside class="notes" hidden>Each column is a month, read downwards from the 1st. A short dash is a day somebody worked, a band is a day nobody did, in the colours of the job we were waiting to follow. Worked days include the weekends inside a job. We began on 12 May and ended on 11 December.</aside>
+</section>
+
+<section class="slide" id="s4" data-title="Nobody owns the gap">
+  <h2 class="at" style="left:96px;top:66px">Nobody<br>owns<br>the gap</h2>
+  <p class="at" style="left:96px;top:858px">Written while the plaster dried,<br>a line a day, 12 to 30 November.<br>On the 21st I had nothing to say.</p>
+  <figure class="down" data-photo="images/plaster.jpg" data-run="19" data-band="48" data-cut=".7" data-line="#120c09" style="left:620px;top:72px;width:230px"></figure>
+  <div class="at days" style="left:886px;top:72px"><p>Nobody who worked here was slow. The diggers took twelve days<br>and left on the day they had promised. The bricklayers sang.<br>The roof went up in two weeks in August. If you’d walked past<br>on any of those days, you’d have said that these people knew<br>what they were doing, and you would have been right. Together<br>they built for 93 days. The other 121 belonged to nobody. They<br>lay between one trade and the next, and when I asked whose<br>those days were, everybody pointed, quite politely, at the one<br>who had just left or the one who hadn’t come yet.</p><p style="margin-top:48px">So the gap is yours. It isn’t on any invoice and nobody rings<br>you about it. You find it by asking each of them, while they’re<br>still unpacking, who comes next and what that person has to<br>wait for. Then you start that wait the same day. Concrete sets<br>whether or not you watch. Glass is cut while the walls go up.<br>A wait you start early costs you one phone call. The same wait,<br>started late, cost us all of September and half of October, and<br>we spent most of it in this room, looking at plastic where the<br>windows should have been.</p></div>
+  <aside class="notes" hidden>Read it out, or leave it up in silence. There is one line of text for each of the nineteen days, and the empty one is the 21st.</aside>
+</section>
+
+<section class="slide" id="s5" data-title="Hide the wait behind the work">
+  <h2 class="at" style="left:96px;top:60px">Hide the wait behind the work</h2>
+  <div class="strip" style="left:96px;top:204px;height:276px">
+    <figure class="across" data-work="9" data-run="28" data-band="12"><img src="images/slab.jpg" width="720" height="540" alt="Slab"></figure>
+    <figure class="across" data-work="24" data-run="6" data-band="12"><img src="images/walls.jpg" width="540" height="720" alt="Walls"></figure>
+    <figure class="across" data-work="14" data-run="9" data-band="12" data-cut=".82"><img src="images/roof.jpg" width="720" height="540" alt="Roof"></figure>
+    <figure class="across" data-work="5" data-run="0" data-band="12" data-cut=".8037"><img src="images/windows.jpg" width="975" height="1300" alt="Windows"></figure></div>
+  <p class="at" style="left:96px;top:490px">Slab</p>
+  <p class="at" style="left:540px;top:490px">Walls</p>
+  <p class="at" style="left:900px;top:490px">Roof</p>
+  <p class="at" style="left:1176px;top:490px">Windows</p>
+  <svg class="at" style="left:0;top:0" width="1920" height="1080" viewBox="0 0 1920 1080" fill="none" stroke="#111" stroke-width="4" aria-hidden="true">
+    <rect x="1238" y="206" width="560" height="272" stroke-dasharray="4 10"/>
+    <path d="M1560 494C1560 700 1330 808 818 808M846 788L816 808L846 828"/>
+    <path d="M204 484V652M1176 532V600" stroke-dasharray="4 10"/>
+    <path d="M770 612H1174M770 598V626M1176 598V626"/>
+  </svg>
+  <p class="at" style="left:1284px;top:262px"><b class="num" style="font-size:112px;line-height:100px">47 days</b><span class="name" style="margin-top:14px">of looking at plastic</span></p>
+  <figure class="across" data-photo="images/windows.jpg" data-run="47" data-band="12" data-cut=".8037" style="left:204px;top:660px;height:276px"></figure>
+  <p class="at" style="left:222px;top:560px;font-size:40px;line-height:44px"><b>The slab is poured.</b><br>Ring the window maker now.</p>
+  <p class="at" style="left:790px;top:630px;font-size:40px;line-height:44px"><b>34 days</b> to spare<br>on the old timetable</p>
+  <p class="at" style="left:204px;top:950px">The glass is made behind the concrete and the walls.</p>
+  <p class="at" style="left:1284px;top:862px;font-size:64px;line-height:68px"><b>The same wait,<br>and it costs nothing</b></p>
+  <aside class="notes" hidden>This is our own calendar from the slab to the windows, to scale. Had we ordered on the day of the pour, the glass would have been ready 34 days before we needed it. This assumes the maker still takes 47 days.</aside>
+</section>
+<section class="slide" id="s6" data-title="Eight waits, and what to do about each">
+  <h2 class="at" style="left:96px;top:52px">Eight waits, and what to do about each</h2>
+  <table>
+    <colgroup><col style="width:340px"><col style="width:84px"><col style="width:208px"><col style="width:396px"><col style="width:400px"><col style="width:212px"><col style="width:88px"></colgroup>
+    <thead><tr><th scope="col" colspan="2">Days we waited, one band a day</th><th scope="col" class="in">After</th><th scope="col">What held us up</th><th scope="col">What to do</th><th scope="col" colspan="2">Days next time</th></tr></thead>
+    <tbody>
+      <tr>
+        <td class="bar"><figure class="across" data-photo="images/windows.jpg" data-run="47" data-band="7" data-cut=".8037"></figure></td><td class="r big">47</td>
+        <th scope="row">Windows<br><span>5 days’ work</span></th><td>We ordered when the roof was on.</td><td>Order the day you pour the slab.</td>
+        <td class="bar"></td><td class="r big">0</td>
+      </tr>
+      <tr>
+        <td class="bar"><figure class="across" data-photo="images/slab.jpg" data-run="28" data-band="7"></figure></td><td class="r big">28</td>
+        <th scope="row">Slab<br><span>9 days’ work</span></th><td>Concrete hardens for four weeks before it carries a wall.</td><td>It can’t be shortened, so hide another wait behind it.</td>
+        <td class="bar"><figure class="across" data-photo="images/slab.jpg" data-run="28" data-band="7"></figure></td><td class="r big">28</td>
+      </tr>
+      <tr>
+        <td class="bar"><figure class="across" data-photo="images/plaster.jpg" data-run="19" data-band="7" data-cut=".62"></figure></td><td class="r big">19</td>
+        <th scope="row">Plaster<br><span>12 days’ work</span></th><td>It dried in November, unheated.</td><td>Heat first, then plaster.</td>
+        <td class="bar"><figure class="across" data-photo="images/plaster.jpg" data-run="8" data-band="7" data-cut=".62"></figure></td><td class="r big">8</td>
+      </tr>
+      <tr>
+        <td class="bar"><figure class="across" data-photo="images/roof.jpg" data-run="9" data-band="7" data-cut=".82"></figure></td><td class="r big">9</td>
+        <th scope="row">Roof<br><span>14 days’ work</span></th><td>The roofers left for another job.</td><td>Get their last day in writing.</td>
+        <td class="bar"></td><td class="r big">0</td>
+      </tr>
+      <tr>
+        <td class="bar"><figure class="across" data-photo="images/walls.jpg" data-run="6" data-band="7"></figure></td><td class="r big">6</td>
+        <th scope="row">Walls<br><span>24 days’ work</span></th><td>Two pallets of the wrong brick.</td><td>Check the bricks on the lorry.</td>
+        <td class="bar"></td><td class="r big">0</td>
+      </tr>
+      <tr>
+        <td class="bar"><figure class="across" data-photo="images/kitchen.jpg" data-run="5" data-band="7" data-cut=".82"></figure></td><td class="r big">5</td>
+        <th scope="row">Kitchen<br><span>6 days’ work</span></th><td>The tap was on back order.</td><td>Buy the tap in summer.</td>
+        <td class="bar"></td><td class="r big">0</td>
+      </tr>
+      <tr>
+        <td class="bar"><figure class="across" data-photo="images/digging.jpg" data-run="4" data-band="7"></figure></td><td class="r big">4</td>
+        <th scope="row">Digging<br><span>12 days’ work</span></th><td>Nobody inspects at weekends.</td><td>Leave it, and sleep.</td>
+        <td class="bar"><figure class="across" data-photo="images/digging.jpg" data-run="4" data-band="7"></figure></td><td class="r big">4</td>
+      </tr>
+      <tr>
+        <td class="bar"><figure class="across" data-photo="images/wiring.jpg" data-run="3" data-band="7" data-cut=".32"></figure></td><td class="r big">3</td>
+        <th scope="row">Wiring<br><span>11 days’ work</span></th><td>Somebody had to test it.</td><td>Leave it. A test is a test.</td>
+        <td class="bar"><figure class="across" data-photo="images/wiring.jpg" data-run="3" data-band="7" data-cut=".32"></figure></td><td class="r big">3</td>
+      </tr>
+    </tbody>
+    <tfoot><tr><th scope="row">All eight</th><td class="r big">121</td><td class="in">93 days’ work</td><td></td><td></td><td></td><td class="r big">43</td></tr></tfoot>
+  </table>
+  <aside class="notes" hidden>Next time is our estimate, not a result: the plaster at eight days assumes the heating is on. Nothing is left out, so the first column adds up to 121 and the last to 43.</aside>
+</section>
+<section class="slide" id="s7" data-title="The same bakery in 136 days">
+  <h2 class="at" style="left:96px;top:60px">The same bakery in 136 days</h2>
+  <p class="at" style="left:96px;top:184px;font-size:40px;line-height:48px"><b>Ours took 214 days.</b> We waited for 121 of them.</p>
+  <div class="strip" style="left:96px;top:250px;height:260px">
+    <figure class="across" data-work="12" data-run="4" data-band="8"><img src="images/digging.jpg" width="720" height="540" alt="Digging"></figure>
+    <figure class="across" data-work="9" data-run="28" data-band="8"><img src="images/slab.jpg" width="720" height="540" alt="Slab"></figure>
+    <figure class="across" data-work="24" data-run="6" data-band="8"><img src="images/walls.jpg" width="540" height="720" alt="Walls"></figure>
+    <figure class="across" data-work="14" data-run="9" data-band="8" data-cut=".82"><img src="images/roof.jpg" width="720" height="540" alt="Roof"></figure>
+    <figure class="across" data-work="5" data-run="47" data-band="8" data-cut=".8037"><img src="images/windows.jpg" width="975" height="1300" alt="Windows"></figure>
+    <figure class="across" data-work="11" data-run="3" data-band="8" data-cut=".32"><img src="images/wiring.jpg" width="540" height="720" alt="Wiring"></figure>
+    <figure class="across" data-work="12" data-run="19" data-band="8" data-cut=".62"><img src="images/plaster.jpg" width="720" height="540" alt="Plaster"></figure>
+    <figure class="across" data-work="6" data-run="5" data-band="8" data-cut=".82"><img src="images/kitchen.jpg" width="540" height="720" alt="Kitchen"></figure></div>
+  <p class="over" style="left:984px;top:236px;width:376px"><b>waiting</b></p>
+  <p class="over" style="left:1472px;top:236px;width:96px"><b>at work</b></p>
+  <p class="at" style="left:96px;top:518px;font-size:30px;line-height:36px">Digging</p>
+  <p class="at" style="left:224px;top:518px;font-size:30px;line-height:36px">Slab</p>
+  <p class="at" style="left:520px;top:518px;font-size:30px;line-height:36px">Walls</p>
+  <p class="at" style="left:760px;top:518px;font-size:30px;line-height:36px">Roof</p>
+  <p class="at" style="left:944px;top:518px;font-size:30px;line-height:36px">Windows</p>
+  <p class="at" style="left:1360px;top:518px;font-size:30px;line-height:36px">Wiring</p>
+  <p class="at" style="left:1472px;top:518px;font-size:30px;line-height:36px">Plaster</p>
+  <p class="at" style="left:1720px;top:518px;font-size:30px;line-height:36px">Kitchen</p>
+  <p class="at" style="left:96px;top:618px;font-size:40px;line-height:48px"><b>Yours can take 136.</b> You’d wait for 43 of them.</p>
+  <div class="strip" style="left:96px;top:684px;height:260px">
+    <figure class="across" data-work="12" data-run="4" data-band="8"><img src="images/digging.jpg" width="720" height="540" alt="Digging"></figure>
+    <figure class="across" data-work="9" data-run="28" data-band="8"><img src="images/slab.jpg" width="720" height="540" alt="Slab"></figure>
+    <figure class="across" data-work="24" data-run="0" data-band="8"><img src="images/walls.jpg" width="540" height="720" alt="Walls"></figure>
+    <figure class="across" data-work="14" data-run="0" data-band="8" data-cut=".82"><img src="images/roof.jpg" width="720" height="540" alt="Roof"></figure>
+    <figure class="across" data-work="5" data-run="0" data-band="8" data-cut=".8037"><img src="images/windows.jpg" width="975" height="1300" alt="Windows"></figure>
+    <figure class="across" data-work="11" data-run="3" data-band="8" data-cut=".32"><img src="images/wiring.jpg" width="540" height="720" alt="Wiring"></figure>
+    <figure class="across" data-work="12" data-run="8" data-band="8" data-cut=".62"><img src="images/plaster.jpg" width="720" height="540" alt="Plaster"></figure>
+    <figure class="across" data-work="6" data-run="0" data-band="8" data-cut=".82"><img src="images/kitchen.jpg" width="540" height="720" alt="Kitchen"></figure></div>
+  <svg class="at" style="left:1184px;top:684px" width="626" height="260" viewBox="0 0 626 260" fill="none" stroke="#111" stroke-width="4" aria-hidden="true"><path d="M12 32H620M38 14L12 32L38 50M622 0V260"/></svg>
+  <p class="at" style="left:1226px;top:770px"><b class="num" style="font-size:190px;line-height:150px">78 days</b></p>
+  <p class="at" style="left:96px;top:968px;font-size:40px;line-height:52px">Ring the window maker on the day you pour the slab. That call alone is 47 of the 78.</p>
+  <aside class="notes" hidden>In both strips a photograph is time at work and its colours are time waiting, at the same scale. 214 is what happened. 136 is the plan: the same 93 days of work and 43 of waiting.</aside>
+</section>
+<section class="slide" id="s8" data-title="Then everybody came">
+  <figure class="across" data-run="64" data-band="19" data-cut=".9445" style="left:340px;top:0px;height:270px"><img src="images/buns.jpg" width="760" height="570" alt="Cardamom buns"><figcaption><b class="num">64</b><span class="name">Cardamom buns</span></figcaption></figure>
+  <figure class="across" data-run="38" data-band="19" data-cut=".8" style="left:340px;top:270px;height:270px"><img src="images/rye.jpg" width="570" height="760" alt="Rye loaves"><b class="key">one loaf</b><figcaption><b class="num">38</b><span class="name">Rye loaves</span></figcaption></figure>
+  <figure class="across" data-run="27" data-band="19" data-cut=".9445" style="left:340px;top:540px;height:270px"><img src="images/plaits.jpg" width="760" height="570" alt="Plaits"><figcaption><b class="num">27</b><span class="name">Plaits</span></figcaption></figure>
+  <figure class="across" data-run="18" data-band="19" data-cut=".85" style="left:340px;top:810px;height:270px"><img src="images/plumcake.jpg" width="570" height="760" alt="Slices of plum cake"><figcaption><b class="num">18</b><span class="name">Slices of plum cake</span></figcaption></figure>
+  <h2 class="at" style="left:1150px;top:588px">Then<br>everybody<br>came</h2>
+  <p class="at" style="left:1154px;top:986px;font-size:40px;line-height:48px">Saturday 13 December, sold out by noon.</p>
+  <aside class="notes" hidden>One band is one thing sold: 64 buns, 38 loaves, 27 plaits, 18 slices, 147 in all. The bands counted days when nobody came. Now they count people who did.</aside>
+</section>
+
+</main></div>
+<script>
+/* Standstill: a figure with data-run="47" gets 47 bands, each data-band pixels thick, all drawn from
+   one line of its photograph: the line where the photograph is cut. data-cut puts that line at a share
+   of the photo's height (.down) or width (.across); 1, its edge, is the default. In a strip, data-work="12"
+   shows the photograph 12 bands wide. data-photo names a photograph that isn't shown. data-line colours
+   the hairs between bands, data-tone="brightness(1.8)" develops the photo and its run alike. Plain SVG: no canvas, no network, no wait.
+   data-bleed tells the checker that the stretched line and the trimmed photo are wider than what shows. */
+for (const f of document.querySelectorAll("[data-run]")) {
+  const d = f.dataset, n = +d.run, band = +d.band, cut = +(d.cut || 1), down = f.classList.contains("down");
+  const img = f.querySelector("img"), side = down ? f.clientWidth : f.clientHeight;
+  const box = (along, across) => down ? [across, along] : [along, across];
+  const [w, h] = box(n * band, side);
+  let zoom = 1;
+  f.style.setProperty("--band", band + "px");
+  if (!down && !f.closest(".strip")) f.style.width = w + "px";
+  if (img) {
+    const ratio = img.getAttribute("width") / img.getAttribute("height"), full = down ? side / ratio : side * ratio;
+    const shown = d.work ? d.work * band : full * cut;
+    zoom = Math.max(1, shown / (full * cut));
+    const shot = document.createElement("span"), [sw, sh] = box(shown, side), [iw, ih] = box(full * zoom, side * zoom);
+    const [x, y] = box(shown - full * cut * zoom, (side - side * zoom) / 2);
+    shot.className = "shot";
+    shot.style.cssText = `width:${sw}px;height:${sh}px`;
+    img.style.cssText = `width:${iw}px;height:${ih}px;left:${x}px;top:${y}px;filter:${d.tone || "none"}`;
+    img.dataset.bleed = "";
+    img.replaceWith(shot);
+    shot.append(img);
+  }
+  if (!n) continue;
+  const at = cut * 1000 - 1, from = 500 - 500 / zoom, seen = 1000 / zoom;
+  const hairs = Array.from({ length: Math.ceil(n) - 1 }, (_, i) => down ? `M0 ${(i + 1) * band}H${w}` : `M${(i + 1) * band} 0V${h}`).join("");
+  f.insertAdjacentHTML("beforeend", `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${n} bands"${d.tone ? ` style="filter:${d.tone}"` : ""}>
+    <svg data-bleed width="${w}" height="${h}" viewBox="${down ? `${from} ${at} ${seen} 1` : `${at} ${from} 1 ${seen}`}" preserveAspectRatio="none"><image href="${img ? img.getAttribute("src") : d.photo}" width="1000" height="1000" preserveAspectRatio="none"/></svg>
+    <path d="${hairs}" stroke="${d.line || "#fff"}" stroke-opacity=".85" stroke-width="${band < 10 ? 1 : band < 20 ? 1.5 : 2}"/></svg>`);
+  const caption = f.querySelector("figcaption");
+  if (caption) f.append(caption);
+}
+</script>
+<script src="runtime/deck-stage.js"></script>
+</body>
+</html>

@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Repop · The price of a bounce</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="runtime/deck-stage.css">
+<style>
+@font-face { font-family: Strike; src: url("fonts/NotoSans_Condensed-Black.ttf"); font-weight: 900; }
+@font-face { font-family: Read; src: url("fonts/Manrope-Bold.ttf"); font-weight: 700; }
+:root {
+  --stage-bg: #142877; --slide-fg: #fff; --slide-bg: #1638c5;
+  --signal: #edff52; --foot: #0e237b;
+  --face: 900 1em/.90 Strike, sans-serif; --copy: 700 40px/1.26 Read, sans-serif;
+}
+.slide { font: var(--copy); letter-spacing: -.024em; font-variant-numeric: tabular-nums; }
+.slide.clay { --foot: #932407; }
+.wall, .dust, .wall-right { position: absolute; inset: 0; }
+.wall { background: linear-gradient(114deg, #224be0 0%, #173cce 52%, #0c279e 100%); }
+.clay .wall, .wall-right { background: linear-gradient(112deg, #de4212, #ce310d 58%, #a4240b); }
+.dust { background: url(images/paint.png) repeat; opacity: .8; }
+.txt { position: absolute; margin: 0; white-space: nowrap; }
+.bold { font: var(--face); letter-spacing: -.022em; }
+.acid { color: var(--signal); }
+.center { text-align: center; }
+.right { text-align: right; }
+.ink, .felt { position: absolute; display: block; }
+.ink { inset: 0; }
+.felt { max-width: none !important; max-height: none !important; }
+.ledger {
+  border-collapse: collapse; table-layout: fixed; position: absolute;
+  left: 76px; top: 249px; width: 1768px; font-size: 41px; line-height: 1;
+}
+.ledger :is(th,td) { text-align: right; font-weight: 700; padding: 0; vertical-align: middle; }
+.ledger th:first-child { text-align: left; }
+.ledger thead th { font-size: 32px; height: 80px; border-bottom: 5px solid white; }
+.ledger tbody tr { height: 89px; border-bottom: 2px solid #8199f5; }
+.ledger tbody th { font: 900 51px/1 Strike, sans-serif; }
+.ledger tfoot tr { border-top: 7px solid white; height: 109px; }
+.ledger tfoot :is(th,td) { font: 900 59px/1 Strike, sans-serif; letter-spacing: -.014em; }
+.ledger .when { text-align: center; }
+.ledger .when svg { display: block; margin: auto; }
+</style>
+</head>
+<body data-web-slides-studio>
+<div class="deck-viewport"><main class="deck-stage" aria-live="polite">
+<section class="slide active clay" data-title="One centimetre short">
+<div class="wall"></div><div class="dust"></div>
+<svg class="ink" aria-hidden="true" viewBox="0 0 1920 1080" width="1920" height="1080"><defs><radialGradient id="opening"><stop offset=".58" stop-color="#541409" stop-opacity=".48"/><stop offset=".79" stop-color="#541409" stop-opacity=".33"/><stop offset=".93" stop-color="#541409" stop-opacity=".045"/><stop offset="1" stop-color="#541409" stop-opacity="0"/></radialGradient></defs><circle cx="1370" cy="586.25" r="426.44" fill="url(#opening)"/><path d="M1920 1066h-83M1920 962h-83M1920 858h-83M1920 754h-83M1920 650h-83M1920 546h-83M1920 442h-83M1920 338h-83M1920 234h-83M1920 130h-83M1920 26h-83" stroke="#fff" stroke-width="5" fill="none"/><path d="M1920 1076.4h-25M1920 1055.6h-25M1920 1045.2h-25M1920 1034.8h-25M1920 1024.4h-25M1920 1003.6h-25M1920 993.2h-25M1920 982.8h-25M1920 972.4h-25M1920 951.6h-25M1920 941.2h-25M1920 930.8h-25M1920 920.4h-25M1920 899.6h-25M1920 889.2h-25M1920 878.8h-25M1920 868.4h-25M1920 847.6h-25M1920 837.2h-25M1920 826.8h-25M1920 816.4h-25M1920 795.6h-25M1920 785.2h-25M1920 774.8h-25M1920 764.4h-25M1920 743.6h-25M1920 733.2h-25M1920 722.8h-25M1920 712.4h-25M1920 691.6h-25M1920 681.2h-25M1920 670.8h-25M1920 660.4h-25M1920 639.6h-25M1920 629.2h-25M1920 618.8h-25M1920 608.4h-25M1920 587.6h-25M1920 577.2h-25M1920 566.8h-25M1920 556.4h-25M1920 535.6h-25M1920 525.2h-25M1920 514.8h-25M1920 504.4h-25M1920 483.6h-25M1920 473.2h-25M1920 462.8h-25M1920 452.4h-25M1920 431.6h-25M1920 421.2h-25M1920 410.8h-25M1920 400.4h-25M1920 379.6h-25M1920 369.2h-25M1920 358.8h-25M1920 348.4h-25M1920 327.6h-25M1920 317.2h-25M1920 306.8h-25M1920 296.4h-25M1920 275.6h-25M1920 265.2h-25M1920 254.8h-25M1920 244.4h-25M1920 223.6h-25M1920 213.2h-25M1920 202.8h-25M1920 192.4h-25M1920 171.6h-25M1920 161.2h-25M1920 150.8h-25M1920 140.4h-25M1920 119.6h-25M1920 109.2h-25M1920 98.8h-25M1920 88.4h-25M1920 67.6h-25M1920 57.2h-25M1920 46.8h-25M1920 36.4h-25M1920 15.6h-25M1920 5.2h-25" stroke="#fff" stroke-width="2.8" fill="none"/><path d="M1920 1014h-49M1920 910h-49M1920 806h-49M1920 702h-49M1920 598h-49M1920 494h-49M1920 390h-49M1920 286h-49M1920 182h-49M1920 78h-49" stroke="#fff" stroke-width="3.8" fill="none"/><path d="M401 754H1602" stroke="#edff52" stroke-width="7" fill="none" stroke-dasharray="31 14"/><path d="M401 858H1602" stroke="#fff" stroke-width="5" fill="none"/><path d="M1837 754H1920" stroke="#edff52" stroke-width="7" fill="none"/></svg>
+<p class="txt  right" style="left:1620px;top:943px;font-size:31px;width:190px;">118</p>
+<p class="txt  right" style="left:1620px;top:631px;font-size:31px;width:190px;">121</p>
+<p class="txt  right" style="left:1620px;top:527px;font-size:31px;width:190px;">122</p>
+<p class="txt  right" style="left:1620px;top:423px;font-size:31px;width:190px;">123</p>
+<p class="txt  right" style="left:1620px;top:319px;font-size:31px;width:190px;">124</p>
+<p class="txt  right" style="left:1620px;top:215px;font-size:31px;width:190px;">125</p>
+<p class="txt  right" style="left:1620px;top:111px;font-size:31px;width:190px;">126</p>
+<img class="felt" src="images/short.webp" alt="A ball at the top of its bounce, its underside a centimetre below the fee line." style="left:929.36px;top:138.96px;width:741.28px;height:741.28px">
+<h1 class="txt bold" style="left:62px;top:32px;font-size:260px;line-height:.856;">1 cm<br>SHORT.</h1>
+<p class="txt " style="left:77px;top:522px;font-size:47px;">Repop charges only if your tennis<br>ball bounces at least 120 cm.</p>
+<p class="txt acid" style="left:77px;top:719px;font-size:52px;">50 cents</p>
+<p class="txt " style="left:77px;top:824px;font-size:52px;">No charge</p>
+<p class="txt bold acid right" style="left:1620px;top:730px;font-size:49px;width:190px;">120 cm</p>
+<p class="txt bold right" style="left:1620px;top:834px;font-size:49px;width:190px;">119 cm</p>
+<aside class="notes" hidden>Hold up the second ball from bag D. Point out the fluorescent tape on the real test wall. Say: “We tried Repop here last Friday. I want to start with one we couldn’t bring back.” This is an illustration of the earlier test, not today’s live result.</aside>
+</section>
+
+<section class="slide blue" data-title="48 hours under pressure">
+<div class="wall"></div><div class="dust"></div>
+<svg class="ink" aria-hidden="true" viewBox="0 0 1920 1080" width="1920" height="1080"><path d="M1920 136h-83M1920 235h-83M1920 334h-83M1920 433h-83M1920 532h-83M1920 631h-83M1920 730h-83M1920 829h-83M1920 928h-83" stroke="#fff" stroke-width="5" fill="none"/><path d="M1920 152.5h-25M1920 169h-25M1920 202h-25M1920 218.5h-25M1920 251.5h-25M1920 268h-25M1920 301h-25M1920 317.5h-25M1920 350.5h-25M1920 367h-25M1920 400h-25M1920 416.5h-25M1920 449.5h-25M1920 466h-25M1920 499h-25M1920 515.5h-25M1920 548.5h-25M1920 565h-25M1920 598h-25M1920 614.5h-25M1920 647.5h-25M1920 664h-25M1920 697h-25M1920 713.5h-25M1920 746.5h-25M1920 763h-25M1920 796h-25M1920 812.5h-25M1920 845.5h-25M1920 862h-25M1920 895h-25M1920 911.5h-25" stroke="#fff" stroke-width="2.8" fill="none"/><path d="M1920 185.5h-49M1920 284.5h-49M1920 383.5h-49M1920 482.5h-49M1920 581.5h-49M1920 680.5h-49M1920 779.5h-49M1920 878.5h-49" stroke="#fff" stroke-width="3.8" fill="none"/><path d="M936 928H1920" stroke="#edff52" stroke-width="7" fill="none" stroke-dasharray="31 14"/><path d="M936 136H1920" stroke="#fff" stroke-width="6" fill="none"/></svg>
+<p class="txt  right" style="left:1620px;top:215px;font-size:32px;width:190px;">6</p>
+<p class="txt  right" style="left:1620px;top:314px;font-size:32px;width:190px;">12</p>
+<p class="txt  right" style="left:1620px;top:413px;font-size:32px;width:190px;">18</p>
+<p class="txt  right" style="left:1620px;top:512px;font-size:32px;width:190px;">24</p>
+<p class="txt  right" style="left:1620px;top:611px;font-size:32px;width:190px;">30</p>
+<p class="txt  right" style="left:1620px;top:710px;font-size:32px;width:190px;">36</p>
+<p class="txt  right" style="left:1620px;top:809px;font-size:32px;width:190px;">42</p>
+<h1 class="txt bold" style="left:64px;top:220px;font-size:186px;line-height:.94;">48 HOURS<br>UNDER<br>PRESSURE.</h1>
+<p class="txt bold " style="left:937px;top:42px;font-size:86px;">0 h</p>
+<p class="txt " style="left:945px;top:191px;font-size:42px;">We number your flat tennis balls<br>and record how high each bounces.<br>Then we seal the whole batch<br>in our pressure chamber.</p>
+<p class="txt " style="left:945px;top:658px;font-size:42px;">Two days later we test each ball<br>again. You get both readings and<br>all your balls back, even the ones<br>that fall short.</p>
+<p class="txt bold acid" style="left:937px;top:939px;font-size:86px;">48 h</p>
+<aside class="notes" hidden>Show a numbered ball, its matching ticket and the closed chamber beside the test wall. Say: “That’s your own ball coming back. We don’t swap it for a better one.” The clock here is time under pressure; the club pickup window includes the two tests as well.</aside>
+</section>
+
+<section class="slide clay" data-title="One drop">
+<div class="wall"></div><div class="dust"></div>
+<svg class="ink" role="img" aria-label="One ball falling and rebounding. Each flash is 20 milliseconds after the last; contact is time zero." viewBox="0 0 1920 1080" width="1920" height="1080"><defs><radialGradient id="strobe-0"><stop offset=".58" stop-color="#541409" stop-opacity=".48"/><stop offset=".79" stop-color="#541409" stop-opacity=".33"/><stop offset=".93" stop-color="#541409" stop-opacity=".045"/><stop offset="1" stop-color="#541409" stop-opacity="0"/></radialGradient></defs><circle cx="190.36" cy="185" r="106.61" fill="url(#strobe-0)"/><defs><radialGradient id="strobe-1"><stop offset=".58" stop-color="#541409" stop-opacity=".48"/><stop offset=".79" stop-color="#541409" stop-opacity=".33"/><stop offset=".93" stop-color="#541409" stop-opacity=".045"/><stop offset="1" stop-color="#541409" stop-opacity="0"/></radialGradient></defs><circle cx="483.92" cy="536.79" r="106.61" fill="url(#strobe-1)"/><defs><radialGradient id="strobe-2"><stop offset=".58" stop-color="#541409" stop-opacity=".48"/><stop offset=".79" stop-color="#541409" stop-opacity=".33"/><stop offset=".93" stop-color="#541409" stop-opacity=".045"/><stop offset="1" stop-color="#541409" stop-opacity="0"/></radialGradient></defs><circle cx="777.48" cy="898.77" r="106.61" fill="url(#strobe-2)"/><defs><radialGradient id="strobe-3"><stop offset=".58" stop-color="#541409" stop-opacity=".48"/><stop offset=".79" stop-color="#541409" stop-opacity=".33"/><stop offset=".93" stop-color="#541409" stop-opacity=".045"/><stop offset="1" stop-color="#541409" stop-opacity="0"/></radialGradient></defs><circle cx="1071.04" cy="652.61" r="106.61" fill="url(#strobe-3)"/><defs><radialGradient id="strobe-4"><stop offset=".58" stop-color="#541409" stop-opacity=".48"/><stop offset=".79" stop-color="#541409" stop-opacity=".33"/><stop offset=".93" stop-color="#541409" stop-opacity=".045"/><stop offset="1" stop-color="#541409" stop-opacity="0"/></radialGradient></defs><circle cx="1364.6" cy="416.65" r="106.61" fill="url(#strobe-4)"/><defs><radialGradient id="strobe-5"><stop offset=".58" stop-color="#541409" stop-opacity=".48"/><stop offset=".79" stop-color="#541409" stop-opacity=".33"/><stop offset=".93" stop-color="#541409" stop-opacity=".045"/><stop offset="1" stop-color="#541409" stop-opacity="0"/></radialGradient></defs><circle cx="1658.16" cy="190.9" r="106.61" fill="url(#strobe-5)"/><rect x="0" y="958" width="1920" height="122" fill="var(--foot)"/><path d="M0 963H1920" stroke="#fff" stroke-width="10" fill="none"/><path d="M1920 958h-83M1920 828h-83M1920 698h-83M1920 568h-83M1920 438h-83M1920 308h-83M1920 178h-83M1920 48h-83" stroke="#fff" stroke-width="5" fill="none"/><path d="M1920 932h-25M1920 906h-25M1920 880h-25M1920 854h-25M1920 802h-25M1920 776h-25M1920 750h-25M1920 724h-25M1920 672h-25M1920 646h-25M1920 620h-25M1920 594h-25M1920 542h-25M1920 516h-25M1920 490h-25M1920 464h-25M1920 412h-25M1920 386h-25M1920 360h-25M1920 334h-25M1920 282h-25M1920 256h-25M1920 230h-25M1920 204h-25M1920 152h-25M1920 126h-25M1920 100h-25M1920 74h-25M1920 22h-25" stroke="#fff" stroke-width="2.8" fill="none"/><path d="M159 968v16" stroke="#fff" stroke-width="4" fill="none"/><path d="M455 968v16" stroke="#fff" stroke-width="4" fill="none"/><path d="M751 968v16" stroke="#fff" stroke-width="4" fill="none"/><ellipse cx="751" cy="957" rx="97" ry="9" fill="#6a1a0a"/><path d="M1047 968v16" stroke="#fff" stroke-width="4" fill="none"/><path d="M1343 968v16" stroke="#fff" stroke-width="4" fill="none"/><path d="M1639 968v16" stroke="#fff" stroke-width="4" fill="none"/></svg>
+<img class="felt" src="images/flash-0.webp" alt="" style="left:66.34px;top:64.47px;width:185.32px;height:185.32px">
+<img class="felt" src="images/flash-1.webp" alt="" style="left:362.34px;top:416.25px;width:185.32px;height:185.32px">
+<img class="felt" src="images/flash-2.webp" alt="" style="left:650.5px;top:805.2px;width:201.01px;height:157.52px">
+<img class="felt" src="images/flash-3.webp" alt="" style="left:954.34px;top:532.08px;width:185.32px;height:185.32px">
+<img class="felt" src="images/flash-4.webp" alt="" style="left:1250.34px;top:296.12px;width:185.32px;height:185.32px">
+<img class="felt" src="images/flash-5.webp" alt="" style="left:1546.34px;top:70.37px;width:185.32px;height:185.32px">
+<p class="txt  center" style="left:64px;top:991px;font-size:36px;width:190px;">−40 ms</p>
+<p class="txt  center" style="left:360px;top:991px;font-size:36px;width:190px;">−20 ms</p>
+<p class="txt  center" style="left:656px;top:991px;font-size:36px;width:190px;">0 ms</p>
+<p class="txt  center" style="left:952px;top:991px;font-size:36px;width:190px;">+20 ms</p>
+<p class="txt  center" style="left:1248px;top:991px;font-size:36px;width:190px;">+40 ms</p>
+<p class="txt  center" style="left:1544px;top:991px;font-size:36px;width:190px;">+60 ms</p>
+<p class="txt  right" style="left:1742px;top:809px;font-size:30px;width:75px;">5</p>
+<p class="txt  right" style="left:1742px;top:679px;font-size:30px;width:75px;">10</p>
+<p class="txt  right" style="left:1742px;top:549px;font-size:30px;width:75px;">15</p>
+<p class="txt  right" style="left:1742px;top:419px;font-size:30px;width:75px;">20</p>
+<p class="txt  right" style="left:1742px;top:289px;font-size:30px;width:75px;">25</p>
+<p class="txt  right" style="left:1742px;top:159px;font-size:30px;width:75px;">30</p>
+<p class="txt  right" style="left:1742px;top:29px;font-size:30px;width:75px;">35</p>
+<p class="txt " style="left:1764px;top:874px;font-size:31px;">cm</p>
+<h1 class="txt bold" style="left:376px;top:52px;font-size:161px;text-align:center;width:940px;">ONE DROP.</h1>
+<p class="txt  center" style="left:428px;top:240px;font-size:41px;width:836px;">We let go at 2.54 metres. At the top</p>
+<p class="txt  center" style="left:428px;top:292px;font-size:41px;width:836px;">of the first bounce, we read the height</p>
+<p class="txt  center" style="left:482px;top:344px;font-size:41px;width:728px;">of the ball’s bottom edge.</p>
+<p class="txt  center" style="left:428px;top:411px;font-size:34px;width:836px;">The view ends 60 ms after impact.</p>
+<aside class="notes" hidden>Show the level release at 2.54 metres, the height at which new balls are tested, the same hard surface and a fixed side camera. Ask a member to pick one treated ball. Drop once without a push. Freeze the first peak and read the bottom edge together. If it misses, say: “Below 120. We charge zero for that ball.” Write it down. No second try. If the camera fails, say: “No reading, no fee.” The illustration spreads a vertical drop across time.</aside>
+</section>
+
+<section class="slide clay" data-title="A gain of 55 cm still costs nothing">
+<div class="wall"></div><div class="dust"></div>
+<svg class="ink" role="img" aria-label="Ball 2 in bag D went from 64 cm to 119 cm. The line is 120 cm." viewBox="0 0 1920 1080" width="1920" height="1080"><path d="M1920 1069.4h-83M1920 1011.4h-83M1920 953.4h-83M1920 895.4h-83M1920 837.4h-83M1920 779.4h-83M1920 721.4h-83M1920 663.4h-83M1920 605.4h-83M1920 547.4h-83M1920 489.4h-83M1920 431.4h-83M1920 373.4h-83M1920 315.4h-83M1920 257.4h-83M1920 199.4h-83M1920 141.4h-83M1920 83.4h-83M1920 25.4h-83" stroke="#fff" stroke-width="5" fill="none"/><path d="M1920 1057.8h-25M1920 1046.2h-25M1920 1034.6h-25M1920 1023h-25M1920 999.8h-25M1920 988.2h-25M1920 976.6h-25M1920 965h-25M1920 941.8h-25M1920 930.2h-25M1920 918.6h-25M1920 907h-25M1920 883.8h-25M1920 872.2h-25M1920 860.6h-25M1920 849h-25M1920 825.8h-25M1920 814.2h-25M1920 802.6h-25M1920 791h-25M1920 767.8h-25M1920 756.2h-25M1920 744.6h-25M1920 733h-25M1920 709.8h-25M1920 698.2h-25M1920 686.6h-25M1920 675h-25M1920 651.8h-25M1920 640.2h-25M1920 628.6h-25M1920 617h-25M1920 593.8h-25M1920 582.2h-25M1920 570.6h-25M1920 559h-25M1920 535.8h-25M1920 524.2h-25M1920 512.6h-25M1920 501h-25M1920 477.8h-25M1920 466.2h-25M1920 454.6h-25M1920 443h-25M1920 419.8h-25M1920 408.2h-25M1920 396.6h-25M1920 385h-25M1920 361.8h-25M1920 350.2h-25M1920 338.6h-25M1920 327h-25M1920 303.8h-25M1920 292.2h-25M1920 280.6h-25M1920 269h-25M1920 245.8h-25M1920 234.2h-25M1920 222.6h-25M1920 211h-25M1920 187.8h-25M1920 176.2h-25M1920 164.6h-25M1920 153h-25M1920 129.8h-25M1920 118.2h-25M1920 106.6h-25M1920 95h-25M1920 71.8h-25M1920 60.2h-25M1920 48.6h-25M1920 37h-25M1920 13.8h-25M1920 2.2h-25" stroke="#fff" stroke-width="2.8" fill="none"/><path d="M1013 199.4H1920" stroke="#edff52" stroke-width="7" fill="none" stroke-dasharray="31 14"/><path d="M0 211H1920" stroke="#fff" stroke-width="5" fill="none"/><path d="M0 849H1920" stroke="#fff" stroke-width="5" fill="none"/><path d="M106 211V849M68 254l38 -38l38 38M68 806l38 38l38 -38" stroke="#fff" stroke-width="9" fill="none"/></svg>
+<p class="txt  right" style="left:1620px;top:759.4px;font-size:32px;width:190px;">70</p>
+<p class="txt  right" style="left:1620px;top:643.4px;font-size:32px;width:190px;">80</p>
+<p class="txt  right" style="left:1620px;top:527.4px;font-size:32px;width:190px;">90</p>
+<p class="txt  right" style="left:1620px;top:411.4px;font-size:32px;width:190px;">100</p>
+<p class="txt  right" style="left:1620px;top:295.4px;font-size:32px;width:190px;">110</p>
+<img class="felt" src="images/flash-5.webp" alt="" style="left:1558.66px;top:130.8px;width:82.68px;height:82.68px">
+<img class="felt" src="images/flash-1.webp" alt="" style="left:1558.66px;top:768.8px;width:82.68px;height:82.68px">
+<p class="txt bold acid right" style="left:995px;top:112.4px;font-size:58px;width:485px;">120 cm fee line</p>
+<p class="txt bold " style="left:63px;top:46px;font-size:142px;">119 cm</p>
+<p class="txt " style="left:545px;top:104px;font-size:46px;">After 48 hours</p>
+<p class="txt bold " style="left:66px;top:875px;font-size:142px;">64 cm</p>
+<p class="txt " style="left:545px;top:935px;font-size:46px;">Before</p>
+<h1 class="txt bold" style="left:223px;top:246px;font-size:446px;">+55 cm</h1>
+<p class="txt " style="left:248px;top:687px;font-size:59px;">Ball 2 in bag D still missed the line. No charge.</p>
+<aside class="notes" hidden>Bring back the ticket for the ball in the opening close-up. Say: “Here are both readings for that same ball. We don’t charge for the improvement. We charge only if the second test reaches the mark.” The little balls are life-size relative to this ruler.</aside>
+</section>
+
+<section class="slide blue" data-title="Six of eight made it">
+<div class="wall"></div><div class="dust"></div>
+<svg class="ink" role="img" aria-label="The eight final heights in bag D, in centimetres, with each ball’s fee directly below." viewBox="0 0 1920 1080" width="1920" height="1080"><rect x="0" y="972" width="1920" height="108" fill="var(--foot)"/><path d="M0 977H1920" stroke="#fff" stroke-width="10" fill="none"/><path d="M1920 972h-83M1920 882.4h-83M1920 792.8h-83M1920 703.2h-83M1920 613.6h-83M1920 524h-83M1920 434.4h-83M1920 344.8h-83M1920 255.2h-83" stroke="#fff" stroke-width="5" fill="none"/><path d="M1920 954.08h-25M1920 936.16h-25M1920 918.24h-25M1920 900.32h-25M1920 864.48h-25M1920 846.56h-25M1920 828.64h-25M1920 810.72h-25M1920 774.88h-25M1920 756.96h-25M1920 739.04h-25M1920 721.12h-25M1920 685.28h-25M1920 667.36h-25M1920 649.44h-25M1920 631.52h-25M1920 595.68h-25M1920 577.76h-25M1920 559.84h-25M1920 541.92h-25M1920 506.08h-25M1920 488.16h-25M1920 470.24h-25M1920 452.32h-25M1920 416.48h-25M1920 398.56h-25M1920 380.64h-25M1920 362.72h-25M1920 326.88h-25M1920 308.96h-25M1920 291.04h-25M1920 273.12h-25" stroke="#fff" stroke-width="2.8" fill="none"/><path d="M413 972V380.64" stroke="#fff" stroke-width="11" fill="none"/><path d="M353 380.64h120" stroke="#fff" stroke-width="11" fill="none"/><path d="M0 434.4H515" stroke="#edff52" stroke-width="7" fill="none" stroke-dasharray="31 14"/><path d="M600 972V547.88" stroke="#fff" stroke-width="11" fill="none"/><path d="M540 438.88h120" stroke="#fff" stroke-width="11" fill="none"/><path d="M787 972V331.36" stroke="#fff" stroke-width="11" fill="none"/><path d="M727 331.36h120" stroke="#fff" stroke-width="11" fill="none"/><path d="M974 972V389.6" stroke="#fff" stroke-width="11" fill="none"/><path d="M914 389.6h120" stroke="#fff" stroke-width="11" fill="none"/><path d="M1161 972V353.76" stroke="#fff" stroke-width="11" fill="none"/><path d="M1101 353.76h120" stroke="#fff" stroke-width="11" fill="none"/><path d="M1348 972V888.36" stroke="#fff" stroke-width="11" fill="none"/><path d="M1288 779.36h120" stroke="#fff" stroke-width="11" fill="none"/><path d="M1535 972V416.48" stroke="#fff" stroke-width="11" fill="none"/><path d="M1475 416.48h120" stroke="#fff" stroke-width="11" fill="none"/><path d="M1722 972V362.72" stroke="#fff" stroke-width="11" fill="none"/><path d="M1662 362.72h120" stroke="#fff" stroke-width="11" fill="none"/><path d="M685 434.4H1833" stroke="#edff52" stroke-width="7" fill="none" stroke-dasharray="31 14"/><path d="M1837 434.4H1920" stroke="#edff52" stroke-width="7" fill="none"/></svg>
+<h1 class="txt bold" style="left:66px;top:40px;font-size:152px;letter-spacing:.002em;">SIX MADE IT.</h1>
+<p class="txt " style="left:1028px;top:61px;font-size:43px;">Each ball that reaches the line earns<br>us 50 cents. For bag D, that’s €3.</p>
+<p class="txt bold acid" style="left:69px;top:340.4px;font-size:82px;">120 cm</p>
+<p class="txt acid" style="left:76px;top:453.4px;font-size:32px;">Fee starts here</p>
+<p class="txt " style="left:76px;top:814px;font-size:37px;">Bounce<br>height in cm</p>
+<p class="txt bold center" style="left:332px;top:282.64px;font-size:86px;width:162px;">132</p>
+<p class="txt  center" style="left:332px;top:998px;font-size:34px;width:162px;">€0.50</p>
+<p class="txt bold center" style="left:519px;top:447.88px;font-size:86px;width:162px;">119</p>
+<p class="txt  center" style="left:519px;top:998px;font-size:34px;width:162px;">€0.00</p>
+<p class="txt bold center" style="left:706px;top:233.36px;font-size:86px;width:162px;">143</p>
+<p class="txt  center" style="left:706px;top:998px;font-size:34px;width:162px;">€0.50</p>
+<p class="txt bold center" style="left:893px;top:291.6px;font-size:86px;width:162px;">130</p>
+<p class="txt  center" style="left:893px;top:998px;font-size:34px;width:162px;">€0.50</p>
+<p class="txt bold center" style="left:1080px;top:255.76px;font-size:86px;width:162px;">138</p>
+<p class="txt  center" style="left:1080px;top:998px;font-size:34px;width:162px;">€0.50</p>
+<p class="txt bold center" style="left:1267px;top:788.36px;font-size:86px;width:162px;">43</p>
+<p class="txt  center" style="left:1267px;top:998px;font-size:34px;width:162px;">€0.00</p>
+<p class="txt bold center" style="left:1454px;top:318.48px;font-size:86px;width:162px;">124</p>
+<p class="txt  center" style="left:1454px;top:998px;font-size:34px;width:162px;">€0.50</p>
+<p class="txt bold center" style="left:1641px;top:264.72px;font-size:86px;width:162px;">136</p>
+<p class="txt  center" style="left:1641px;top:998px;font-size:34px;width:162px;">€0.50</p>
+<p class="txt " style="left:76px;top:998px;font-size:34px;">Fee per ball</p>
+<aside class="notes" hidden>Lay out all eight balls in ticket order. Read the second and sixth results first: “119 and 43. We couldn’t get either of these over the line. Both go back at no charge.” Count the six fees with the room. Keep the ticket: this is the bounce fee before the pickup guarantee.</aside>
+</section>
+
+<section class="slide blue" data-title="Seven minutes late">
+<div class="wall"></div><div class="wall-right" style="left:960px"></div><div class="dust"></div>
+<svg class="ink" role="img" aria-label="The pickup deadline is 18:00. Bag D was ready seven minutes later." viewBox="0 0 1920 1080" width="1920" height="1080"><path d="M0 521H1920" stroke="#fff" stroke-width="8" fill="none"/><path d="M960 0V571M960 694V1080" stroke="#edff52" stroke-width="8" fill="none" stroke-dasharray="31 14"/><path d="M0 521v31" stroke="#fff" stroke-width="4" fill="none"/><path d="M60 521v65" stroke="#fff" stroke-width="7" fill="none"/><path d="M120 521v31" stroke="#fff" stroke-width="4" fill="none"/><path d="M180 521v31" stroke="#fff" stroke-width="4" fill="none"/><path d="M240 521v31" stroke="#fff" stroke-width="4" fill="none"/><path d="M300 521v31" stroke="#fff" stroke-width="4" fill="none"/><path d="M360 521v65" stroke="#fff" stroke-width="7" fill="none"/><path d="M420 521v31" stroke="#fff" stroke-width="4" fill="none"/><path d="M480 521v31" stroke="#fff" stroke-width="4" fill="none"/><path d="M540 521v31" stroke="#fff" stroke-width="4" fill="none"/><path d="M600 521v31" stroke="#fff" stroke-width="4" fill="none"/><path d="M660 521v65" stroke="#fff" stroke-width="7" fill="none"/><path d="M720 521v31" stroke="#fff" stroke-width="4" fill="none"/><path d="M780 521v31" stroke="#fff" stroke-width="4" fill="none"/><path d="M840 521v31" stroke="#fff" stroke-width="4" fill="none"/><path d="M900 521v31" stroke="#fff" stroke-width="4" fill="none"/><path d="M1020 521v31" stroke="#fff" stroke-width="4" fill="none"/><path d="M1080 521v31" stroke="#fff" stroke-width="4" fill="none"/><path d="M1140 521v31" stroke="#fff" stroke-width="4" fill="none"/><path d="M1200 521v31" stroke="#fff" stroke-width="4" fill="none"/><path d="M1260 521v65" stroke="#fff" stroke-width="7" fill="none"/><path d="M1320 521v31" stroke="#fff" stroke-width="4" fill="none"/><path d="M1440 521v31" stroke="#fff" stroke-width="4" fill="none"/><path d="M1500 521v31" stroke="#fff" stroke-width="4" fill="none"/><path d="M1560 521v65" stroke="#fff" stroke-width="7" fill="none"/><path d="M1620 521v31" stroke="#fff" stroke-width="4" fill="none"/><path d="M1680 521v31" stroke="#fff" stroke-width="4" fill="none"/><path d="M1740 521v31" stroke="#fff" stroke-width="4" fill="none"/><path d="M1800 521v31" stroke="#fff" stroke-width="4" fill="none"/><path d="M1860 521v65" stroke="#fff" stroke-width="7" fill="none"/><path d="M1920 521v31" stroke="#fff" stroke-width="4" fill="none"/><path d="M1380 473v126" stroke="#fff" stroke-width="11" fill="none"/></svg>
+<h1 class="txt bold" style="left:64px;top:47px;font-size:322px;">€3.00</h1>
+<p class="txt bold " style="left:1069px;top:47px;font-size:322px;">€0.00</p>
+<p class="txt " style="left:81px;top:383px;font-size:44px;">Bag D’s bounce fee</p>
+<p class="txt " style="left:1086px;top:383px;font-size:44px;">What the player paid</p>
+<p class="txt  center" style="left:265px;top:604px;font-size:34px;width:190px;">17:50</p>
+<p class="txt  center" style="left:565px;top:604px;font-size:34px;width:190px;">17:55</p>
+<p class="txt bold acid center" style="left:847.5px;top:608px;font-size:72px;width:225px;">18:00</p>
+<p class="txt bold center" style="left:1239px;top:608px;font-size:72px;width:282px;">18:07</p>
+<p class="txt " style="left:76px;top:796px;font-size:47px;">We had until six on Friday to get<br>all eight balls back to the desk.</p>
+<p class="txt " style="left:1080px;top:796px;font-size:47px;">We were seven minutes late.<br>Late bags are free.</p>
+<aside class="notes" hidden>Turn the ticket over and show the actual ready stamp, not the time the player arrived. Say: “This time we missed the line. Seven minutes late means you owe us nothing for the entire bag.” Draw the zero on the ticket before handing it back. A bag ready exactly at six is on time.</aside>
+</section>
+
+<section class="slide blue" data-title="Two late bags">
+<div class="wall"></div><div class="dust"></div>
+<h1 class="txt bold" style="left:69px;top:40px;font-size:142px;letter-spacing:.002em;">TWO LATE BAGS.</h1>
+<p class="txt " style="left:1145px;top:65px;font-size:35px;">Last Friday we waived €4.50. Bags D and F<br>were still on our bench at six.</p>
+<table class="ledger" aria-label="Last Friday at Larch Tennis Club">
+<colgroup><col style="width:118px"><col style="width:148px"><col style="width:228px"><col style="width:223px"><col style="width:224px"><col style="width:610px"><col style="width:217px"></colgroup>
+<thead><tr><th scope="col">Bag</th><th scope="col">Balls</th><th scope="col">120 cm+</th><th scope="col">Fee</th><th scope="col">Ready</th><th scope="col" class="when">Minutes from 18:00</th><th scope="col">Paid</th></tr></thead>
+<tbody>
+<tr><th scope="row">A</th><td>6</td><td>4</td><td>€2.00</td><td>17:42</td><td class="when"><svg role="img" aria-label="Bag A: 18 minutes early" width="562" height="86" viewBox="0 0 562 86"><path d="M316 0V86" stroke="#edff52" stroke-width="5" fill="none" stroke-dasharray="13 9"/><path d="M316 43H64" stroke="#fff" stroke-width="10" fill="none"/><path d="M64 21V65" stroke="#fff" stroke-width="10" fill="none"/></svg></td><td>€2.00</td></tr>
+<tr><th scope="row">B</th><td>10</td><td>8</td><td>€4.00</td><td>17:48</td><td class="when"><svg role="img" aria-label="Bag B: 12 minutes early" width="562" height="86" viewBox="0 0 562 86"><path d="M316 0V86" stroke="#edff52" stroke-width="5" fill="none" stroke-dasharray="13 9"/><path d="M316 43H148" stroke="#fff" stroke-width="10" fill="none"/><path d="M148 21V65" stroke="#fff" stroke-width="10" fill="none"/></svg></td><td>€4.00</td></tr>
+<tr><th scope="row">C</th><td>4</td><td>2</td><td>€1.00</td><td>17:57</td><td class="when"><svg role="img" aria-label="Bag C: 3 minutes early" width="562" height="86" viewBox="0 0 562 86"><path d="M316 0V86" stroke="#edff52" stroke-width="5" fill="none" stroke-dasharray="13 9"/><path d="M316 43H274" stroke="#fff" stroke-width="10" fill="none"/><path d="M274 21V65" stroke="#fff" stroke-width="10" fill="none"/></svg></td><td>€1.00</td></tr>
+<tr><th scope="row">E</th><td>6</td><td>5</td><td>€2.50</td><td>18:00</td><td class="when"><svg role="img" aria-label="Bag E: on time" width="562" height="86" viewBox="0 0 562 86"><path d="M316 0V86" stroke="#edff52" stroke-width="5" fill="none" stroke-dasharray="13 9"/><path d="M316 43H316" stroke="#fff" stroke-width="10" fill="none"/><path d="M316 21V65" stroke="#fff" stroke-width="10" fill="none"/></svg></td><td>€2.50</td></tr>
+<tr><th scope="row">D</th><td>8</td><td>6</td><td>€3.00</td><td>18:07</td><td class="when"><svg role="img" aria-label="Bag D: 7 minutes late" width="562" height="86" viewBox="0 0 562 86"><path d="M316 0V86" stroke="#edff52" stroke-width="5" fill="none" stroke-dasharray="13 9"/><path d="M316 43H414" stroke="#fff" stroke-width="10" fill="none"/><path d="M414 21V65" stroke="#fff" stroke-width="10" fill="none"/></svg></td><td>€0.00</td></tr>
+<tr><th scope="row">F</th><td>6</td><td>3</td><td>€1.50</td><td>18:11</td><td class="when"><svg role="img" aria-label="Bag F: 11 minutes late" width="562" height="86" viewBox="0 0 562 86"><path d="M316 0V86" stroke="#edff52" stroke-width="5" fill="none" stroke-dasharray="13 9"/><path d="M316 43H470" stroke="#fff" stroke-width="10" fill="none"/><path d="M470 21V65" stroke="#fff" stroke-width="10" fill="none"/></svg></td><td>€0.00</td></tr>
+</tbody>
+<tfoot><tr><th scope="row">All</th><td>40</td><td>28</td><td>€14.00</td><td></td><td></td><td>€9.50</td></tr></tfoot>
+</table>
+<aside class="notes" hidden>Put last Friday’s six tickets on the desk in order. Point to E: ready at exactly six, so the fee stands. Then show D and F. Say: “We missed both deadlines. Those two players paid nothing.” The fee column is before the time guarantee. Leave the ledger up for questions.</aside>
+</section>
+
+<section class="slide clay" data-title="Bring your worst">
+<div class="wall"></div><div class="dust"></div>
+<img class="felt" data-bleed src="images/old.webp" alt="Close-up of a worn tennis ball with clay ground into its felt." style="left:896.43px;top:-105.57px;width:1319.15px;height:1319.15px">
+<h1 class="txt bold" style="left:65px;top:34px;font-size:233px;line-height:.91;letter-spacing:0;">BRING<br>YOUR<br>WORST.</h1>
+<svg class="ink" aria-hidden="true" viewBox="0 0 1920 1080" width="1920" height="1080"><path d="M0 750H918" stroke="#edff52" stroke-width="7" fill="none" stroke-dasharray="31 14"/></svg>
+<p class="txt " style="left:77px;top:787px;font-size:49px;">Larch Tennis Club, front desk</p>
+<p class="txt " style="left:78px;top:882px;font-size:42px;">Drop off by Tuesday at 18:00.<br>Pick up Friday at 18:00.</p>
+<aside class="notes" hidden>Walk to the club desk with the scuffed ball. Say: “Bring the bag you were about to throw away. We’ll test every one.” Offer a numbered ticket and ask for the first bag. If this whole bag fails the bounce test, say: “None made it. Take them all back. You owe nothing.”</aside>
+</section>
+
+</main></div>
+<script src="runtime/deck-stage.js"></script>
+</body>
+</html>

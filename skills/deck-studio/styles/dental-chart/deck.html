@@ -1,0 +1,401 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nothing hurts yet</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="runtime/deck-stage.css">
+<style>
+@font-face{font-family:"Young Serif";src:url(fonts/YoungSerif-Regular.ttf)}
+@font-face{font-family:"Radio Canada Big";src:url(fonts/RadioCanadaBig.ttf);font-weight:400 700}
+@font-face{font-family:"Mynerve";src:url(fonts/Mynerve-Regular.ttf)}
+:root{--mouth:#360a13;--gum:#e4938a;--root:#f2dcae;--enamel:#fbfaf6;--shade:#cfdadd;--red:#d3101f;--deepred:#8f0c26;--blue:#1f4fae;--card:#bdd8cf;--blush:#f3c3ba;
+  --slide-bg:var(--mouth);--slide-fg:var(--enamel);--stage-bg:#1d050a}
+.slide{font:500 32px/1.3 "Radio Canada Big",Arial,sans-serif;font-variant-numeric:lining-nums}
+.slide h1,.slide h2,.slide h3,.slide p,.slide table{margin:0}
+.slide svg.art{position:absolute;inset:0;width:1920px;height:1080px}
+.slide h1,.slide h2,.slide h3{font-family:"Young Serif",Georgia,serif;font-weight:400;letter-spacing:-.018em;line-height:1}
+.at{position:absolute;white-space:nowrap}
+.mid{transform:translate(-50%,-50%);text-align:center}
+.ink{color:var(--mouth)}
+
+/* 1 the mouth */
+#s1 h1{position:absolute;left:0;right:0;top:424px;text-align:center;font-size:152px}
+#s1 p{position:absolute;left:470px;width:980px;top:588px;text-align:center;color:var(--blush);font-size:30px;line-height:1.24}
+.yr{font-weight:600;font-size:32px;line-height:1;color:#788b95}.yr.bad{font-weight:700;font-size:48px;color:var(--red)}
+.nm{color:var(--mouth);font:64px/.92 "Young Serif",Georgia,serif;letter-spacing:-.015em;text-align:center;transform:translateX(-50%)}
+.nm i{display:block;font:700 30px/1.15 "Radio Canada Big",Arial,sans-serif;letter-spacing:0;color:var(--deepred)}
+
+/* 2 one tooth cut open */
+#s2 h2{position:absolute;left:80px;top:60px;font-size:106px;white-space:nowrap}
+#s2 .lv{position:absolute;left:990px;width:850px;display:grid;grid-template-columns:1fr 250px;align-items:baseline;column-gap:20px}
+#s2 .lv h3{font-size:60px}#s2 .lv p{grid-column:1;color:var(--blush);font-size:31px;margin-top:6px}
+#s2 .lv b{font-size:52px;line-height:1;font-weight:700;text-align:right;letter-spacing:-.02em}
+#s2 .sum{position:absolute;left:990px;width:860px;top:830px;color:var(--mouth)}
+#s2 .sum b{font:66px/1.04 "Young Serif",Georgia,serif;letter-spacing:-.018em;display:block}
+#s2 .sum p{font-size:28px;line-height:1.3;margin-top:14px}
+
+/* 3 long in the tooth */
+#s3 h2{position:absolute;left:76px;top:58px;font-size:120px;white-space:nowrap}
+#s3 .say{position:absolute;left:80px;top:262px;width:380px;font-size:36px;line-height:1.32;color:var(--blush)}
+#s3 .cut{position:absolute;left:80px;top:650px;width:460px;font-size:36px;line-height:1.3;color:var(--mouth)}#s3 .cut b{font-size:72px;line-height:1.1;font-weight:700;letter-spacing:-.03em;display:block}
+#s3 .v{font:700 36px/1 "Radio Canada Big",Arial,sans-serif;color:var(--mouth);letter-spacing:-.02em}
+#s3 .yy{font-weight:600;font-size:32px;color:var(--mouth)}
+
+/* 4 two films */
+#s4{background:var(--enamel);color:var(--mouth)}
+#s4 h2{position:absolute;left:80px;top:62px;font-size:104px}
+#s4 .c{position:absolute;top:738px;width:850px;font-size:34px;line-height:1.4}
+#s4 .c b{font-weight:700}
+#s4 .d{position:absolute;top:200px;font:46px/1 "Young Serif",Georgia,serif}
+
+/* 5 the bite */
+#s5 h2{position:absolute;left:0;right:0;text-align:center;top:46px;font-size:104px;color:var(--mouth)}
+#s5 .t{color:var(--mouth);text-align:center;font:58px/1 "Young Serif",Georgia,serif;letter-spacing:-.015em}
+#s5 .t i{display:block;font:600 34px/1.2 "Radio Canada Big",Arial,sans-serif;letter-spacing:0;margin-top:6px;color:#5d7079}
+#s5 .t.bad i{color:var(--red);font-weight:700}
+#s5 .foot{position:absolute;left:80px;right:80px;top:968px;text-align:center;font-size:38px;font-weight:600;color:var(--mouth)}
+
+/* 6 the gap */
+#s6 h2{position:absolute;left:505px;width:910px;top:306px;font-size:116px;line-height:1.02;text-align:center}
+#s6 p{position:absolute;left:530px;width:860px;top:686px;text-align:center;font-size:36px;color:var(--blush)}
+#s6 .t{color:#6d8089;font:84px/1 "Young Serif",Georgia,serif;letter-spacing:-.015em}
+
+/* 7 the treatment plan */
+#s7{background:var(--gum);color:var(--mouth)}
+#s7 h2{position:absolute;left:80px;top:56px;max-width:1540px;font-size:90px}
+#s7 table{position:absolute;left:80px;top:196px;width:1760px;border-collapse:collapse;table-layout:fixed}
+#s7 th{font-weight:600;font-size:28px;text-align:left;padding:0 0 12px;height:52px;vertical-align:bottom}
+#s7 td{padding:0;vertical-align:middle;font-size:31px;line-height:1.16}
+#s7 .r{text-align:right}
+#s7 td.n{font:54px/1 "Young Serif",Georgia,serif;letter-spacing:-.015em}
+#s7 td.y{font-weight:700;font-size:44px;color:var(--deepred)}
+#s7 td b{font-weight:700;color:var(--deepred)}
+#s7 td.m{font-weight:600;font-size:34px}
+#s7 .big{font-weight:700;font-size:42px;padding-right:80px}
+#s7 th.big{font-size:28px;font-weight:700;padding-right:100px}
+#s7 tfoot td{height:158px;color:var(--enamel);font-size:36px;font-weight:600}
+#s7 tfoot td.m{font-size:44px;font-weight:700}
+#s7 tfoot td.big{font-size:54px;color:var(--red);letter-spacing:-.03em;padding-right:68px}
+
+/* 8 the card */
+#s8 h2{position:absolute;left:80px;top:262px;font-size:214px;line-height:.86}
+#s8 .vote{position:absolute;left:90px;top:668px;width:600px;font-size:38px;line-height:1.26;color:var(--blush)}
+#s8 .card *{position:absolute;white-space:nowrap}
+#s8 .card h3{left:812px;top:264px;font-size:60px;color:var(--mouth)}
+#s8 .card .sub{right:128px;top:286px;font-size:30px;font-weight:600;color:#33534c}
+#s8 .card .hw{left:812px;font:62px/1 "Mynerve","Bradley Hand",cursive;color:var(--blue)}#s8 .card .hw.r{left:auto;right:146px}
+#s8 .card .lb{left:814px;font-size:30px;font-weight:600;color:#33534c;line-height:1.2}#s8 .card .last{top:774px;color:var(--mouth)}
+</style>
+</head>
+<body data-web-slides-studio>
+<div class="deck-viewport"><main class="deck-stage" aria-live="polite">
+
+<section class="slide active" id="s1" data-title="Nothing hurts yet">
+  <div class="draw"></div>
+  <h1>Nothing hurts yet.</h1>
+  <p>32 things Damson Row Hall depends on, and the years since anybody checked. Past the dotted line, at six, they start to fail.</p>
+  <aside class="notes" hidden>One tooth for each thing the hall needs. The number is years since anybody looked, and the dark pocket in the gum is that number to scale. Red marks are what we propose: a crown is a new cover over something sound, a root canal takes out the dead inside and keeps the shell, and pull means pull. The other 26, left to right: above, stage 4, lights 3, locks 2, piano 5, clock 1, door 1, windows 2, paint 3, curtain 4, taps 2, fridge 1, loos 2; below, shed 5, car park 4, tables 3, chairs 2, ramp 1, heater 3, keys 1, bell 2, sign 5, alarm 1, bins 2, fence 4, cooker 2, gate 3.</aside>
+</section>
+
+<section class="slide" id="s2" data-title="It’s quiet until it reaches the nerve">
+  <div class="draw"></div>
+  <h2>It’s quiet until it reaches the nerve.</h2>
+  <div class="lv" style="top:300px"><h3>Enamel</h3><b>£11.20</b><p>Three to four years, on average, and you feel nothing. A check-up finds it.</p></div>
+  <div class="lv" style="top:478px"><h3>Dentine</h3><b>£18.15</b><p>A twinge with something cold. A filling.</p></div>
+  <div class="lv" style="top:616px"><h3>Nerve</h3><b>£432.80</b><p>Now you ring. Root canal and crown.</p></div>
+  <div class="sum"><b>The same hole now costs<br>nearly 24 fillings.</b><p>Dentists’ fees, NHS Scotland, from 1 December 2026: check-up, small filling, molar root canal £219.45 plus crown £213.35.</p></div>
+  <aside class="notes" hidden>Real fees. 219.45 plus 213.35 is 432.80, and 432.80 divided by 18.15 is 23.8. Buildings rot the same way: paint, then timber, then the wiring. The first person to notice is always late.</aside>
+</section>
+
+<section class="slide" id="s3" data-title="We’re getting long in the tooth">
+  <div class="draw"></div>
+  <h2>We’re getting long in the tooth.</h2>
+  <p class="say">The gum is what we spent each year looking after the hall.</p>
+  <p class="cut"><b>£12,500</b>in eight years. At the 2019 rate it would have been £23,040.</p>
+  <aside class="notes" hidden>The height of the gum at each tooth is the year’s spending, from zero at the line under the gum. The total for the eight years is £12,500. At the 2019 rate it would have been £23,040.</aside>
+</section>
+
+<section class="slide" id="s4" data-title="The same gutter, nine years apart">
+  <div class="draw"></div>
+  <h2>The same gutter, nine years apart.</h2>
+  <div class="d" style="left:80px">November 2017</div>
+  <div class="d" style="left:990px">December 2026</div>
+  <p class="c" style="left:80px">The caretaker found leaves in the back gutter and one loose bracket. Both were put right the same morning, for <b>£90</b>. In the log it says “again in spring”. It was the caretaker’s last round before retiring. The log went into a drawer. Nobody decided to stop.</p>
+  <p class="c" style="left:990px">There is a fern in it now. Every winter the water has gone down behind the boards, which are soft for 22 metres, and since October it has come through the kitchen ceiling. New gutter £990, boards £3,300, scaffold £1,350, ceiling £1,550. Together <b>£7,190</b>, and until October not one complaint.</p>
+  <aside class="notes" hidden>Dentists put two films side by side for exactly this reason: the hole between two teeth can’t be seen from outside. 990 + 3,300 + 1,350 + 1,550 = 7,190.</aside>
+</section>
+
+<section class="slide" id="s5" data-title="Every booking bites on two things">
+  <div class="draw"></div>
+  <h2>Every booking bites on two things.</h2>
+  <p class="foot">£13,260 last year, and not one booking stood on two sound teeth.</p>
+  <aside class="notes" hidden>In a mouth no tooth works alone: nearly every one meets two across from it. Above, the four regular bookings and what each paid last year. Below, what each one stands on. 3,900 + 4,680 + 1,560 + 3,120 = 13,260.</aside>
+</section>
+
+<section class="slide" id="s6" data-title="This is where the playgroup was">
+  <div class="draw"></div>
+  <h2>This is where the playgroup was.</h2>
+  <p>Three cold mornings in November. Nineteen children. They meet at the chapel now.</p>
+  <aside class="notes" hidden>Say nothing for a moment. When a tooth goes, the one across from it has nothing left to meet and starts to drift. The playgroup was £4,680 of last year’s £13,260.</aside>
+</section>
+
+<section class="slide" id="s7" data-title="We saved £5,495. It costs £54,290.">
+  <div class="draw"></div>
+  <h2>We saved £5,495. It costs £54,290.</h2>
+  <table>
+    <colgroup><col style="width:148px"><col style="width:222px"><col style="width:104px"><col style="width:350px"><col style="width:116px"><col style="width:64px"><col style="width:450px"><col style="width:306px"></colgroup>
+    <thead><tr><th>Tooth</th><th></th><th>Years</th><th>Care we skipped</th><th class="r">£</th><th></th><th>Treatment</th><th class="r big">Now, £</th></tr></thead>
+    <tbody></tbody>
+    <tfoot><tr><td colspan="4">Together</td><td class="r m">5,495</td><td></td><td>Nearly £10 now<br>for every £1 saved</td><td class="r big">54,290</td></tr></tfoot>
+  </table>
+  <aside class="notes" hidden>Teeth are numbered the way dentists do it: the first digit is the quarter of the mouth, the second counts back from the front. Everything on this page is at the back. 54,290 divided by 5,495 is 9.9.</aside>
+</section>
+
+<section class="slide" id="s8" data-title="Say aye">
+  <div class="draw"></div>
+  <h2>Say<br>aye.</h2>
+  <p class="vote">Tonight we vote on the first line only: £13,490, to stop the water getting in.</p>
+  <div class="card">
+    <h3>Your next appointment</h3><div class="sub">Damson Row Hall</div>
+    <div class="hw" style="top:372px">Thurs 4 March, 8 am</div><div class="hw r" style="top:372px">£13,490</div><div class="lb" style="top:438px">gutters and roof</div>
+    <div class="hw" style="top:506px">Mon 26 July, two weeks</div><div class="hw r" style="top:506px">£31,400</div><div class="lb" style="top:572px">boiler and wiring</div>
+    <div class="hw" style="top:640px">Mon 18 October</div><div class="hw r" style="top:640px">£9,400</div><div class="lb" style="top:706px">drains and floor</div>
+    <div class="lb last">Then set aside £769 a year to care for all six.</div>
+  </div>
+  <aside class="notes" hidden>7,190 + 6,300 = 13,490. 18,600 + 12,800 = 31,400. 5,200 + 4,200 = 9,400. Together 54,290. Annual provision: two gutter cleans at 90, boiler 110, one fifth of the 420 wiring test (84), drains 95, roof 120, floor 180, which is 769.</aside>
+</section>
+
+</main></div>
+<script src="runtime/deck-stage.js"></script>
+<script id="teeth">
+/* The teeth. Everything is in millimetres on a real tooth: y runs from the neck (0) to the
+   biting edge (+) and to the root tip (-); x runs towards the front of the mouth (+).
+   No picture anywhere: a list of names and numbers goes in, shapes come out. */
+const Teeth = (() => {
+  // crown length, root length, width, width at the neck: Wheeler's Dental Anatomy, table 1-1
+  const UP = [, [10.5,13,8.5,7], [9,13,6.5,5], [10,17,7.5,5.5], [8.5,14,7,5], [8.5,14,7,5], [7.5,13,10,8], [7,12,9,7], [6.5,11,8.5,6.5]];
+  const LO = [, [9,12.5,5,3.5], [9.5,14,5.5,4], [11,16,7,5.5], [8.5,14,7,5], [8,14.5,7,5], [7.5,14,11,9], [7,13,10.5,8], [7,11,10,7.5]];
+  const INK = { mouth:'#360a13', gum:'#e4938a', gumEdge:'#f0b3a8', warm:'#efe0c0', gumDeep:'#cd7069', root:'#f2dcae', rootShade:'#d9b57a', rootBack:'#cfa668',
+    enamel:'#fbfaf6', shade:'#cfdadd', groove:'#9fb1b8', red:'#d3101f', blue:'#1f4fae', pocket:['#d47b74','#b5373f','#8f0c26'] };
+  const f1 = n => (Math.round(n * 10) / 10).toString();
+  // every "x y" pair in a path goes through one function: straight jaw, curved jaw, any size
+  const map = (d, F) => d.replace(/(-?\d*\.?\d+)[ ,](-?\d*\.?\d+)/g, (_, x, y) => { const p = F(+x, +y); return f1(p[0]) + ' ' + f1(p[1]); });
+  const N = a => a.map(v => +v.toFixed(3)).join(' ');
+  const size = (n) => { const up = n < 30, p = n % 10; const [c, r, w, k] = (up ? UP : LO)[p]; return { up, p, c, r, w, k, side: (n < 20 || n > 40) ? 1 : -1 }; };
+
+  function crown({ up, p, c, w, k }) {
+    const h = w / 2, n = k / 2, top = `M${N([-n, 0])}C${N([-n * .5, -1.3, n * .5, -1.3, n, 0])}`;
+    if (p < 3) { const r = p == 1 && up ? .9 : p == 1 ? .6 : up ? 1.3 : .8, d = r * 1.7; // incisors: a straight edge, the back corner rounder
+      return { d: top + `C${N([n + .15, c * .28, h, c * .5, h, c * .8])}C${N([h, c - r * .5, h - r * .35, c, h - r * 1.2, c])}L${N([-h + d * 1.15, c - .12])}C${N([-h + d * .35, c - .2, -h, c - d * .7, -h, c * .68])}C${N([-h, c * .42, -n - .2, c * .26, -n, 0])}Z`,
+        s: `M${N([-n, 0])}C${N([-n - .2, c * .26, -h, c * .42, -h, c * .68])}C${N([-h, c - d * .7, -h + d * .35, c - .2, -h + d * 1.15, c - .12])}C${N([-h + w * .16, c * .8, -h + w * .27, c * .4, -n + k * .16, -.72])}Z`, g: up ? [[w * .1, c * .97, w * .09, c * .76], [-w * .17, c * .96, -w * .14, c * .8]] : [] }; }
+    if (p < 6) { const q = c - (p == 3 ? 3.3 : 2.5), b = p == 3 ? .35 : .15, r = p == 3 ? .7 : 1; // canine and premolars: one cusp seen from the cheek
+      return { d: top + `C${N([n + .25, c * .22, h, c * .34, h, q])}C${N([h, q + 1.2, b + r, c, b, c])}C${N([b - r, c, -h, q + .8, -h, q - .4])}C${N([-h, c * .3, -n - .3, c * .2, -n, 0])}Z`,
+        s: `M${N([-n, 0])}C${N([-n - .3, c * .2, -h, c * .3, -h, q - .4])}C${N([-h, q + .8, b - r, c, b, c])}C${N([-h * .4, c * .72, -h * .34, c * .4, -n + k * .18, -.72])}Z`, g: [] }; }
+    // molars: two cusps, three on the lower first
+    const three = !up && p == 6, m = three ? [[.3, 0], [-.05, .1], [-.36, .75]] : [[.25, 0], [-.25, p == 8 ? .6 : .25]], dip = p == 8 ? .7 : 1;
+    const tip = m.map(([x, z]) => [w * x, c - z]), [mx, my] = tip[0], [tx, ty] = tip.at(-1), gr = [];
+    let e = `C${N([n + .35, c * .16, h, c * .22, h, c * .55])}C${N([h, c * .82, mx + (h - mx) * .5, my, mx, my])}`;
+    for (let i = 1; i < tip.length; i++) { const [ax, ay] = tip[i - 1], [bx, by] = tip[i], g = (ax + bx) / 2, gy = Math.min(ay, by) - dip; gr.push([g, gy - .1, g + w * .035, c * .7]);
+      e += `C${N([ax - (ax - g) * .3, ay, g + (ax - g) * .4, gy + (ay - gy) * .5, g, gy])}C${N([g - (g - bx) * .4, gy + (by - gy) * .5, bx + (g - bx) * .3, by, bx, by])}`; }
+    const q = tx - (tx + h) * .5;
+    return { d: top + e + `C${N([q, ty, -h, c * .78, -h, c * .5])}C${N([-h, c * .2, -n - .35, c * .14, -n, 0])}Z`,
+      s: `M${N([-n, 0])}C${N([-n - .35, c * .14, -h, c * .2, -h, c * .5])}C${N([-h, c * .78, q, ty, tx, ty])}C${N([-h * .74, c * .8, -h * .66, c * .35, -n + k * .12, -.6])}Z`, g: gr };
+  }
+  function root({ up, p, r, k }) {
+    const n = k / 2;
+    if (p < 6) { const a = -r * .045 - (p == 3 ? .25 : 0), s = p < 3 ? .5 : .55;
+      return [{ d: `M${N([n, .6])}C${N([n - .05, -r * .36, a + 1.35, -r * .72, a + s, -r + .55])}Q${N([a, -r - .55, a - s, -r + .55])}C${N([a - 1.25, -r * .7, -n + .05, -r * .34, -n, .6])}Z`,
+        s: `M${N([-n, .6])}C${N([-n + .05, -r * .34, a - 1.25, -r * .7, a - s, -r + .55])}Q${N([a - .1, -r - .45, a + .15, -r + .5])}C${N([a - .3, -r * .66, -n * .42, -r * .34, -n * .4, .6])}Z` }]; }
+    const out = [], b = up ? r - (p < 8 ? 1 : 0) : r, fork = p == 8 ? 6.4 : up ? 4.6 : p == 6 ? 3.6 : 4.3; // molars: roots divide a few mm below the neck
+    const mx = p == 8 ? n * .3 : n * .74, dx = p == 8 ? n * .62 : up ? n * .8 : n * .92;
+    if (up && p < 8) out.push({ back: 1, d: `M${N([n * .5, -2])}C${N([n * .42, -r * .5, 1.05, -r * .8, .65, -r + .6])}Q${N([.05, -r - .6, -.6, -r + .6])}C${N([-.95, -r * .8, -n * .4, -r * .5, -n * .46, -2])}Z` });
+    const outer = `C${N([-n * 1.05, -b * .56, -n - .1, -3, -n, .6])}`, inM = `C${N([mx - 1.5, -b * .66, n * .16, -fork - 1.3, 0, -fork])}`, inD = `C${N([-n * .16, -fork - 1.3, -dx + 1.25, -b * .66, -dx + .5, -b + 1])}`;
+    out.push({ d: `M${N([n, .6])}C${N([n + .12, -3, n * 1.02, -b * .6, mx + .55, -b + .6])}Q${N([mx, -b - .6, mx - .55, -b + .6])}` + inM + inD + `Q${N([-dx - .05, -b - .2, -dx - .6, -b + 1])}` + outer + 'Z',
+      s: `M${N([-n, .6])}C${N([-n - .1, -3, -n * 1.05, -b * .56, -dx - .6, -b + 1])}Q${N([-dx - .1, -b - .1, -dx + .12, -b + .95])}C${N([-dx - .1, -b * .6, -n * .62, -3, -n * .56, .6])}ZM${N([mx - .55, -b + .6])}C${N([mx - 1.5, -b * .66, n * .16, -fork - 1.3, 0, -fork])}C${N([n * .34, -fork - .8, mx - .55, -b * .66, mx + .05, -b + .5])}Z` });
+    return out;
+  }
+  const canals = ({ up, p, r, k, c }) => { const n = k / 2, b = up ? r - (p < 8 ? 1 : 0) : r; // where a file would go: pulp to root tip
+    return p < 6 ? [[0, c * .2, -r * .045, -r + 1.2]] : [[n * .3, c * .14, n * (p == 8 ? .32 : .72), -b + 1.4], [-n * .3, c * .14, -n * (p == 8 ? .58 : .84), -b + 1.8]]; };
+  const halfRoot = ({ r, k, p }, d) => k / 2 * (p < 6 ? Math.max(.3, 1 - .68 * Math.pow(d / r, 1.25)) : 1.02 - .1 * d / r);
+  // the pocket: as deep as the number, flat at the bottom so it can be read. Three numbers give three readings along one tooth, each in its own tone.
+  const tone = (d, bad) => INK.pocket[d >= bad ? 2 : d > 3 ? 1 : 0];
+  function pocket(t, mm) { const a = (Array.isArray(mm) ? mm : [mm]).slice(), h = t.w / 2 - .12;
+    if (a.length == 1) { const d = a[0], x = Math.min(h, halfRoot(t, d) + .62), q = Math.min(.9, d * .5); if (!d) return [];
+      return [[d, `M${N([-h, .5])}C${N([-h + .15, -d * .12, -x - .15, -d * .3, -x, -d + q])}Q${N([-x, -d, -x + q, -d])}L${N([x - q, -d])}Q${N([x, -d, x, -d + q])}C${N([x + .15, -d * .3, h - .15, -d * .12, h, .5])}Z`]]; }
+    if (t.side < 0) a.reverse(); const s = h * 2 / a.length; return a.map((d, i) => { const l = -h + s * i + .06, r = l + s - .12, q = Math.min(.35, d * .4); return [d, `M${N([l, .5])}L${N([l, -d + q])}Q${N([l, -d, l + q, -d])}L${N([r - q, -d])}Q${N([r, -d, r, -d + q])}L${N([r, .5])}Z`]; }); }
+
+  // the grease pencil: a stroke with a hand behind it, returned as one filled shape
+  const rnd = s => () => ((s = Math.imul(s ^ s >>> 15, 2246822519) + 0x9e3779b9 | 0) >>> 0) / 4294967296;
+  function pen(pts, w = 12, seed = 1, wob = 1) { const R = rnd(seed * 7919 + 13), P = []; const n = 14;
+    for (let i = 0; i < pts.length - 1; i++) { const a = pts[Math.max(0, i - 1)], b = pts[i], c = pts[i + 1], d = pts[Math.min(pts.length - 1, i + 2)];
+      for (let j = 0; j < n; j++) { const t = j / n, u = t * t, v = u * t; P.push([0, 1].map(q => .5 * (2 * b[q] + (c[q] - a[q]) * t + (2 * a[q] - 5 * b[q] + 4 * c[q] - d[q]) * u + (3 * b[q] - a[q] - 3 * c[q] + d[q]) * v))); } }
+    P.push(pts.at(-1)); let A = [], B = [], ph = R() * 6;
+    P.forEach((p, i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / L, ny = (b[0] - a[0]) / L, t = i / (P.length - 1);
+      const e = Math.min(1, .62 + 5 * Math.min(t, 1 - t)), hw = w / 2 * e * (1 + .13 * Math.sin(ph + t * 9) + .1 * (R() - .5)), o = wob * Math.sin(ph * 2 + t * 7) * w * .08;
+      A.push([p[0] + nx * (hw + o), p[1] + ny * (hw + o)]); B.unshift([p[0] - nx * (hw - o), p[1] - ny * (hw - o)]); });
+    const Q = A.concat(B), mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; let m = mid(Q.at(-1), Q[0]), d = `M${f1(m[0])} ${f1(m[1])}`;
+    Q.forEach((q, i) => { const e = mid(q, Q[(i + 1) % Q.length]); d += `Q${f1(q[0])} ${f1(q[1])} ${f1(e[0])} ${f1(e[1])}`; }); return d + 'Z'; }
+
+  const blob = p => { const n = p.length, q = i => p[(i + n) % n]; let d = `M${N(p[0])}`; for (let i = 0; i < n; i++) { const [a, b, c, e] = [q(i - 1), q(i), q(i + 1), q(i + 2)]; d += `C${N([b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6, c[0] - (e[0] - b[0]) / 6, c[1] - (e[1] - b[1]) / 6, ...c])}`; } return d + 'Z'; };
+
+  // where the jaw stands. R is the curve in mm (0 = straight), k the scale in px per mm, y the neck line at the middle
+  const frame = ({ k, cx, y, up, R = 0 }) => (u, v) => { if (!R) return [cx + u * k, up ? y + v * k : y - v * k]; const a = u / R; return [cx + (R - v) * Math.sin(a) * k, up ? y + (R - (R - v) * Math.cos(a)) * k : y - (R - (R - v) * Math.cos(a)) * k]; };
+  const P = (d, fill, x = '') => `<path d="${d}" fill="${fill}"${x}/>`;
+
+  function draw(n, F, o = {}) { const t = n.w ? n : size(n), h = t.w / 2, G = (x, y) => F(x * t.side, y), c = crown(t), out = [];
+    if (o.roots !== false) for (const r of root(t)) { out.push(P(map(r.d, G), r.back ? INK.rootBack : INK.root, r.back ? '' : ` stroke="${o.line || '#8a4a3c'}" stroke-width="${o.lw || 1.6}"`)); if (r.s) out.push(P(map(r.s, G), INK.rootShade)); }
+    const tint = (o.pocket ? pocket(t, o.pocket) : []).map(([m, d]) => P(map(d, G), tone(m, o.bad), ` opacity="${m > 3 ? .34 : .2}"`)).join('');
+    const cr = P(map(c.d, G), o.fill || INK.enamel) + P(map(c.s, G), INK.shade) + c.g.map(g => `<path d="${map(`M${N(g.slice(0, 2))}L${N(g.slice(2))}`, G)}" stroke="${INK.groove}" stroke-width="${o.gw || 2.4}" stroke-linecap="round" fill="none"/>`).join('');
+    return { t, G, roots: out.join('') + tint, crown: cr }; }
+
+  // the dentist's marks. Red is work to do, blue is work done. An X would mean the tooth is already gone.
+  function mark(kind, t, G, k, colour, seed = 1) { const w = Math.max(3.2, k * .62), L = [], p = (x, y) => G(x, y), h = t.w / 2;
+    if (kind == 'root canal') canals(t).forEach((c, i) => L.push(pen([p(c[0], c[1]), p((c[0] + c[2]) / 2 + .15, (c[1] + c[3]) / 2), p(c[2], c[3])], w, seed + i)));
+    if (kind == 'crown') { const q = [], a = h + .55; for (let i = 0; i <= 11; i++) { const g = -2.2 + i * (Math.PI * 2 + .35) / 11; const s = Math.sin(g), z = Math.cos(g), e = .74; q.push(p(Math.sign(z) * Math.pow(Math.abs(z), e) * (a + (i == 11 ? .5 : 0)), t.c * .46 + Math.sign(s) * Math.pow(Math.abs(s), e) * (t.c * .5 + .95) + (i == 11 ? .3 : 0))); } L.push(pen(q, w * .9, seed)); }
+    if (kind == 'pull') [-2.3, 2.3].forEach((o, i) => L.push(pen([p(o - .9, t.c + 1.6), p(o + .1, (t.c - t.r) / 2), p(o * .8 + 1, -t.r - .3)], w * 1.1, seed + i)));
+    if (kind == 'filling') L.push(map(`M${N([-h * .4, t.c * .72])}C${N([-h * .36, t.c * .88, h * .4, t.c * .88, h * .42, t.c * .7])}C${N([h * .36, t.c * .58, -h * .3, t.c * .58, -h * .4, t.c * .72])}Z`, G));
+    if (kind == 'gone') [[-h, t.c, h, -t.r], [h, t.c, -h, -t.r]].forEach((c, i) => L.push(pen([p(c[0], c[1]), p((c[0] + c[2]) / 2, (c[1] + c[3]) / 2), p(c[2], c[3])], w, seed + i)));
+    return L.map(d => P(d, colour)).join(''); }
+
+  let count = 0; const ring = n => { const l = [18,17,16,15,14,13,12,11,21,22,23,24,25,26,27,28], a = Math.max(0, 8 - Math.ceil(n / 2)); return l.slice(a, a + n); };
+  /* one jaw. things: [{name, years, care, tooth, w, c, rise}] left to right; anything up to 16.
+     w and c override a tooth's width and crown height in mm, rise lifts it out of line, gap: true leaves a healed space.
+     years may be a number or three numbers. Returns the drawing and where to put the words. */
+  function jaw({ things, up = true, k, cx = 960, y, R = 0, bad = 6, dashLine = true, edge = 60, marks = true, papilla = 2.6, front = false }) {
+    const nums = ring(things.length).map(n => up ? n : (n < 20 ? n + 30 : n + 10)), T = things.map((t, i) => ({ ...size(t.tooth || nums[i]), ...(t.w && { w: t.w, k: t.w * .8 }), ...(t.c && { c: t.c }) })), W = T.reduce((s, t) => s + t.w, 0), F = frame({ k, cx, y, up, R });
+    let u = -W / 2, at = [], pock = '', roots = '', crowns = '', red = '', far = edge; const low = front ? .5 : -.55;
+    const id = 'enamel' + (++count), [, y0] = F(0, 0), [, y1] = F(0, 3.4), fill = front ? `url(#${id})` : ''; const out = R ? Math.max(30, 94 - W / 2) : 70; let rim = `L${N([-W / 2 - out, 1])}L${N([-W / 2, papilla * .8])}`;
+    T.forEach((t, i) => { const th = things[i], c = u + t.w / 2, a = u, b = u + t.w, H = (x, v) => F(c + x, v + (th.rise || 0)), mm = th.years, many = Array.isArray(mm), worst = many ? Math.max(...mm) : mm || 0;
+      if (th.gap) { rim += `C${N([a + .6, papilla * 1.84, a + t.w * .2, papilla * .5, c, papilla * .5])}C${N([b - t.w * .2, papilla * .5, b - .6, papilla * 1.84, b, papilla])}`; at.push({ ...th, at: H(0, t.c * .5), number: H(0, t.c * .5), neck: H(0, 0) }); u = b; return; }
+      const o = draw(t, H, { pocket: mm, bad, gw: k * .15, lw: Math.max(1.4, k * .1), roots: !front, fill });
+      if (mm) pock += pocket(t, mm).map(([m, d]) => P(map(d, o.G), tone(m, bad))).join('');
+      roots += o.roots; crowns += o.crown; if (marks && th.care) red += mark(th.care, t, o.G, k, th.done ? INK.blue : INK.red, i + (up ? 1 : 40));
+      const pp = t.p < 4 ? papilla * 1.2 : papilla; rim += `C${N([a + .5, pp * .3, c - t.w * .3, low, c, low])}C${N([c + t.w * .3, low, b - .5, pp * .3, b, pp])}`;
+      at.push({ ...th, tooth: th.tooth || nums[i], worst, neck: H(0, 0), number: H(0, t.c * (th.care == 'root canal' ? .6 : th.care == 'filling' ? .27 : t.p > 5 ? .42 : .46)), read: many ? mm.map((_, j) => H(t.w * .9 * ((j + .5) / mm.length - .5), t.c * .36)) : [], tip: H(0, -t.r), edge: H(0, t.c), k: t }); u = b; });
+    rim += `L${N([W / 2 + out, 1])}`; const line = map('M' + rim.slice(1), F), gum = P(map(`M${N([-W / 2 - out, -far])}${rim}L${N([W / 2 + out, -far])}Z`, F), INK.gum) + (front ? `<path d="${line}" fill="none" stroke="${INK.gumEdge}" stroke-width="${f1(k * .3)}" stroke-linejoin="round"/>` : '');
+    let dash = ''; if (dashLine && !front) { dash = 'M'; for (let q = -W / 2 - 3; q <= W / 2 + 3; q += 2) { const p = F(q, -bad); dash += (dash == 'M' ? '' : 'L') + f1(p[0]) + ' ' + f1(p[1]); } dash = `<path d="${dash}" fill="none" stroke="${INK.mouth}" stroke-width="3" stroke-dasharray="3 11" stroke-linecap="round"/>`; }
+    return { at, F, svg: front ? `<defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" y1="${f1(y0)}" x2="0" y2="${f1(y1)}"><stop offset="0" stop-color="${INK.warm}"/><stop offset="1" stop-color="${INK.enamel}"/></linearGradient></defs>` + crowns + gum + red : gum + pock + dash + roots + crowns + red }; }
+  return { INK, size, crown, root, canals, pocket, pen, blob, frame, map, draw, mark, jaw, P, N, ring };
+})();
+</script>
+<script id="slides">
+/* What this deck says. Change the lists; the drawings follow. A slide you delete is skipped. */
+const LIMIT = 6; // the number at which trouble starts: it lands on the dotted line, and everything from it upwards turns red
+const HALL = {
+  upper: [['boiler',9,'pull'],['stage',4],['wiring',8,'root canal'],['lights',3],['locks',2],['piano',5],['clock',1],['door',1],['windows',2],['paint',3],['curtain',4],['taps',2],['fridge',1],['roof',6,'crown'],['loos',2],['gutters',9,'root canal']],
+  lower: [['shed',5],['floor',6,'crown'],['car park',4],['tables',3],['chairs',2],['ramp',1],['heater',3],['keys',1],['bell',2],['sign',5],['alarm',1],['bins',2],['fence',4],['cooker',2],['drains',7,'root canal'],['gate',3]] };
+const SPENT = [[2019,2880],[2020,2610],[2021,2340],[2022,1760],[2023,1290],[2024,840],[2025,470],[2026,310]];
+const BITE = { above: [['dance class',3900],['playgroup',4680],['choir',1560],['lunch club',3120]], below: [['wiring',8],['floor',6],['boiler',9],['drains',7],['cooker',2]] };
+const PLAN = [ // tooth, thing, years, care skipped, £, treatment, what it means, £ now
+  [18,'boiler',9,'9 services at £110',990,'pull','new boiler and pumps',18600],
+  [16,'wiring',8,'1 five-year test at £420',420,'root canal','new cable, old walls',12800],
+  [26,'roof',6,'6 checks at £120',720,'crown','new felt over sound boards',6300],
+  [28,'gutters',9,'18 cleans at £90',1620,'root canal','gutter, boards, ceiling',7190],
+  [37,'drains',7,'7 flushes at £95',665,'root canal','new lining, old pipe',5200],
+  [47,'floor',6,'6 polishes at £180',1080,'crown','sanded and sealed',4200]];
+
+(() => {
+  const { INK, jaw, draw, size, map, frame, mark, pen, blob, P, crown, root } = Teeth, $ = s => document.querySelector(s), gbp = n => '£' + n.toLocaleString('en-GB');
+  const put = (id, alt, svg, words = '') => { if ($(id)) $(id + ' .draw').innerHTML = `<svg class="art" data-bleed viewBox="0 0 1920 1080" role="img" aria-label="${alt}">${svg}</svg>${words}`; };
+  const word = (x, y, html, cls = '', st = '') => `<div class="at ${cls}" style="left:${x.toFixed(1)}px;top:${y.toFixed(1)}px;${st}">${html}</div>`;
+  const T = a => a.map(([name, n, care]) => ({ name, years: Math.min(11, n * 6 / LIMIT), show: n, care })), dark = `<rect width="1920" height="1080" fill="${INK.mouth}"/>`;
+
+  { // 1: the whole mouth. Bad teeth get a large upright name past the root; the rest keep only their number.
+    const k = 14, R = 222, a = jaw({ things: T(HALL.upper), up: true, k, y: 72 + 13 * k, R }), b = jaw({ things: T(HALL.lower), up: false, k, y: 1080 - 74 - 13 * k, R });
+    // a name is drawn only for a bad tooth that has a treatment. Long names are set smaller and kept inside the slide; under a root with no room below, the name goes beside it
+    const w = [...a.at, ...b.at].map((t, i) => { const bad = t.worst >= 6, n = a.at.length, up = i < n, end = up ? (i < n / 2 ? -1 : 1) : (i - n < b.at.length / 2 ? -1 : 1), low = !up && t.tip[1] > 950, last = t.k.p == 8, px = t.name.length > 7 ? 52 : 64, half = Math.max(96, t.name.length * px * .28), x = Math.min(1896 - half, Math.max(24 + half, t.tip[0] + (low ? end * 150 : !up && end > 0 ? 20 : 0)));
+      return word(...t.number, t.show, 'mid yr' + (bad ? ' bad' : '')) + (bad && t.care ? word(x, up ? t.tip[1] - 40 - px - (last ? 30 : 0) : t.tip[1] + (last ? 40 : low ? -60 : 10), `${t.name}<i>${t.care}</i>`, 'nm', `font-size:${px}px`) : ''); }).join('');
+    put('#s1', 'An open mouth with 32 numbered teeth. Six have deep dark pockets and red marks: boiler, wiring, roof, gutters, floor and drains.', dark + a.svg + b.svg, w); }
+
+  { // 2: one lower molar cut in half, front to back
+    const k = 62, F = frame({ k, cx: 500, y: 772, up: false }), m = d => map(d, F), t = size(46), r = root({ ...t, w: 11, k: 9 })[0].d;
+    const enamel = 'M-4.5 0C-5.0 .9 -5.75 2.2 -5.6 4.1C-5.4 6.2 -4.3 7.7 -3.1 7.5C-2.1 7.3 -1.2 6.2 -.35 5.75L0 5.2L.35 5.75C1.2 6.2 2.2 7.2 3.2 7.35C4.4 7.5 5.4 6.1 5.55 4.1C5.7 2.2 5 .9 4.5 0C4.3 .3 4.2 1.5 3.95 2.8C3.7 4.2 3.1 5.4 2.6 5.3C1.8 5.1 .9 4.15 0 4.0C-.9 4.15 -1.8 5.2 -2.6 5.4C-3.2 5.5 -3.8 4.3 -4.0 2.8C-4.2 1.5 -4.3 .3 -4.5 0Z';
+    const dent = 'M-4.5 0C-4.3 .3 -4.2 1.5 -4.0 2.8C-3.8 4.3 -3.2 5.5 -2.6 5.4C-1.8 5.2 -.9 4.15 0 4.0C.9 4.15 1.8 5.1 2.6 5.3C3.1 5.4 3.7 4.2 3.95 2.8C4.2 1.5 4.3 .3 4.5 0L4.5 -.8L-4.5 -.8Z';
+    const pulp = 'M-2.0 3.05C-1.75 2.95 -1.5 2.2 -1.0 2.0C-.4 1.8 .4 1.8 1.0 1.95C1.5 2.1 1.7 2.8 1.95 2.85C2.3 2.8 2.35 1.6 2.4 .7C2.5 -.6 2.9 -2.4 3.05 -4.4C3.15 -6.5 3.2 -9 3.25 -13L2.95 -13C2.8 -9 2.55 -6.4 2.3 -4.4C2.1 -2.8 1.6 -1.3 .9 -.75C.3 -.45 -.5 -.5 -1.0 -.8C-1.7 -1.4 -2.3 -2.9 -2.7 -4.4C-3.2 -6.4 -3.5 -9 -3.7 -13L-4.0 -13C-3.95 -9 -3.8 -6.4 -3.45 -4.4C-3.1 -2.4 -2.6 -.6 -2.5 .8C-2.45 1.8 -2.35 3.1 -2.0 3.05Z';
+    // the hole: narrow through enamel, wide along the boundary, then a point aimed at the nerve
+    const halo = blob([[-.5, 6.0], [-.62, 5.35], [-1.3, 5.0], [-2.25, 4.95], [-2.75, 4.2], [-2.5, 3.2], [-2.0, 2.5], [-1.35, 2.5], [-.4, 3.0], [.7, 3.6], [1.6, 4.1], [1.75, 4.7], [1.0, 5.05], [.6, 5.4], [.5, 6.0]]);
+    const rot = blob([[-.3, 5.95], [-.4, 5.2], [-1.1, 4.7], [-2.0, 4.6], [-2.35, 4.1], [-2.15, 3.3], [-1.8, 2.75], [-1.2, 2.9], [-.3, 3.35], [.6, 3.9], [1.25, 4.3], [.7, 4.75], [.4, 5.2], [.3, 5.95]]);
+    let tub = ''; const box = document.createElementNS('http://www.w3.org/2000/svg', 'path'), along = (d, f) => { box.setAttribute('d', d); return box.getPointAtLength(box.getTotalLength() * f); };
+    const outer = 'M-4.4 -.6C-4.3 .3 -4.2 1.5 -4.0 2.8C-3.8 4.3 -3.2 5.5 -2.6 5.4C-1.8 5.2 -.9 4.15 0 4.0C.9 4.15 1.8 5.1 2.6 5.3C3.1 5.4 3.7 4.2 3.95 2.8C4.2 1.5 4.3 .3 4.4 -.6', inner = 'M-2.6 -.9C-2.5 .3 -2.45 3.1 -2.0 3.05C-1.75 2.95 -1.5 2.2 -1.0 2.0C-.4 1.8 .4 1.8 1.0 1.95C1.5 2.1 1.7 2.8 1.95 2.85C2.3 2.8 2.4 .6 2.6 -.9';
+    for (let i = 0; i <= 64; i++) { const a = along(outer, i / 64), b = along(inner, i / 64), q = (f, s) => `${(b.x + (a.x - b.x) * f + s).toFixed(2)} ${(b.y + (a.y - b.y) * f - Math.abs(s) * .5).toFixed(2)}`; tub += `M${q(.04, 0)}C${q(.35, .13)} ${q(.62, -.13)} ${q(.97, 0)}`; }
+    for (let j = 0; j < 14; j++) { const y = -1.6 - j * .42; for (const s of [-1, 1]) tub += `M${(s * (2.95 + j * .06)).toFixed(2)} ${y.toFixed(2)}Q${(s * 3.7).toFixed(2)} ${(y - .02).toFixed(2)} ${(s * (4.42 - j * .012)).toFixed(2)} ${(y + .25).toFixed(2)}`; }
+    let rods = ''; for (let i = 1; i < 40; i++) { const a = along('M-4.7 1.2C-5.6 3.2 -5.3 6.6 -3.6 7.2C-2.3 7.5 -1.2 6.2 0 5.5C1.2 6.2 2.4 7.3 3.6 7.0C5.3 6.4 5.6 3.2 4.7 1.2', i / 40), b = along('M-4.25 1C-4.2 1.5 -4.0 2.8 -3.8 3.6C-3.4 5.0 -3 5.5 -2.6 5.4C-1.8 5.2 -.9 4.15 0 4.0C.9 4.15 1.8 5.1 2.6 5.3C3.1 5.4 3.7 4.2 3.95 2.8L4.25 1', i / 40); rods += `M${b.x.toFixed(2)} ${b.y.toFixed(2)}L${a.x.toFixed(2)} ${a.y.toFixed(2)}`; }
+    const nerve = s => `M${s * 2.05} 2.3C${s * 1.7} 1.2 ${s * 2.1} -.4 ${s * 2.6} -2.6C${s * 3.0} -4.6 ${s * 3.15} -7 ${s * 3.3} -12`;
+    const lead = (x, y, Y) => `<path d="M${x} ${y}H838" stroke="${INK.mouth}" stroke-width="3"/><path d="M846 ${y}H884L950 ${Y}H974" fill="none" stroke="#fbfaf6" stroke-width="3"/><circle cx="${x}" cy="${y}" r="8" fill="#fbfaf6" stroke="${INK.mouth}" stroke-width="3"/>`;
+    const [ , e] = F(0, 4.9), [ , d] = F(0, 3.4), [ , n] = F(0, 2.2);
+    put('#s2', 'A lower molar cut open. A brown hole runs from the groove through white enamel and yellow dentine into the red nerve.',
+      dark + `<path d="M0 800C90 798 150 770 218 748H782C850 770 910 798 1000 800H1920V1080H0Z" fill="${INK.gum}"/><path d="M0 800C90 798 150 770 218 748M782 748C850 770 910 798 1000 800H1920" fill="none" stroke="${INK.gumEdge}" stroke-width="12"/><path d="${m('M-3.2 -5C-2.5 -4 2.5 -4 3.2 -5L3.2 -12L-3.2 -12Z')}" fill="${INK.gumDeep}"/>` +
+      `<path d="${m(r)}" fill="none" stroke="${INK.pocket[1]}" stroke-width="15"/>` + P(m(r), INK.root) + P(m(dent), INK.root) + `<path d="${m(tub)}" fill="none" stroke="#cda668" stroke-width="1.8" opacity=".75"/>` +
+      P(m(pulp), '#a3142f') + P(m(blob([[-2.0, 3.05], [-1.55, 2.6], [-1.0, 2.0], [-.7, 1.2], [-1.3, .5], [-2.1, .4], [-2.48, 1.0], [-2.35, 2.3]])), '#6b0a1c') + `<path d="${m(nerve(1) + nerve(-1))}" fill="none" stroke="#f6c667" stroke-width="6" stroke-linecap="round"/><path d="${m(nerve(1) + nerve(-1))}" fill="none" stroke="#5f0719" stroke-width="4" transform="translate(10 0)"/>` +
+      P(m(enamel), INK.enamel) + P(m('M-4.5 0C-5.0 .9 -5.75 2.2 -5.6 4.1C-5.4 6.2 -4.3 7.7 -3.1 7.5C-4.2 6.9 -4.85 5.4 -4.95 3.9C-5.0 2.4 -4.7 1.1 -4.5 0Z'), INK.shade) +
+      `<path d="${m(rods)}" stroke="#dfe6e6" stroke-width="2.2" fill="none"/>` + P(m(halo), '#a8683a') + P(m(rot), '#2c120c') + P(m('M-.62 6.05L0 5.15L.62 6.05L.5 6.3L-.5 6.3Z'), INK.mouth) + lead(F(.75, 0)[0], e, 330) + lead(F(-.3, 0)[0], d - 14, 508) + lead(F(-1.95, 0)[0], n - 6, 646)); }
+
+  { // 3: eight years, eight teeth; the height of the gum is the money. Zero is the top of the strip with the years.
+    const zero = 978, top = Math.max(...SPENT.map(q => q[1])), k = 28.5, px = v => v * (15.4 * k / top), cx = 1200, years = [44,43,42,41,31,32,33,34], S = years.map(size), W = S.reduce((s, t) => s + t.w, 0), neck = zero - px(top); let u = -W / 2, teeth = '', w = '', pts = [];
+    SPENT.forEach(([yr, v], i) => { const t = S[i], c = u + t.w / 2, o = draw(years[i], frame({ k, cx: cx + c * k, y: neck, up: false }), { gw: 4, lw: 2.4 }); teeth += o.roots + o.crown;
+      pts.push([cx + c * k, zero - px(v), t.w * k]); w += word(cx + c * k, neck - t.c * k * .42, gbp(v), 'mid v') + word(cx + c * k, zero + 52, yr, 'mid yy'); u += t.w; });
+    let line = `M0 ${pts[0][1].toFixed(1)}H${pts[0][0].toFixed(1)}`; // the gum line passes through each year's value at the middle of its tooth
+    pts.slice(1).forEach(([x, y], i) => { const [a, b] = pts[i], d = (x - a) * .46; line += `C${(a + d).toFixed(1)} ${b.toFixed(1)} ${(x - d).toFixed(1)} ${y.toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)}`; });
+    line += `H1920`; const g = line + `V${zero}H0Z`;
+    if ($('#s3') && zero - pts[0][1] < 330) Object.assign($('#s3 .cut').style, { top: '412px', color: 'var(--blush)' }); // a low start leaves no gum to write on
+    put('#s3', 'Eight lower teeth, one for each year from 2019 to 2026. The gum falls from £2,880 to £310 and the roots stand bare.', dark + teeth + P(g, INK.gum) + `<path d="${line}" fill="none" stroke="${INK.gumEdge}" stroke-width="10"/>` + `<rect y="${zero}" width="1920" height="${1080 - zero}" fill="${INK.gumDeep}"/>`, w); }
+
+  { // 4: two bitewing films. lost = how deep the hole has gone, 0 to 1
+    const ring4 = d => { const q = [], r = 40 + 26 * d, X = 414 - 22 * d, Y = 294 + 8 * d; for (let i = 0; i <= 10; i++) { const a = -2 + i * .66; q.push([X + Math.cos(a) * (r + i * .5) * 1.12, Y + Math.sin(a) * r]); } return pen(q, 8, 3 + d); };
+    const film = (id, x, y, lost) => { const W = 850, H = 440, k = 21.5, rnd = (s => () => ((s = Math.imul(s ^ s >>> 15, 2246822519) + 0x9e3779b9 | 0) >>> 0) / 4294967296)(77), g = [];
+      const one = (n, cx, up, y0, dy = 0) => { const t = size(n), F = frame({ k, cx, y: y0 + dy, up }), G = (a, b) => F(a * t.side, b), s = t.w / 11, q = t.c / 7.5, dn = 'M-4.4 -.6C-4.3 .3 -4.2 1.5 -4.0 2.8C-3.8 4.3 -3.2 5.2 -2.6 5.1C-1.8 5.0 -.9 4.05 0 4.0C.9 4.05 1.8 4.9 2.6 5.0C3.1 5.1 3.7 4.2 3.95 2.8C4.2 1.5 4.3 .3 4.4 -.6Z', pl = 'M-2.0 2.9C-1.5 2.0 1.5 2.0 1.95 2.8C2.5 1.6 2.5 .2 3.0 -3.2L3.5 -13L3.1 -13L2.1 -3.2C1.6 -1 -1.6 -1 -2.4 -3.2L-3.7 -13L-4.1 -13L-3.3 -3.2C-2.6 .2 -2.6 1.6 -2.0 2.9Z', sc = d => d.replace(/(-?\d*\.?\d+)[ ,](-?\d*\.?\d+)/g, (_, a, b) => `${(a * s).toFixed(2)} ${(b * (b > 0 ? q : 1)).toFixed(2)}`);
+        g.push(P(map(root(t).filter(r => !r.back)[0].d, G), '#8f999c'), P(map(crown(t).d, G), '#e9eeee'), P(map(sc(dn), G), '#a7b0b2'), P(map(sc(pl), G), '#5d686c')); return G; };
+      const bone = (up, y0) => { g.push(P(up ? `M0 0H${W}V${y0 - 58}Q${W * .74} ${y0 - 34} ${W * .5} ${y0 - 54}T0 ${y0 - 50}Z` : `M0 ${H}H${W}V${y0 + 58}Q${W * .74} ${y0 + 36} ${W * .5} ${y0 + 54}T0 ${y0 + 50}Z`, '#4b5558')); let s = ''; for (let i = 0; i < 260; i++) { const a = rnd() * W, b = up ? rnd() * (y0 - 60) : y0 + 60 + rnd() * (H - y0 - 60), c = 8 + rnd() * 14; s += `M${a.toFixed(0)} ${b.toFixed(0)}q${(c * (rnd() - .5)).toFixed(0)} ${(c * .6).toFixed(0)} ${(c * (rnd() - .3)).toFixed(0)} ${c.toFixed(0)}`; } g.push(`<path d="${s}" stroke="#7a8588" stroke-width="2.4" fill="none" opacity=".55"/>`); };
+      const yu = 56, yl = H - 62; bone(true, yu + 44); bone(false, yl - 44);
+      one(18, 52, true, yu, -6); one(17, 240, true, yu); one(16, 445, true, yu); one(15, 629, true, yu, -14); one(14, 780, true, yu, -14); one(48, 80, false, yl, 4); const A = one(47, 300, false, yl), B = one(46, 531, false, yl); one(45, 725, false, yl, 12); one(44, 876, false, yl, 14);
+      g.push(P(map('M-2.4 6.9C-1.6 7.3 -.6 6.1 0 6.0C.6 6.1 1.6 7.2 2.6 6.8C2.7 5.9 1.6 5.0 .9 4.9L-.9 4.9C-1.7 5 -2.6 6 -2.4 6.9Z', (a, b) => frame({ k, cx: 445, y: yu, up: true })(a * .9, b)), '#ffffff')); // an old filling, whiter than tooth
+      const d = lost, hole = `M5.45 4.4C${(5.3 - 1.0 * d).toFixed(2)} ${(4.6 + .5 * d).toFixed(2)} ${(4.9 - 2.0 * d).toFixed(2)} ${(4.4 + .5 * d).toFixed(2)} ${(4.75 - 2.75 * d).toFixed(2)} ${(3.75 - .8 * d).toFixed(2)}C${(4.6 - 2.3 * d).toFixed(2)} ${(3.2 - 1.2 * d).toFixed(2)} ${(5.1 - 1.2 * d).toFixed(2)} ${(3.0 - 1.1 * d).toFixed(2)} 5.55 ${(3.0 - .9 * d).toFixed(2)}Z`;
+      g.push(P(map(hole, A), '#0a0d0f')); if (lost > .5) g.push(P(map('M-5.6 4.3C-4.7 4.5 -3.9 4.2 -3.7 3.5C-3.9 2.9 -4.8 2.7 -5.6 2.9Z', B), '#161b1d'));
+      return `<g transform="translate(${x} ${y})"><clipPath id="${id}c"><rect width="${W}" height="${H}" rx="30"/></clipPath><filter id="${id}b" x="0" y="0" width="1" height="1"><feGaussianBlur stdDeviation="2.6"/></filter><g clip-path="url(#${id}c)"><rect width="${W}" height="${H}" fill="#0a0d0f"/><g filter="url(#${id}b)">${g.join('')}</g></g><circle cx="34" cy="${H - 32}" r="8" fill="#2b3437"/><path d="${ring4(lost)}" fill="${lost > .5 ? '#ff4a50' : '#7fb0ff'}"/></g>`; };
+    put('#s4', 'Two X-ray films of the same back teeth. In the first there is a nick between two lower teeth; in the second the dark hole has reached the nerve.',
+      film('f1', 80, 262, .16) + film('f2', 990, 262, 1)); }
+
+  { // 5: the bite. Four above, five below, each upper tooth resting on two
+    const slot = 384, k = 34, w0 = slot / k, up = [47, 46, 36, 37], lo = [47, 46, 46, 36, 37], one = (n, tooth) => ({ name: n, tooth, w: w0, c: 9.3 }); let w = '', prints = '';
+    const a = jaw({ things: BITE.above.map(([n], i) => ({ ...one(n, [17, 16, 26, 27][i]) })), up: true, k, y: 226, front: true }), base = 226 + 2 * 9.3 * k + 14, b = jaw({ things: BITE.below.map(([n], i) => one(n, lo[i])), up: false, k, y: base, front: true });
+    BITE.above.forEach(([n, v], i) => w += word(a.at[i].neck[0], 226 + 150, `${n}<i>${gbp(v)}</i>`, 'mid t'));
+    BITE.below.forEach(([n, y], i) => { const x = b.at[i].neck[0], bad = y >= LIMIT; w += word(x, base - 128, `${n}<i>${y} years</i>`, 'mid t' + (bad ? ' bad' : ''));
+      // articulating paper: a dab of colour where the tooth above comes down. Red where it lands on trouble.
+      const t = size(lo[i]), cusps = t.p == 6 ? [[.3, 0], [-.36, .75]] : [[.25, 0], [-.25, .25]];
+      for (const [c, z] of cusps) { const X0 = x + t.side * c * 384, out = Math.sign(X0 - x); if ((i == 0 && out < 0) || (i == 4 && out > 0)) continue;
+        const dab = (X, Y, f, lean) => prints += P(blob([[-27, 1], [-10, -9], [14, -9], [27, 1], [10, 11], [-14, 9]].map(([p, r], j) => [X + p * f + (j + i) % 3, Y + r * f + p * f * lean])), bad ? INK.red : INK.blue);
+        const Y = base - (9.3 - z) * k; dab(X0 - out * 12, Y + 26, 1, out * .2); if (Math.abs(c) < .34) dab(X0 + out * 40, Y + 46, .6, out * .5); dab(X0 - out * 4, base - 9.3 * k - 42, .9, 0); } });
+    put('#s5', 'Four large upper teeth, one for each booking, each biting on two of the five lower teeth that are parts of the hall.', dark + a.svg + b.svg + prints, w); }
+
+  { // 6: the gap
+    const k = 64, a = jaw({ things: [{ tooth: 17, w: 9 }, { tooth: 16, gap: true, w: 14.6 }, { tooth: 26, w: 9 }].map(t => ({ ...t, c: 8.6 })), up: true, k, cx: 960, y: 150, front: true, papilla: 1.7 });
+    const b = jaw({ things: [{ tooth: 47 }, { tooth: 46, w: 11.4, rise: 1.35 }, { tooth: 37 }].map(t => ({ c: 7.4, w: 10.8, ...t })), up: false, k, cx: 960, y: 1368, front: true });
+    put('#s6', 'Two large upper teeth with an empty space between them. Below, the tooth opposite has begun to rise into the gap.',
+      dark + b.svg + a.svg, word(a.at[0].neck[0] + 26, 420, 'dance<br>class', 'mid t') + word(a.at[2].neck[0] - 20, 420, 'choir', 'mid t')); }
+
+  { // 7: the plan. The last column is one tooth: root behind the figures, crown behind the total. The gum line is the sum line.
+    const line = 872, cx = 1704, rim = `M0 0H1920V${line - 34}C1900 ${line - 30} 1880 ${line - 6} ${cx + 134} ${line - 12}H${cx - 134}C1530 ${line - 6} 1500 ${line} 1450 ${line}H0Z`;
+    // one long tooth: neck on the sum line, crown running off the foot of the slide
+    const m0 = d => map(d, frame({ k: 20, cx, y: line + 4, up: true })), end = (1076 - line) / 20;
+    const rootD = m0('M-6.2 .6C-6.1 -8 -5.7 -18 -4.9 -27C-4.3 -33 -2.0 -38.6 .9 -41.6Q1.7 -42.3 2.2 -41.3C3.4 -38.4 4.7 -33 5.2 -27C5.9 -18 6.15 -8 6.2 .6Z');
+    const rootS = m0('M6.2 .6C6.15 -8 5.9 -18 5.2 -27C4.7 -33 3.4 -38.4 2.2 -41.3Q2.0 -41.8 1.6 -41.9C2.6 -38.4 3.8 -33 4.25 -27C4.8 -18 5.0 -8 5.0 .6Z');
+    const crownD = m0(`M-6.2 0C-3 -1.6 3 -1.6 6.2 0C6.7 2.6 8.6 4.6 8.7 8.2L8.6 ${end}L-8.6 ${end}L-8.7 8.2C-8.6 4.6 -6.7 2.6 -6.2 0Z`);
+    const crownS = m0(`M6.2 0C6.7 2.6 8.6 4.6 8.7 8.2L8.6 ${end}L6.1 ${end}C6.3 7 5.9 3 5.0 -.62Z`);
+    let g = dark + P(rim, INK.gum) + P(rootD, INK.root) + P(rootS, INK.rootShade) + P(crownD, INK.enamel) + P(crownS, INK.shade), rows = '';
+    const row = 624 / PLAN.length; // four to seven rows share the same gum
+    PLAN.forEach((r, i) => { const y = 248 + i * row, t = size(r[0]), k = 3.75, F = frame({ k, cx: 112, y: y + row / 2 + (t.up ? 10 : -8), up: t.up }), o = draw(r[0], F, { lw: 1.2, gw: 1.4 }); g += o.roots + o.crown + mark(r[5], t, o.G, k, INK.red, i + 5);
+      if (i) g += `<rect x="80" y="${y - .75}" width="1430" height="1.5" fill="#c4655f"/>`;
+      rows += `<tr><td style="height:${row}px;padding-left:70px;font-weight:600">${r[0]}</td><td class="n">${r[1]}</td><td class="y">${r[2]}</td><td>${r[3]}</td><td class="r m">${r[4].toLocaleString('en-GB')}</td><td></td><td><b>${r[5][0].toUpperCase() + r[5].slice(1)}</b><br>${r[6]}</td><td class="r big">${r[7].toLocaleString('en-GB')}</td></tr>`; });
+    if ($('#s7')) $('#s7 tbody').innerHTML = rows; put('#s7', 'A treatment table set in the gum. Its last column is a tooth: the six prices lie on the root and the total is on the crown.', g); }
+
+  { // 8: the appointment card, held in the teeth
+    const k = 19.6, ring = ns => ns.map(n => ({ tooth: n }));
+    const a = jaw({ things: ring([15,14,13,12,11,21,22,23,24,25,26]), k, cx: 1000, y: 14, up: true, R: 0, front: true }), b = jaw({ things: ring([46,45,44,43,42,41,31,32,33,34,35,36]), k, cx: 985, y: 1070, up: false, front: true });
+    const ask = pen([[1580, 380], [1660, 354], [1780, 364], [1822, 406], [1770, 452], [1630, 460], [1544, 428], [1562, 376], [1660, 344], [1730, 346]], 9, 4);
+    put('#s8', 'An appointment card held between the front teeth.', dark + `<rect x="760" y="148" width="1084" height="776" rx="24" fill="#bdd8cf"/>` + [484, 618, 752].map(y => `<rect x="812" y="${y}" width="980" height="2" fill="#83a89e"/>`).join('') + a.svg + b.svg + P(ask, INK.red)); }
+})();
+</script>
+</body>
+</html>

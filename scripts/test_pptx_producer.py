@@ -202,7 +202,6 @@ class InstalledPackageTests(unittest.TestCase):
                 "review_deck.py": [str(root)],
                 "release_admission.py": [str(root)],
                 "release_store.py": ["promote", str(root / "library/.incoming/missing"), "--library-root", str(root / "library")],
-                "validate_template_index.py": [str(SKILL / "templates/index.json")],
             }
             for script, args in runs.items():
                 with self.subTest(script=script):
@@ -233,23 +232,24 @@ class NativeProducerIntegrationTests(unittest.TestCase):
         cls.source = cls.root / "deck.html"
         cls.report = cls.root / "conversion.json"
         shutil.copyfile(SKILL / "assets/deck-studio.png", cls.root / "icon.png")
-        fonts = SKILL / "templates/house/_smoothoperator-assets/fonts"
-        shutil.copyfile(fonts / "raleway-400-normal.woff2", cls.root / "regular.woff2")
-        # A local test face sharing its typographic family with the regular face,
-        # with "Narrow" in the subfamily name only. No installed system font required.
-        unpack = """import f from 'fontverter'; import fs from 'node:fs';
-          process.stdout.write(await f.convert(fs.readFileSync(process.argv[1]), 'sfnt'));"""
-        font = subprocess.check_output(["node", "--input-type=module", "-e", unpack,
-                                        fonts / "raleway-600-normal.woff2"], cwd=SKILL, timeout=30)
-        (cls.root / "narrow.ttf").write_bytes(font.replace("SemiBold".encode("utf-16be"), "Narrow  ".encode("utf-16be")))
+        font = SKILL / "styles/smooth-operator/fonts/Raleway-wght.ttf"
+        # One static WOFF2 and one variable TTF sharing a typographic
+        # family. Only the second face's subfamily indicates its width.
+        make = """import subset from 'subset-font'; import fs from 'node:fs';
+          process.stdout.write(await subset(fs.readFileSync(process.argv[1]), undefined,
+            {keepAllGlyphs:true, targetFormat:'woff2', variationAxes:{wght:400}}));"""
+        (cls.root / "regular.woff2").write_bytes(subprocess.check_output(
+            ["node", "--input-type=module", "-e", make, font], cwd=SKILL, timeout=30))
+        (cls.root / "wide.ttf").write_bytes(font.read_bytes().replace(
+            "Thin".encode("utf-16be"), "Wide".encode("utf-16be")))
         css = (SKILL / "runtime/deck-stage.css").read_text()
         js = (SKILL / "runtime/deck-stage.js").read_text()
         cls.source.write_text("""<!doctype html><html lang="en"><title>Weekly review</title>
           <meta charset="utf-8"><style>""" + css + """
           @font-face {font-family:Normal; src:url(regular.woff2)}
-          @font-face {font-family:Compact; src:url(narrow.ttf)}
+          @font-face {font-family:Expanded; src:url(wide.ttf)}
           .slide {padding:60px;font:42px/1.2 Normal;transition:none}
-          h1 {font:64px Compact} th, td {padding:12px}
+          h1 {font:64px Expanded} th, td {padding:12px}
           .floating tr {display:flex;position:absolute;align-items:start;gap:40px}
           .floating td:last-child {height:140px}
           </style><body data-web-slides-studio><main class="deck-viewport"><div class="deck-stage">
@@ -311,7 +311,7 @@ class NativeProducerIntegrationTests(unittest.TestCase):
     def test_editable_words_list_title_links_notes_image_and_fonts(self):
         self.assertEqual(self.summary, json.loads(self.report.read_text()))
         self.assertTrue(all(s["wordsChecked"] for s in self.summary["slides"]))
-        self.assertTrue(any("Narrow" in f["typeface"] for f in self.summary["fonts"]["embedded"]))
+        self.assertTrue(any("Wide" in f["typeface"] for f in self.summary["fonts"]["embedded"]))
         self.assertTrue((self.root / "icon.png").read_bytes() in self.parts.values())
         ns = inspection.NS
         for slide in self.slides:
@@ -484,7 +484,7 @@ class NativeProducerIntegrationTests(unittest.TestCase):
                 <p dir="rtl" style="width:300px">שלום עולם זהו טקסט בעברית שצריך לעבור שורה אחת לפחות</p>""",
              ["Internationalization representation", "שלום עולם"]),
             ("""<style>@layer fonts {
-                  @font-face {font-family:Split;src:url(narrow.ttf);unicode-range:U+0400-04FF}
+                  @font-face {font-family:Split;src:url(wide.ttf);unicode-range:U+0400-04FF}
                   @font-face {font-family:Split;src:url(regular.woff2);unicode-range:U+0000-00FF}
                 } #split {font-family:Split}</style>Direct text""", ["Direct text"]),
             ("""<p style="position:absolute;z-index:1;background:white;width:500px;height:300px">Paper</p>
@@ -585,7 +585,7 @@ class NativeProducerIntegrationTests(unittest.TestCase):
                 self.assertIsNotNone(merged[cell].find(f"a:{side}/a:noFill", ns))
             self.assertIsNone(slides[3].find(".//a:br", ns))
             face = slides[4].find(".//a:latin", ns).get("typeface")
-            self.assertTrue("Raleway" in face and "Narrow" not in face, face)
+            self.assertTrue("Raleway" in face and "Wide" not in face, face)
             self.assertIn(face, [f["typeface"] for f in report["fonts"]["embedded"]])
             drawing = "".join(slides[5].find("p:cSld/p:spTree", ns).itertext())
             self.assertLess(drawing.index("Paper"), drawing.index("Ink"))

@@ -1,0 +1,12 @@
+<!doctype html>
+<meta charset="utf-8"><title>Where to cut a photograph</title>
+<style>body{margin:24px;font:600 16px/20px sans-serif;display:flex;flex-wrap:wrap;gap:24px}section{width:560px}
+.a,.d{display:grid;grid-template-columns:44px 1fr;gap:4px;margin-top:12px;align-items:center}img{height:210px;display:block}svg{display:block;width:100%;height:52px}</style>
+<script>
+/* Shows the cloth each cut of a photograph would give, down the page and across it.
+   Open as cuts.html?../images/buns.jpg&../images/rye.jpg and copy the number you like into data-cut. */
+const cuts = [1, .95, .9, .85, .8, .7, .6, .5, .4, .3];
+const cloth = (src, c, down) => `<b>${c}</b><svg viewBox="${down ? `0 ${c * 1000 - 1} 1000 1` : `${c * 1000 - 1} 0 1 1000`}" preserveAspectRatio="none"><image href="${src}" width="1000" height="1000" preserveAspectRatio="none"/></svg>`;
+document.write(location.search.slice(1).split("&").filter(Boolean).map(decodeURIComponent).map(src => `<section>${src}<img src="${src}" alt="">
+<div class="d"><i>down</i><i></i>${cuts.map(c => cloth(src, c, true)).join("")}</div><div class="a"><i>across</i><i></i>${cuts.map(c => cloth(src, c, false)).join("")}</div></section>`).join(""));
+</script>

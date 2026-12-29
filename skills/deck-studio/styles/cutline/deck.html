@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alderwick Linen — Q2 2026 board review</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="runtime/deck-stage.css">
+<style>
+@font-face { font-family:Barlow; font-weight:400; src:url(fonts/Barlow-Regular.ttf) format("truetype") }
+@font-face { font-family:Barlow; font-weight:600; src:url(fonts/Barlow-SemiBold.ttf) format("truetype") }
+@font-face { font-family:"Barlow Condensed"; font-weight:500; src:url(fonts/BarlowCondensed-Medium.ttf) format("truetype") }
+:root {
+  --paper:#dce7fa; --ink:#171d2d; --flare:#ff5939; --rule:#9daac0;
+  --stage-bg:var(--ink); --slide-bg:var(--paper); --slide-fg:var(--ink);
+  --text:Barlow,sans-serif; --number:"Barlow Condensed",sans-serif;
+  --gut:72px; --body:42px; --label:34px; --fade:160ms;
+}
+.slide {font:400 var(--body)/1.16 var(--text); letter-spacing:-.02em; transition-duration:var(--fade); font-synthesis:none}
+h1,h2,p,figure,dl,dd {margin:0}
+h1,h2 {font-size:100px; line-height:1; font-weight:600; letter-spacing:-.049em}
+strong,b {font-weight:600}
+.display {font:500 140px/1 var(--number); letter-spacing:-.033em; white-space:nowrap}
+.position {position:absolute}
+.chart {position:absolute; display:block; inset:0}
+.sheet {width:100%; table-layout:fixed; border-spacing:0; border-collapse:collapse; text-align:right; font-variant-numeric:tabular-nums}
+.sheet th,.sheet td {padding:0 32px; font-weight:400; vertical-align:middle}
+.sheet th {font-weight:600}
+.sheet th:first-child {text-align:left; padding-left:var(--gut)}
+.sheet :is(th,td):last-child {padding-right:var(--gut)}
+.ink {background:var(--ink);color:var(--paper)}
+.flare {background:var(--flare);color:var(--ink)}
+.folio {position:absolute; right:44px; bottom:19px; font:500 35px/1 var(--number); letter-spacing:0}
+.bridge .folio,.cause .folio {color:var(--paper)}
+.scale {position:absolute; font-size:31px; font-weight:600; letter-spacing:-.01em}
+.open .scale {left:var(--gut); top:566px}
+.clock .scale {left:96px; top:391px}
+.vote .scale {right:var(--gut); top:599px}
+.key {position:absolute; right:var(--gut); display:flex; gap:47px; font-size:32px}
+.key span {display:flex; align-items:center; gap:14px}
+.key i {width:52px; height:28px; background:var(--ink); border:5px solid var(--ink)}
+.key span:last-child i {background:var(--paper)}
+.results .key {top:39px; right:285px}
+.bridge .key {top:172px}
+/* The first comparison. Set both ends of a shared horizontal scale, not a split layout. */
+.mast {display:flex; align-items:baseline; gap:40px; margin:51px var(--gut) 0; font-size:38px; letter-spacing:-.03em}
+.mast b {margin-right:auto; font-size:47px; letter-spacing:-.045em}
+.lead {font-size:124px; letter-spacing:-.045em; line-height:.97}
+.lead .first {left:68px; top:339px}
+.lead .last {left:1210px; top:753px; font-size:105px}
+.open .display {font-size:264px; line-height:1; letter-spacing:-.04em}
+.open .gain {left:1194px; top:259px; color:var(--paper)}
+.open .loss {right:826px; top:726px; color:var(--ink)}
+/* Results. The plan variance is plotted only for comparable units. */
+.results .well {position:absolute; left:448px; width:300px; inset-block:0; background:var(--ink)}
+.results .sheet {position:relative}
+.results thead tr {height:206px}
+.results thead th {font-size:35px; vertical-align:bottom; padding-bottom:30px}
+.results h2 {font-size:75px}
+.results thead .units {font-size:30px; font-weight:400; margin-top:12px}
+.results tbody tr {height:164px; border-top:2px solid var(--rule)}
+.results tbody th {font-size:45px; line-height:1.04; letter-spacing:-.035em}
+.results tbody td {font:500 62px/1 var(--number); letter-spacing:-.02em}
+.results .sheet tr>:nth-child(2) {background:var(--ink);color:var(--paper); padding-right:40px}
+.results tbody tr>:nth-child(2) {font-size:99px; letter-spacing:-.035em}
+.results .sheet tr>:nth-child(5) {padding-right:12px}
+.results tbody tr:last-child {border-block:3px solid var(--ink)}
+.results tbody tr:nth-child(3)>:nth-child(2) {color:var(--flare)}
+.results .note {display:flex; justify-content:space-between; align-items:center; position:absolute; top:864px; bottom:0; left:var(--gut);right:var(--gut); font-size:36px}
+.results .note p:last-child {width:1060px; font-size:41px}
+.results .plots {position:absolute; top:206px; left:1384px}
+.results .reference {position:absolute; bottom:904px; width:100px; text-align:center; font-size:30px}
+.results .sheet tr>:last-child {border-left:2px solid var(--rule); padding-left:12px; white-space:nowrap}
+/* Operating profit reconciliation. */
+.bridge h2 {position:absolute; left:68px; top:50px; font-size:92px}
+.bridge .units {top:169px; left:var(--gut); font-size:36px}
+.waterfall {position:absolute; left:0; right:0; bottom:0; height:1080px; display:flex}
+.waterfall>div {position:relative; flex:1; min-width:0; text-align:center}
+.waterfall p {position:absolute; width:100%; font-size:33px; line-height:1.06; font-weight:600}
+.waterfall .display {display:block; font-size:97px; letter-spacing:-.035em}
+.waterfall .total {color:var(--paper)}
+.bridge .gap {position:absolute; left:390px; display:flex; gap:25px; align-items:center; height:158px}
+.bridge .gap .display {font-size:118px}
+.bridge .gap p {line-height:1.04; font-size:37px}
+.bridge .gap b {display:block}
+.bridge .gap .scale {position:static; margin-left:39px}
+.bridge .zero {position:absolute; left:var(--gut); font:500 48px/1 var(--number)}
+/* Dispatch: the boundary is the new departure, one notch is one minute. */
+.cause article {position:absolute;top:62px;left:var(--gut);width:768px}
+.cause h2 {font-size:106px; line-height:.97; margin-bottom:84px}
+.cause p {margin-top:42px;width:715px;font-size:45px;line-height:1.17;text-wrap:pretty}
+.clock {position:absolute;inset:0 0 0 938px}
+.clock .reading {position:absolute; left:96px; right:62px; display:flex; align-items:baseline; justify-content:space-between; font-size:42px}
+.clock .display {font-size:234px; letter-spacing:-.04em}
+.clock .departure {bottom:765px}
+.clock .ready {bottom:325px; color:var(--flare)}
+.clock .old {bottom:88px; color:var(--paper); font-size:40px}
+.clock .old .display {font-size:78px}
+/* Detailed P&L. */
+.detail h2 {position:absolute; top:46px; left:69px; font-size:78px}
+.detail .sheet {position:absolute; top:192px; font-size:40px; line-height:1; letter-spacing:-.02em}
+.detail .sheet th,.detail .sheet td {height:74px}
+.detail .sheet thead th {font-size:32px; height:66px}
+.detail tbody th {font-weight:400}
+.detail tbody tr {border-top:1.5px solid var(--rule)}
+.detail .sheet tr>:nth-child(5) {background:var(--ink); color:var(--paper); font-weight:600}
+.detail .sheet tr:is(:first-child,:nth-last-child(-n+2))>* {font-weight:600}
+.detail tbody tr:is(:first-child,:nth-last-child(2)) {border-top:3px solid var(--ink)}
+.detail tbody tr:last-child {border-top:3px solid var(--ink)}
+.detail tbody tr:last-child>* {height:90px; font-size:46px}
+.detail tbody tr:nth-child(8)>:nth-child(4),.detail tbody tr:last-child>:nth-child(4) {background:var(--flare); font-weight:600}
+.detail .band {position:absolute; width:230px; left:1130px; top:192px; bottom:0; background:var(--ink)}
+/* Renewal rates. The cut is the plan; widths are equal, heights are percentage points. */
+.sites {background:var(--paper)}
+.sites header {position:absolute; inset:0 0 auto; height:553px; padding:48px var(--gut)}
+.sites h2 {font-size:82px; line-height:1.04}
+.sites header p {margin-top:19px; font-size:42px}
+.sites .plan {position:absolute; left:var(--gut); top:437px}
+.sites .plan .display {display:block; font-size:100px; color:var(--paper)}
+.sites .plan p {margin-top:33px;font-size:33px; font-weight:600;line-height:1.04}
+.sites .measure {position:absolute; left:var(--gut); top:292px; font-size:35px; color:var(--paper)}
+.sites figure {position:absolute; inset:0 0 0 288px; display:flex}
+.site {flex:1; position:relative; min-width:0; text-align:center}
+.site .name {position:absolute; bottom:800px; width:100%; padding-inline:5px; font-size:34px; line-height:1.01; font-weight:600; color:var(--paper); text-wrap:balance}
+.site .count {position:absolute; width:100%; top:285px; font:500 49px/1 var(--number); color:var(--paper)}
+.site .bar {position:absolute; left:2px; right:2px; background:var(--ink)}
+.site .display {position:absolute; width:100%; font-size:72px}
+.site.above .display {color:var(--paper)}
+.site.above .bar {background:var(--paper)}
+.site.exception .bar {background:var(--flare)}
+.sites article {position:absolute; left:900px; top:760px; width:925px; font-size:45px; line-height:1.13}
+.sites article b {font-size:61px; line-height:1.05; letter-spacing:-.03em}
+.sites article p {margin-top:22px; font-size:40px}
+/* Decisions have an owner and a date. */
+.work h2 {font-size:93px; line-height:1.01}
+.work header {display:flex; align-items:end; justify-content:space-between; padding:56px var(--gut) 60px}
+.work header p {width:535px; font-size:38px; line-height:1.16}
+.work .task {display:grid; grid-template-columns:458px 855px 1fr; min-height:229px; align-items:center; border-top:2px solid var(--ink)}
+.work .task .display {padding-left:var(--gut);font-size:105px}
+.work .task p {padding:28px 70px 31px 18px; text-wrap:pretty; font-size:40px; line-height:1.14}
+.work .owner {padding-left:0; font-size:39px; line-height:1.2}
+.work .owner b {display:block}
+.work .test {min-height:274px}
+.work .test .display {font-size:88px; color:var(--flare)}
+/* Break-even threshold. */
+.vote header {position:absolute; left:67px; top:56px; right:var(--gut); display:flex; justify-content:space-between}
+.vote h2 {font-size:114px; line-height:.98}
+.vote header p {width:765px; font-size:44px; margin-top:18px; line-height:1.14}
+.vote .price {position:absolute; left:55px; top:318px; font-size:292px}
+.vote .math {position:absolute; left:1083px; top:400px; width:756px; font-size:44px; line-height:1.14}
+.vote .point {position:absolute; top:715px; left:70px; color:var(--paper); display:flex; align-items:baseline; gap:46px}
+.vote .point .display {font-size:173px}
+.vote .point p {font-size:51px; font-weight:600; letter-spacing:-.03em}
+.vote .saved {position:absolute;top:788px; right:0; width:209px; text-align:center; font-size:35px; font-weight:600}
+.vote .saved .display {display:block; font-size:98px; margin-bottom:6px}
+.vote .gate {position:absolute; top:932px; left:var(--gut); width:1535px; font-size:36px; line-height:1.12; color:var(--paper)}
+</style>
+</head>
+<body data-web-slides-studio>
+<div class="deck-viewport">
+<main class="deck-stage" aria-live="polite">
+<section class="slide active open" data-title="Alderwick Linen — Q2 2026">
+  <!-- One scale across the page: £1k = 3.2px, a notch = £30k; plan at x=1152. -->
+  <svg class="chart" width="1920" height="1080" role="img" aria-label="Revenue finished £240,000 above plan. Operating profit was £360,000 below it.">
+    <rect x="1152" y="188" width="768" height="446" fill="var(--ink)"/>
+    <rect y="634" width="1152" height="446" fill="var(--flare)"/>
+    <path d="M0 634H1920" stroke="var(--ink)" stroke-width="3"/>
+    <path d="M1152 188V1080" stroke="var(--ink)" stroke-width="3"/>
+    <g data-ticks="12" data-major="4" data-start="0" data-step="96" data-base="634" data-depth="29" stroke="var(--ink)" stroke-width="3"></g>
+    <g data-ticks="8" data-major="4" data-start="1152" data-step="96" data-base="634" data-depth="-29" stroke="var(--paper)" stroke-width="3"></g>
+  </svg>
+  <div class="mast position" style="inset:0 0 auto"><b>Alderwick Linen</b><span>Q2 2026</span><span>Board review, 8 July</span></div>
+  <h1 class="lead"><span class="position first">Revenue beat plan,</span> <span class="position last">but operating<br>profit fell short.</span></h1>
+  <div class="display position gain">+£240k</div>
+  <div class="display position loss">−£360k</div>
+  <div class="scale">£30k per notch</div>
+  <span class="folio">01</span>
+</section>
+
+<section class="slide results" data-title="Actuals, plan and last year">
+  <div class="well"></div>
+  <table class="sheet" aria-label="Quarterly performance in thousands of pounds; hotel retention in per cent.">
+    <colgroup><col style="width:448px"><col style="width:300px"><col style="width:207px"><col style="width:207px"><col style="width:200px"><col style="width:310px"><col style="width:248px"></colgroup>
+    <thead><tr>
+      <th><h2>Q2 results</h2><p class="units">£ thousands</p></th>
+      <th>Q2 2026</th><th>Plan</th><th>Q2 2025</th><th>vs plan</th><th aria-label="Variance in pounds"></th><th>vs 2025</th>
+    </tr></thead>
+    <tbody>
+      <tr><th>Revenue</th><td>9,240</td><td>9,000</td><td>8,400</td><td>+240</td><td></td><td>+840</td></tr>
+      <tr data-cost><th>Operating costs</th><td>8,520</td><td>7,920</td><td>7,500</td><td>+600</td><td></td><td>+1,020</td></tr>
+      <tr><th>Operating profit</th><td>720</td><td>1,080</td><td>900</td><td>−360</td><td></td><td>−180</td></tr>
+      <tr><th>Hotel retention</th><td>89%</td><td>95%</td><td>92%</td><td>−6 pts</td><td></td><td>−3 pts</td></tr>
+    </tbody>
+  </table>
+  <svg class="plots" width="266" height="492" role="img" aria-label="Differences from plan for the three money rows, on one scale."></svg>
+  <div class="reference">0</div>
+  <div class="key"><span><i></i>Adds to profit</span><span><i></i>Cuts profit</span></div>
+  <div class="note"><p><b>178 of 200</b> hotels<br>renewed. We had<br>planned on <b>190</b>.</p><p>Year on year, revenue grew <b>10%</b> and costs rose <b>13.6%</b>.<br>Operating profit fell <b>20%</b>.</p></div>
+  <span class="folio">02</span>
+</section>
+
+<section class="slide bridge" data-title="Operating profit bridge">
+  <h2>Courier trips wiped out a £120k lead over plan.</h2>
+  <p class="position units">Q2 operating profit, £ thousands</p>
+  <div class="key"><span><i></i>Adds to profit</span><span><i></i>Cuts profit</span></div>
+  <svg class="chart" width="1920" height="1080" role="img" aria-label="Starting at £1,080k, revenue and normal costs brought profit to £1,200k before £480k in courier trips reduced it to £720k."></svg>
+  <div class="waterfall">
+    <div><p>Plan<span class="display">1,080</span></p></div>
+    <div><p>More revenue<span class="display">+240</span></p></div>
+    <div><p>Extra washing<span class="display">−180</span></p></div>
+    <div><p>Route savings<span class="display">+60</span></p></div>
+    <div class="exception"><p>Courier trips<span class="display">−480</span></p></div>
+    <div><p>Actual<span class="display">720</span></p></div>
+  </div>
+  <div class="gap"><span class="display">360</span><p><b>below plan</b></p><span class="scale">£30k per notch</span></div>
+  <span class="folio">03</span>
+</section>
+
+<section class="slide cause" data-title="The missing twenty minutes">
+  <article>
+    <h2>The towels<br>missed the van<br>by 20 minutes.</h2>
+    <p>We moved the vans half an hour earlier at two depots to reach new hotels by seven. We left the dryers on the old schedule.</p>
+    <p>The sheets went out on time. The towels followed by courier. At £200 each, 2,400 courier trips cost us <b>£480,000</b> in Q2.</p>
+  </article>
+  <figure class="clock ink">
+    <!-- A minute runs 22px down the page, from 05:30 at y=350 to 06:00 at y=1010. -->
+    <svg class="chart" width="982" height="1080" role="img" aria-label="Towels ready 20 minutes after the new departure, 10 minutes before the old one.">
+      <rect width="982" height="350" fill="var(--flare)"/>
+      <path d="M0 790H982" stroke="var(--flare)" stroke-width="4"/>
+      <path d="M0 1010H982" stroke="var(--paper)" stroke-width="3"/>
+      <g data-ticks="20" data-start="350" data-step="22" data-base="0" data-depth="28" data-vertical stroke="var(--flare)" stroke-width="3"></g>
+      <g data-ticks="10" data-start="790" data-step="22" data-base="0" data-depth="28" data-vertical stroke="var(--paper)" stroke-width="3"></g>
+    </svg>
+    <div class="reading departure" style="color:var(--ink)"><span class="display">05:30</span>Vans leave</div>
+    <div class="scale">1 minute per notch</div>
+    <div class="reading ready"><span class="display">05:50</span>Towels ready</div>
+    <div class="reading old"><span class="display">06:00</span>Old departure</div>
+  </figure>
+  <span class="folio">04</span>
+</section>
+
+<section class="slide detail" data-title="April to June operating accounts">
+  <h2>In June, courier trips cost more than operating profit.</h2>
+  <div class="band"></div>
+  <table class="sheet" aria-label="Q2 2026 operating results by month in thousands of pounds">
+    <colgroup><col style="width:470px"><col style="width:220px"><col style="width:220px"><col style="width:220px"><col style="width:230px"><col style="width:235px"><col style="width:325px"></colgroup>
+    <thead><tr><th>£ thousands</th><th>April</th><th>May</th><th>June</th><th>Q2 2026</th><th>Q2 plan</th><th>vs plan</th></tr></thead>
+    <tbody>
+      <tr><th>Revenue</th><td>3,020</td><td>3,080</td><td>3,140</td><td>9,240</td><td>9,000</td><td>+240</td></tr>
+      <tr><th>Laundry wages</th><td>990</td><td>1,000</td><td>1,030</td><td>3,020</td><td>2,940</td><td>+80</td></tr>
+      <tr><th>Water and power</th><td>300</td><td>325</td><td>335</td><td>960</td><td>900</td><td>+60</td></tr>
+      <tr><th>Wash supplies</th><td>320</td><td>330</td><td>350</td><td>1,000</td><td>960</td><td>+40</td></tr>
+      <tr><th>Linen replacement</th><td>190</td><td>210</td><td>200</td><td>600</td><td>600</td><td>0</td></tr>
+      <tr><th>Regular deliveries</th><td>460</td><td>460</td><td>460</td><td>1,380</td><td>1,440</td><td>−60</td></tr>
+      <tr><th>Other costs</th><td>360</td><td>360</td><td>360</td><td>1,080</td><td>1,080</td><td>0</td></tr>
+      <tr><th>Courier trips</th><td>100</td><td>160</td><td>220</td><td>480</td><td>0</td><td>+480</td></tr>
+      <tr><th>Operating costs</th><td>2,720</td><td>2,845</td><td>2,955</td><td>8,520</td><td>7,920</td><td>+600</td></tr>
+      <tr><th>Operating profit</th><td>300</td><td>235</td><td>185</td><td>720</td><td>1,080</td><td>−360</td></tr>
+    </tbody>
+  </table>
+  <span class="folio">05</span>
+</section>
+
+<section class="slide sites" data-title="Hotel renewals by depot">
+  <header class="ink">
+    <h2>Where vans left earlier, 75% of hotels renewed.</h2>
+    <p>West Dene and King’s Ferry kept 45 of 60 hotels. The other six kept 133 of 140, exactly on plan.</p>
+  </header>
+  <div class="measure">Renewed</div>
+  <div class="plan"><span class="display">95%</span><p>Renewal plan</p></div>
+  <figure aria-label="Share of hotels due to renew that did so, compared with our 95% plan. Orange marks the two depots with earlier departures.">
+    <div class="site exception"><div class="name">West Dene</div><div class="count">22 of 30</div></div>
+    <div class="site exception"><div class="name">King’s Ferry</div><div class="count">23 of 30</div></div>
+    <div class="site"><div class="name">Haven</div><div class="count">18 of 20</div></div>
+    <div class="site"><div class="name">Bridge End</div><div class="count">24 of 26</div></div>
+    <div class="site"><div class="name">Grove</div><div class="count">21 of 22</div></div>
+    <div class="site"><div class="name">East Market</div><div class="count">23 of 24</div></div>
+    <div class="site"><div class="name">New Cut</div><div class="count">27 of 28</div></div>
+    <div class="site"><div class="name">Whetstone</div><div class="count">20 of 20</div></div>
+  </figure>
+  <article>
+    <b>14 of the 22 hotels we lost cited<br>separate courier trips for towels.</b>
+    <p>Seven at each of the two depots with earlier vans.</p>
+  </article>
+  <span class="folio">06</span>
+</section>
+
+<section class="slide work" data-title="Q3 test at West Dene and King’s Ferry">
+  <header>
+    <h2>Keep the vans at 05:30.<br>Have towels ready by 05:20.</h2>
+    <p>Proposed 30-day trial at<br>West Dene and King’s Ferry</p>
+  </header>
+  <div class="task">
+    <div class="display">10 July</div>
+    <p>Agree the rota with both crews. In June, 94% of orders arrived complete by 07:00. That’s our minimum.</p>
+    <div class="owner"><b>Orla Venn</b>Operations</div>
+  </div>
+  <div class="task test ink">
+    <div class="display">13 July<br>to 11 August</div>
+    <p>Start the towel crews 30 minutes earlier. Log every courier trip and check when each hotel gets its full order.</p>
+    <div class="owner"><b>Kit Albury</b>Dispatch</div>
+  </div>
+  <div class="task">
+    <div class="display">12 August</div>
+    <p>Report courier savings after shift premiums. Compare service with June and adjust for changes in order volume.</p>
+    <div class="owner"><b>Ruth Elwick</b>Finance</div>
+  </div>
+  <span class="folio">07</span>
+</section>
+
+<section class="slide vote flare" data-title="Board decision on a £24,000 trial">
+  <svg class="chart" width="1920" height="1080" role="img" aria-label="Of June’s 1,100 courier trips, 120 must be avoided for the trial to cover its cost.">
+    <!-- A strip of 1,100 trips: 980 paid for and 120 saved. Notches every 100 trips. -->
+    <rect x="0" y="669" width="1710.54545" height="411" fill="var(--ink)"/>
+    <path d="M1710.54545 669H1920" stroke="var(--ink)" stroke-width="3"/>
+    <g data-ticks="11" data-step="174.54545" data-start="0" data-depth="25" data-base="669" data-cut="1710.54545" stroke="var(--paper)" stroke-width="4"></g>
+  </svg>
+  <header>
+    <h2>Approve 30 days<br>of earlier shifts?</h2>
+    <p>Each of the two depots would pay £400 a day in shift premiums. Today, we pay £200 each time we send a courier.</p>
+  </header>
+  <div class="price display">£24,000</div>
+  <p class="math">Four fewer trips a day cover the premium. Over 30 days, that’s <b>120</b> of June’s <b>1,100</b> courier trips.</p>
+  <div class="scale">100 trips per notch</div>
+  <div class="point"><span class="display">980</span><p>courier trips at break-even</p></div>
+  <div class="saved"><span class="display">120</span>avoided</div>
+  <p class="gate">At June’s volume, extend only below 980 trips with at least 94% of orders delivered in full by 07:00.</p>
+  <span class="folio">08</span>
+</section>
+</main></div>
+<script>
+function number(cell) {
+  return Number(cell.textContent.replaceAll(',', '').replace('−', '-'));
+}
+function rect(x,y,width,height,colour) {
+  return '<rect x="'+x+'" y="'+y+'" width="'+width+'" height="'+height+'" fill="var(--'+colour+')"/>'
+}
+// Draw the outline inside the data bounds, even for a very small amount.
+function movement(x,y,width,height,colour,change) {
+  const box = rect(x,y,width,height,colour);
+  if (change>=0) return box;
+  const edge = Math.min(20,width*.16,height*.16);
+  return box + rect(x+edge,y+edge,width-2*edge,height-2*edge,'paper');
+}
+// Tick zero and the far edge are already supplied by the fields.
+for (const g of document.querySelectorAll('g[data-ticks]')) {
+  const d = g.dataset;
+  for (let i=1; i<Number(d.ticks); ++i) {
+    const pos = Number(d.start) + i * Number(d.step);
+    const length = Number(d.depth) * (i % Number(d.major || 5) === 0 ? 2 : 1);
+    const path = d.vertical === undefined ? 'M'+pos+' '+d.base+'v'+length : 'M'+d.base+' '+pos+'h'+length;
+    const stroke = pos > Number(d.cut) ? ' stroke="var(--ink)"' : '';
+    g.insertAdjacentHTML('beforeend', '<path d="'+path+'"'+stroke+'/>');
+  }
+}
+// Actual minus plan. Zero can move when the signs change, but never leaves the plot.
+function drawResults() {
+  const rows = [...document.querySelectorAll('.results tbody tr')].slice(0,3);
+  const delta = rows.map(r => number(r.cells[1]) - number(r.cells[2]));
+  const low = Math.min(0,...delta), high = Math.max(0,...delta);
+  const scale = 258 / (high - low || 1), zero = 4 - low * scale;
+  let bars = rect(zero-1,0,2,492,'ink');
+  delta.forEach((value,i) => {
+    const impact = rows[i].hasAttribute('data-cost') ? -value : value;
+    bars += movement(zero+Math.min(0,value)*scale, i*164+50, Math.abs(value)*scale,64,i===2?'flare':'ink',impact);
+  });
+  document.querySelector('.plots').innerHTML = bars;
+  document.querySelector('.reference').style.left = 1384+zero-50+'px';
+}
+drawResults();
+
+// Full-width bridge. Each intermediate step starts at the preceding closing balance.
+function drawBridge() {
+  const columns = [...document.querySelectorAll('.waterfall>div')];
+  const values = columns.map(c => number(c.querySelector('.display')));
+  let balance = 0;
+  const bars = values.map((value,i) => {
+    const start = i === columns.length-1 ? 0 : balance;
+    balance = start + value;
+    return {start, end:balance};
+  });
+  const extents = bars.flatMap(b => [b.start,b.end]);
+  const low = Math.min(...extents), high = Math.max(...extents);
+  const y = v => 1080 - (v-low)*674/(high-low || 1);
+  const width = 1920 / bars.length;
+  let plot = '';
+  bars.forEach(({start,end},i) => {
+    const top = y(Math.max(start,end)), bottom = y(Math.min(start,end));
+    const total = i===0 || i===bars.length-1;
+    const colour = columns[i].classList.contains('exception') ? 'flare' : 'ink';
+    const x = i*width;
+    const gutter = 9;
+    plot += movement(x+(i?gutter:0),top,width-(total?gutter:gutter*2),bottom-top,colour,total ? 0 : end-start);
+    if(i<bars.length-1) plot += rect(x+width-gutter,y(end)-1.5,2*gutter,3,'ink');
+    const label = columns[i].querySelector('p');
+    if ((total || colour==='flare') && bottom-top > 190) {
+      label.style.top = (total ? top+25 : (top+bottom-134)/2)+'px';
+      if (colour==='ink') label.className = 'total';
+    } else {
+      label.style.bottom = 1080-top+22+'px';
+    }
+  });
+  // Only draw the interval where it clears the intermediate steps.
+  const a = y(values[0]), b = y(values.at(-1));
+  const top = Math.min(a,b), gap = Math.abs(b-a);
+  const note = document.querySelector('.bridge .gap');
+  if (note && bars.length===6 && gap>=160 && Math.min(...bars.slice(1,4).map(s => s.end)) >= values[0] && b>a) {
+    plot += rect(width-9,a,width*3+18,2,'rule');
+    plot += rect(width-9,b-2,width*3+18,2,'rule');
+    for(let i=1;i<12;i++)
+      plot += rect(width-9,top+i*gap/12-1.5,i%4===0 ? 50:24,3,'ink');
+    note.style.top = top+gap/2-79+'px';
+  } else {
+    // When the interval won't take a label, leave the signed end values to do the work.
+    note?.remove();
+  }
+  plot += rect(0,Math.min(1077,y(0)),1920,3,'ink');
+  if (low<0 && high>0) {
+    const zero = document.createElement('div');
+    zero.className = 'zero';
+    zero.textContent = '0';
+    zero.style.top = y(0)+8+'px';
+    document.querySelector('.bridge').append(zero);
+  }
+  document.querySelector('.bridge .chart').innerHTML = plot;
+}
+drawBridge();
+
+// Each rate is measured from the plan, without rounding until we set the label.
+function drawSites() {
+  const cutoff = document.querySelector('.sites header').offsetHeight;
+  const target = parseFloat(document.querySelector('.plan .display').textContent);
+  const sites = [...document.querySelectorAll('.site')];
+  const rates = sites.map(site => {
+    const [renewed,due] = site.querySelector('.count').textContent.split(' of ').map(Number);
+    return 100 * renewed/due;
+  });
+  const points = rates.map(r => r-target);
+  // Reserve the bottom right for the finding and the top for names and counts.
+  const scale = Math.min(370/Math.max(1,...points.map(d => -d)),
+    121/Math.max(1,...points), 94/Math.max(1,...points.slice(Math.floor(sites.length*3/8)).map(d => -d)));
+  sites.forEach((site,i) => {
+    const distance = points[i]*scale;
+    const edge = cutoff-distance;
+    site.classList.toggle('above',distance>0);
+    const label = distance>0 ? 'bottom:'+(1080-edge+10) : 'top:'+(edge+10);
+    site.insertAdjacentHTML('beforeend',
+      '<div class="bar" style="top:'+Math.min(cutoff,edge)+'px;height:'+Math.abs(distance)+'px"></div>'+
+      '<div class="display" style="'+label+'px">'+Number(rates[i].toFixed(1))+'%</div>');
+  });
+}
+drawSites();
+</script>
+<script src="runtime/deck-stage.js"></script>
+</body></html>

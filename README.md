@@ -2,170 +2,80 @@
 
 # Deck Studio
 
-Turn an idea, notes or an existing deck into a presentation an audience can
-follow, read and use. Deck Studio helps an agent shape the argument, take a
-visual direction from the subject, produce HTML, PDF and native editable
-PowerPoint, and inspect every rendered slide. **Decks emits all three
-formats**, without requiring an extra PowerPoint request.
-A finished local deck is a complete result; hosting is optional.
+Give your agent notes, a document or an old deck, and get back a presentation
+people can follow, read and use. Deck Studio works out what the audience needs
+to understand or decide, takes the look from the subject instead of a template,
+builds the slides, looks at every one and repairs what's wrong before you see
+it.
 
-> Turn these notes into a decision deck for leadership. Resolve what is missing,
-> build it, and give me the checked local deck. Do not publish it.
+![Nine slides from nine decks that look nothing alike: a boat full of tulip heads, a suitcase in an airport scanner, a flooded street as an engraving, a quarterly review in flat colors, an orange behind ribbed glass, a night market as a cut-paper poster, two ships at their load lines, a bus driver's eyes in her mirror, and foam numbers cut from a calendar.](docs/images/decks.jpg)
 
-Start with rough notes, approved content or a deck to revise. The package
-includes 56 visual systems, from compact style recipes to developed layouts,
-and a fixed-stage HTML runtime with keyboard and touch navigation.
+You get the same deck three ways:
 
-**One deck, three deliverables.** HTML decks scale uniformly to the screen;
-they do not reflow into a mobile reading layout. PDF pages are slide images,
-not searchable text, editable slides or a semantically accessible document.
-Native PowerPoint uses editable text, shapes, tables and charts, rather than
-slide screenshots. It is authored directly, not converted from arbitrary HTML.
-Other document and accessibility needs still route to their proper artifact tool.
+- **HTML** to present from: full screen, with keys, a clicker or touch.
+- **PowerPoint** to edit and pass on: real text, tables and shapes, looking like
+  the slides on screen.
+- **PDF** to send or print.
 
-**One meaning source, format-specific composition.** HTML and PPTX compositions share the approved
-meaning source; each format has its own layout and acceptance. A PPTX file does
-not prove that its HTML companion matches, or vice versa. The 56 visual systems
-are composition resources, not a claim that every design is a prebuilt PowerPoint
-template.
+It runs in Codex and Claude Code, on macOS and Linux. The deck is made on your
+computer and stays there unless you ask to publish it.
 
-## Install and prepare the producer
+## Install
 
-Install `deck-studio@tiziano-ai` from the shared
-[Tiziano AI plugin catalog](https://github.com/Tiziano-AI/plugins) with
-[Codex](docs/DISTRIBUTION.md#codex) or [Claude Code](docs/DISTRIBUTION.md#claude-code).
-Installing the plugin does not start a service, publish a deck or create a
-hosted account. Before [updating](docs/DISTRIBUTION.md#update-or-remove-one-installation),
-check the other installations: a Codex marketplace refresh can reinstall other
-plugins and discard Deck Studio's prepared runtime even at the same version.
+You need Node.js 24.x (24.24.0+) or 26.x (26.15.1+), Python 3.9+ and Git; to
+check the PowerPoint, also LibreOffice and Poppler.
 
-Local production requires a local executor, Node.js 24.x (24.24.0+) or 26.x
-(26.15.1+), npm and Python 3.9+. Producer qualification ran with Node 24.24.0
-and 26.15.1 on macOS arm64; setup rejects unpatched releases on either admitted
-line. Windows is not a qualified producer platform. Rendering uses exact package-owned Chrome for Testing
-160.0.8195.19, acquired explicitly with reviewed official metadata rather than
-Playwright's own bundled browser.
-Run from the selected installation's `skills/deck-studio` directory. Preparing
-a source checkout instead works only for production from that checkout.
+**Claude Code**
 
 ```bash
-node scripts/setup_runtime.mjs --check
+claude plugin marketplace add Tiziano-AI/plugins --scope user
+claude plugin install deck-studio@tiziano-ai --scope user
 ```
 
-Only for `runtime_missing` or `runtime_outdated`, run
-`node scripts/setup_runtime.mjs --install` to download the locked npm packages
-and Chrome into that installation. For other results, see
-[runtime checks and recovery](docs/DISTRIBUTION.md#prepare-the-selected-package).
-
-Native PPTX generation uses the same package's locked PptxGenJS dependency.
-Rendering its output also requires an available LibreOffice and Poppler
-(`soffice`, `pdftoppm`, `pdffonts`); setup does not install these system applications.
-Follow the [native PowerPoint guide](skills/deck-studio/references/native-pptx.md)
-for authoring, font requirements and inspection.
-
-Refresh the host's plugin discovery and start a new chat. Recheck the selected
-package with `--check` after the host initializes. Invoke
-`$deck-studio:deck-studio` in Codex or `/deck-studio:deck-studio` in Claude Code,
-then describe the audience, the result you want and the material you have.
-
-## Produce and inspect
-
-The skill carries the work from audience, argument and evidence through visual
-composition and inspection. You do not need to choose a template or complete a
-questionnaire before asking for a deck. It asks only for missing decisions that
-change the result.
-
-For direct script use, follow the [packaged skill](skills/deck-studio/SKILL.md)
-and [rendered QA guide](skills/deck-studio/references/rendered-qa.md).
-
-From the deck folder, set `S` to the skill's scripts directory:
+**Codex**
 
 ```bash
-S="/absolute/installed/package/skills/deck-studio/scripts"
-python3 "$S/validate_deck.py" deck.html
-node "$S/render_qa.mjs" deck.html --out proof
-# Inspect every slide, reading size and navigation; record the actual review.
-python3 "$S/validate_visual_review.py" proof/visual-review.json \
-  --report proof/report.json --deck deck.html
-node "$S/export_pdf.mjs" deck.html deck.pdf --proof proof/pdf-report.json
+codex plugin marketplace add Tiziano-AI/plugins
+codex plugin add deck-studio@tiziano-ai --json
 ```
 
-Mechanical checks do not establish good communication or visual acceptance.
-Changed HTML, resources, screenshots or PDF invalidate the proof they affect.
-Keep review records outside the audience's slides.
+Then start a new chat and ask:
 
-## Optional library
+> Turn these notes into a deck for our leadership meeting on Thursday. They have
+> to choose between the two suppliers.
 
-The gateway gives audiences a public gallery and, optionally, a collection
-opened with an access key. Agents manage releases, public visibility, keys and
-assignments through the CLI/API. There is no web admin console or slide editor.
+The first deck takes longer to start, because it downloads its own browser. Say
+who the deck is for, what should happen afterwards, and whether you'll present
+it or send it. You don't have to choose a template or fill in a brief; it asks
+only when an answer would change the deck. If something fails,
+[the install guide](docs/DISTRIBUTION.md) explains each message.
 
-Hosted deck links open a presentation-first viewer: slides fill the viewport,
-and the existing auto-hiding bottom control pill includes a home icon for
-**Back to collection** (shortcut **B**), or **Back to public decks** for a public
-gallery entry. The refresh icon restarts at slide one (shortcut **R**); arrows
-and slide count remain together in the same pill. The gateway supplies the
-return control, including for existing releases; authors do not add it to
-their slides. Share the canonical `/decks/<deck_id>/<release_id>/` viewer URL.
-The explicit `deck.html` path remains the unchanged standalone presentation,
-with slide navigation but no collection return control or shortcut.
+## Good to know
 
-The collection page uses the viewing key's stored label as its heading and
-browser title, rather than a fixed generic name.
+- Slides keep their shape and scale to the screen. On a phone they get small;
+  they don't rearrange themselves.
+- PDF pages are pictures: their text can't be searched or read by a screen
+  reader.
+- It makes new decks and revises its own. To edit an existing PowerPoint and keep
+  its masters or animations, use a PowerPoint tool.
+- Its instructions are to name what your evidence doesn't show, never to invent
+  a number for it. You know the subject: check the facts before you present.
 
-A deck may be public, assigned to several keys, both, or neither. Selecting a
-new deck starts private and unassigned; selecting a later release of an existing
-deck preserves its public flag and assignments. Inspect that audience before
-replacing a selected release. A keyed collection does not automatically merge
-public decks; they remain separately available. An owner viewer can read all
-selected decks but cannot administer them. Viewer keys are bearer secrets, not
-verified identities: recipients can forward them, and revocation cannot recall
-downloaded copies.
+## Share decks from your own gallery
 
-Self-hosting requires **Node.js 26.x, at least 26.15.1, and Python 3.9+**, an
-external artifact library, a separate SQLite policy file and an independent
-management bearer. Production also needs HTTPS, durable storage and a single
-gateway writer. Only trusted operators may publish: deck HTML is active
-same-origin content, not sandboxed uploads from untrusted authors.
+If you want links instead of files, you can host the gallery that comes with it:
+a public page, and private collections that open with a key. Your agent
+publishes a deck, decides with you who sees it, and can close it again. A key
+can be forwarded, and a downloaded copy can't be taken back. Hosting is optional
+and entirely yours: [set it up](docs/HOSTED_DEPLOYMENT.md), then
+[publish](skills/deck-studio/references/publishing.md).
 
-Start with the [publishing guide](skills/deck-studio/references/publishing.md)
-for release packaging and audience commands. It requires a committed source
-checkout and library-specific render/PDF proof; a local render alone does not
-qualify a release for hosting. [Hosted deployment](docs/HOSTED_DEPLOYMENT.md)
-covers the gateway image and storage. [Architecture](ARCH.md) explains the
-release and access boundaries.
+## Look inside
 
-## Development
+[The skill](skills/deck-studio/SKILL.md) is what your agent reads.
+[ARCH.md](ARCH.md) explains how the parts fit and why, [AGENTS.md](AGENTS.md) how
+to change them, and [PLAN.md](PLAN.md) what is still to come.
 
-Every gate below runs on either supported Node line except the gateway suite,
-`npm test --prefix publisher/static-server`, which needs Node.js 26.x, 26.15.1
-or later.
-
-```bash
-python3 scripts/validate_product.py
-python3 -m unittest scripts/test_validate_product.py scripts/test_validate_deck.py scripts/test_release_admission.py scripts/test_packaging_atomic.py
-python3 -m unittest skills/deck-studio/scripts/test_template_index.py
-node --test scripts/test_setup_runtime.mjs
-npm test --prefix publisher/static-server
-# After preparing the selected producer package:
-export DECKS_TEST_SKILL_ROOT=/absolute/prepared/deck-studio
-python3 -m unittest scripts/test_proof_identity.py
-DECKS_TEST_NATIVE_PPTX=1 DECKS_TEST_NATIVE_RENDER=1 python3 -m unittest scripts/test_pptx_producer.py
-node --test scripts/test_runtime.mjs
-node --test scripts/test_delivery_profile.mjs scripts/test_delivery_gateway.mjs scripts/test_viewer_gateway.mjs
-git diff --check
-```
-
-`DECKS_TEST_SKILL_ROOT` selects the complete prepared producer for these
-acceptance tests. `DECKS_TEST_NATIVE_PPTX=1` enables the native PowerPoint
-producer integration, and `DECKS_TEST_NATIVE_RENDER=1` its LibreOffice and
-Poppler render. Add `--library-root /absolute/library` to the product validator
-to check a specific catalog and historical releases; source validation by
-itself makes no claim about any library, installation or hosted deployment.
-
-## License
-
-Original source is [MIT](LICENSE). Adapted templates and bundled fonts have
-[their own notices](skills/deck-studio/templates/THIRD_PARTY_NOTICES.md).
-Retain the relevant notices when reusing them. Bundled brand assets do not
-grant rights to use a third party's identity.
+The source is [MIT](LICENSE). Bundled typefaces keep their own
+licenses, which lie beside the font files. A brand shown in a deck still
+belongs to its owner.

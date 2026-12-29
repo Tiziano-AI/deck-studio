@@ -15,6 +15,7 @@ SPEC.loader.exec_module(validator)
 SOURCE = Path(__file__).resolve().parents[1]
 PLUGIN, CLAUDE = "plugin.json", ".claude-plugin/plugin.json"
 PRODUCER, LOCK = "skills/deck-studio/package.json", "skills/deck-studio/package-lock.json"
+PAGE, STYLE = "skills/deck-studio/references/styles.md", "skills/deck-studio/styles/plain"
 
 
 class SourceTests(unittest.TestCase):
@@ -45,9 +46,8 @@ class SourceTests(unittest.TestCase):
         return json.loads(output.getvalue())["error"]
 
     def write_skill(self, body="", size=0):
-        entry = "---\nname: deck-studio\ndescription: Decks\n---\nDECKS.md é " + body
+        entry = "---\nname: deck-studio\ndescription: Decks\n---\né " + body
         self.write("skills/deck-studio/SKILL.md", entry + "x" * (size - len(entry.encode())))
-        self.write("skills/deck-studio/DECKS.md", "doctrine")
         self.write("skills/deck-studio/agents/openai.yaml", "default_prompt: Use $deck-studio\nallow_implicit_invocation: true\n")
 
     def test_plugin_manifests(self):
@@ -101,12 +101,6 @@ class SourceTests(unittest.TestCase):
         self.assertLessEqual(len((self.root / "skills/deck-studio/SKILL.md").read_text()), 8_000)  # in characters it would fit
         self.assertIn("8001 bytes", self.refused(validator.validate_skill))
 
-    def test_skill_must_ship_the_doctrine_it_names(self):
-        self.write_skill()
-        (self.root / "skills/deck-studio/DECKS.md").unlink()
-        self.write("DECKS.md", "a copy at the root does not reach an installed skill")
-        self.assertIn("doctrine", self.refused(validator.validate_skill))
-
     def test_links_must_resolve_inside_the_package(self):
         self.write_skill("[guide](references/guide.md)")
         self.write("skills/deck-studio/references/guide.md", "[back](../SKILL.md) [web](https://example.com)\n```\n[example](absent.md)\n```\n")
@@ -118,6 +112,45 @@ class SourceTests(unittest.TestCase):
             with self.subTest(link):
                 self.write("skills/deck-studio/references/guide.md", f"[broken]({link})")
                 self.assertIn(f"unreachable package resource {link}", self.refused(validator.validate_skill))
+
+    def write_style(self):
+        shutil.copytree(SOURCE / "skills/deck-studio/runtime", self.root / "skills/deck-studio/runtime")
+        self.write(PAGE, "- [plain](../styles/plain/style.md)")
+        self.write(f"{STYLE}/deck.html", """<style>@font-face { src: url("fonts/plain.ttf") }</style>
+<link rel="stylesheet" href="runtime/deck-stage.css"><body data-web-slides-studio><div class="deck-viewport"><main class="deck-stage">"""
+                   + '<section class="slide"><img src="images/one.webp"></section>' * 8 + '</main></div><script src="draw.js"></script><script src="source/room.js"></script><script src="runtime/deck-stage.js"></script>')
+        # A style that is both light and dark brings a second sheet.
+        for name in ("style.md", "sheet.jpg", "sheet-dark.jpg", "images/one.webp", "draw.js", "source/room.js"):
+            self.write(f"{STYLE}/{name}", name)
+        self.write(f"{STYLE}/fonts/OFL.txt", "Copyright (c) 2015 Ada Type (ada@example.com)\nSIL OPEN FONT LICENSE Version 1.1\n")
+        (self.root / STYLE / "fonts/plain.ttf").write_bytes("Copyright 2014 Ada Type".encode("utf-16-be"))
+
+    def test_styles(self):
+        self.write_style()
+        self.assertEqual(validator.validate_styles()["count"], 1)
+        font = self.root / STYLE / "fonts/other.ttf"
+        for label, change, message in (
+            ("a guide missing", lambda: (self.root / STYLE / "style.md").unlink(), "missing style.md"),
+            ("a picture missing", lambda: (self.root / STYLE / "images/one.webp").unlink(), "missing images/one.webp"),
+            ("a font missing", lambda: (self.root / STYLE / "fonts/plain.ttf").unlink(), "missing fonts/plain.ttf"),
+            ("a script beside the deck missing", lambda: (self.root / STYLE / "draw.js").unlink(), "missing draw.js"),
+            ("a script in source/ missing", lambda: (self.root / STYLE / "source/room.js").unlink(), "missing source/room.js"),
+            ("a folder nobody can find", lambda: self.write("skills/deck-studio/styles/second/deck.html", ""), "differ, or an entry repeats: second"),
+            ("an entry without a folder", lambda: self.write(PAGE, "[plain](../styles/plain/style.md) [gone](../styles/gone/style.md)"), "repeats: gone"),
+            ("an entry twice", lambda: self.write(PAGE, "[plain](../styles/plain/style.md) " * 2), "repeats: plain"),
+            ("a slide short", lambda: self.write(f"{STYLE}/deck.html", (self.root / STYLE / "deck.html").read_text().replace('<section class="slide">', "<section>", 1)), "slide count 7"),
+            ("its own runtime", lambda: self.write(f"{STYLE}/runtime/deck-stage.js", ""), "carries a runtime"),
+            ("a private path in a script", lambda: self.write(f"{STYLE}/source/make.py", "open('/Users/somebody/x')"), "source/make.py contains a private"),
+            ("no licence at all", lambda: (self.root / STYLE / "fonts/OFL.txt").unlink(), "plain.ttf has no licence"),
+            ("a second family without its licence", lambda: font.write_bytes("Copyright 2020 Bo Type".encode("utf-16-be")), "other.ttf has no licence"),
+            ("too heavy", lambda: self.write(f"{STYLE}/sheet.jpg", "x" * validator.STYLE_MAX_BYTES), "over 2000000"),
+        ):
+            with self.subTest(label):
+                change()
+                self.assertIn(message, self.refused(validator.validate_styles))
+                shutil.rmtree(self.root / "skills")
+                self.write_style()
+                validator.validate_styles()
 
     def test_a_checkout_below_a_dependency_directory_is_still_checked(self):
         self.write_skill("[broken](absent.md)")

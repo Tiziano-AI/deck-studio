@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Eleven days are missing</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="runtime/deck-stage.css">
+<style>
+@font-face{font-family:Gabarito;src:url("fonts/Gabarito-Regular.ttf");font-weight:400}
+@font-face{font-family:Gabarito;src:url("fonts/Gabarito-Black.ttf");font-weight:900}
+
+/* Foam comes in five colours. A sheet has a face (--sheet), a cut edge (--wall) and the shadow that falls on it (--shade).
+   Under it lies the second sheet (--floor), which you see only where something is missing. */
+:root{--ink:#141a45;--yellow:#ffca1a;--navy:#1b3192;--white:#fbfaf5;--sky:#a9dcff;--orange:#ff6c3e;--stage-bg:#141a45}
+.slide{font:400 40px/56px Gabarito,sans-serif;color:var(--ink);
+  --sheet:var(--yellow);--wall:#d68f00;--shade:#a65600;--floor:var(--navy);--dark:#060b33;--skin:.75;--lamp:.24;
+  --word:#fff;
+  --deep:20px;--thick:24px;--proud:7px;--ease:4px;--round:9px}
+.slide.navy{--sheet:var(--navy);--wall:#0d1b61;--shade:#04092b;--floor:var(--yellow);--dark:#8a4a00;--word:var(--ink);--skin:.55;--lamp:.13;color:#fff}
+.slide.white{--sheet:var(--white);--wall:#bdbab3;--shade:#5b5970;--skin:.4;--lamp:0}
+.slide.sky{--sheet:var(--sky);--wall:#64a9d8;--shade:#1e568d;--skin:.6;--lamp:.3}
+
+/* A piece is orange when it is the one in question. Everything already settled is sky, white or yellow. */
+.piece{--face:var(--orange);--side:#c53d15;--skin:.7;color:var(--ink)}
+.piece.sky{--face:var(--sky);--side:#5a9fd0}
+.piece.white{--face:var(--white);--side:#bcb9b0}
+.piece.yellow{--face:var(--yellow);--side:#d08a00}
+
+.hole,.piece,.cut{position:absolute;isolation:isolate}
+.hole,.piece{display:flex;align-items:center;justify-content:center;font-weight:900}
+.hole{color:var(--word)}
+/* Below about 90 px in height, thinner foam. Inside a running line of text, a hole takes its place in the line. */
+.small{--deep:11px;--thick:17px;--proud:5px;--ease:3px;--round:7px}
+.text .hole{position:relative;display:inline-flex;margin:-16px 4px;padding-top:9px}
+.cells{display:grid;align-items:stretch;justify-content:start}
+.cells>li{display:flex;align-items:center;justify-content:center;text-align:center;font-weight:900}
+.cut>li.out{color:var(--word);padding-top:calc(.75 * var(--deep))}
+.home{transform:none!important}
+.loose{cursor:grab;touch-action:none;user-select:none}
+.loose:focus-visible{outline:6px solid var(--ink);outline-offset:8px}
+.slide .foam{position:absolute;max-width:none;max-height:none;z-index:-1;pointer-events:none}
+.slide>.foam{z-index:auto}
+
+.slide :is(h1,h2,p,ol,table){margin:0;padding:0;list-style:none}
+h1,h2{font-weight:900;letter-spacing:-.02em}
+.slide b{font-weight:900}
+.at{position:absolute;white-space:nowrap}
+
+/* 1 */
+#s1 li,#s2 li,#s5 .strip li,#s8 .month li{display:block;text-align:left}
+#s1 .cut{left:60px;top:50px;width:1800px;height:980px;grid:repeat(5,196px)/repeat(6,300px)}
+#s1 li{padding:20px 0 0 24px;font-size:112px;line-height:98px;font-weight:900;letter-spacing:-.03em}
+#s1 small{display:block;font-size:34px;line-height:44px;font-weight:400;letter-spacing:0}
+#s1 h1{left:688px;top:64px;font-size:178px;line-height:180px;color:#fff}
+/* 2 */
+#s2 .piece{left:122px;top:262px;width:1680px;height:540px;grid:repeat(3,180px)/repeat(6,280px);transform:rotate(-4deg);--thick:38px}
+#s2 li{padding:18px 0 0 24px;font-size:116px;line-height:100px;font-weight:900;letter-spacing:-.03em}
+#s2 h2{font-size:114px;line-height:108px}
+/* 3 */
+#s3 h2{font-size:112px;line-height:112px}
+#s3 .text{position:absolute;left:96px;top:226px;width:1130px;font-size:42px;line-height:72px}
+#s3 .text p+p{margin-top:36px}
+#s3 .word{width:236px;height:58px;font-size:38px;line-height:1}
+#s3 .text .hole{font-size:30px}
+/* 4 */
+#s4 h2{font-size:112px;line-height:112px}
+#s4 .day{left:96px;top:744px;width:1512px;height:256px;grid:repeat(4,64px)/repeat(32,47.25px);--proud:6px;--ease:3px;--round:6px}
+#s4 .years{position:relative;display:inline-flex;width:130px;height:68px;font-size:46px;line-height:1;margin:-20px 8px;--deep:12px;--round:7px}
+/* 5 */
+#s5 h2{font-size:112px;line-height:112px}
+#s5 .hole{width:168px;font-size:84px;line-height:1;padding-top:14px;--down:56px}
+#s5 .strip{left:1008px;top:76px;width:616px;height:168px;grid:168px/repeat(11,56px);--ease:0px}
+#s5 .strip li{padding-top:54px;font-size:40px;line-height:56px;text-align:center;letter-spacing:-.03em}
+#s5 .scale{text-align:center;width:216px;line-height:44px}
+/* 6 */
+#s6 h2{font-size:112px;line-height:112px}
+#s6 .leap{left:204px;width:1200px;height:112px;grid:112px/repeat(24,50px);--round:6px}
+#s6 .last{left:1424px;width:186px;height:112px;font-size:56px}
+#s6 .taken{width:186px;height:112px;font-size:50px}
+/* 7 */
+#s7 h2{font-size:96px;line-height:96px}
+#s7 table{position:absolute;left:96px;top:180px;width:1728px;border-collapse:collapse;table-layout:fixed;font-size:36px;line-height:42px}
+#s7 th,#s7 td{text-align:left;vertical-align:middle;padding:0;height:83px;border-bottom:3px solid #d3cfc5;font-weight:400;white-space:nowrap}
+#s7 thead th{height:58px;font-size:32px;border-bottom:4px solid var(--ink)}
+#s7 tbody th{font-weight:900}
+#s7 .hole{position:relative;height:60px;font-size:38px;line-height:1;padding-top:0;--deep:11px;--round:6px;--across:26px}
+/* 8 */
+#s8 h2{font-size:160px;line-height:160px}
+#s8 .week{position:absolute;left:96px;top:272px;width:1260px;display:grid;grid-template-columns:repeat(7,180px);font-size:36px;line-height:44px;text-indent:18px}
+#s8 .month{left:96px;top:326px;width:1260px;height:640px;grid:repeat(4,160px)/repeat(7,180px);--thick:40px;--ease:0px;--round:14px}
+#s8 .month li,#s8 .loose{padding:14px 0 0 18px;font-size:88px;line-height:80px;font-weight:900;letter-spacing:-.03em}
+#s8 .loose{align-items:start;justify-content:start;width:180px;height:160px;--thick:40px;--ease:0px;--round:14px}
+#s8 .ask{font-size:56px;line-height:70px}
+</style>
+</head>
+<body data-web-slides-studio>
+<div class="deck-viewport"><main class="deck-stage" aria-live="polite">
+
+<section class="slide active" id="s1" data-title="Eleven days are missing">
+<ol class="cut cells" aria-label="September 1752. The 3rd to the 13th are missing."><li>1<small>September 1752</small></li><li>2<small>Wednesday</small></li><li class="out"></li><li class="out"></li><li class="out"></li><li class="out"></li><li class="out"></li><li class="out"></li><li class="out"></li><li class="out"></li><li class="out"></li><li class="out"></li><li class="out"></li><li>14<small>Thursday</small></li><li>15</li><li>16</li><li>17</li><li>18</li><li>19</li><li>20</li><li>21</li><li>22</li><li>23</li><li>24</li><li>25</li><li>26</li><li>27</li><li>28</li><li>29</li><li>30</li></ol>
+  <h1 class="at">Eleven days<br>are missing</h1>
+  <aside class="notes" hidden>Say nothing at first. Let the class find the hole, count it and look at the two weekdays beside it. Then ask: what did people do between Wednesday the 2nd and Thursday the 14th? (They slept. It was one night.) The month is laid out six to a row on purpose: it isn't a week.</aside>
+</section>
+
+<section class="slide navy" id="s2" data-title="Nobody lost a day">
+<h2 class="at" style="left:96px;top:74px">Nobody<br>lost a day,</h2>
+  <ol class="piece cells" aria-label="The missing piece: the numbers 3 to 13"><li style="grid-column-start:3">3</li><li>4</li><li>5</li><li>6</li><li>7</li><li>8</li><li>9</li><li>10</li><li>11</li><li>12</li><li>13</li></ol>
+  <h2 class="at" style="left:700px;top:790px">only these numbers</h2>
+  <p class="at" style="left:706px;top:930px">Britain went to bed on Wednesday the 2nd<br>and got up on Thursday the 14th.</p>
+  <aside class="notes" hidden>This is the piece that was cut out of the month on the slide before, at almost the same size. The days went on as always, one after another; only their numbers jumped. Ask: whose birthday lies on this piece? Who would have had no birthday in 1752?</aside>
+</section>
+
+<section class="slide white" id="s3" data-title="Put the words back">
+<h2 class="at" style="left:96px;top:60px">Put the words back</h2>
+  <div class="text">
+    <p>Rome mended the calendar in <span class="hole small word" data-ends="square" data-hole="A">A</span>. Britain held out for another <span class="hole small word" data-ends="square" data-hole="B">B</span> years, and drifted further from its neighbours. By 1750 a ship could leave Dover on 1 June and land in Calais the same afternoon, on <span class="hole small word" data-ends="square" data-hole="C">C</span>.</p>
+    <p>In the end Parliament gave way. In 1752 it took eleven days out of <span class="hole small word" data-ends="round" data-hole="D">D</span>, and the same law made sure that nobody’s <span class="hole small word" data-ends="round" data-hole="E">E</span> fell due eleven days early. You may read that crowds marched through the streets, shouting “Give us our eleven days!” Historians have searched the records for those <span class="hole small word" data-ends="round" data-hole="F">F</span>. They have found none.</p>
+  </div>
+  <span class="piece loose small word" data-ends="round" data-home="D" style="left:1336px;top:222px;transform:rotate(-3deg)">September</span>
+  <span class="piece loose small word" data-ends="square" data-home="B" style="left:1592px;top:262px;transform:rotate(4deg)">170</span>
+  <span class="piece loose small word" data-ends="square" style="left:1340px;top:344px;transform:rotate(2deg)">11 June</span>
+  <span class="piece loose small word" data-ends="round" data-home="F" style="left:1580px;top:392px;transform:rotate(-5deg)">riots</span>
+  <span class="piece loose small word" data-ends="square" data-home="A" style="left:1326px;top:466px;transform:rotate(-2deg)">1582</span>
+  <span class="piece loose small word" data-ends="round" style="left:1588px;top:522px;transform:rotate(3deg)">October</span>
+  <span class="piece loose small word" data-ends="square" data-home="C" style="left:1342px;top:592px;transform:rotate(5deg)">12 June</span>
+  <span class="piece loose small word" data-ends="round" data-home="E" style="left:1582px;top:650px;transform:rotate(-2deg)">rent</span>
+  <p class="at" style="left:1336px;top:806px;line-height:54px">Numbers have square ends,<br>words have round ones.<br><b>Two pieces are left over.</b></p>
+  <aside class="notes" hidden>Read it aloud once with the gaps. Pupils say the word and the letter of its hole; then the piece goes in (tap it, or drag it). Every hole is the same length, so length gives nothing away, and each kind has one piece too many. A 1582, B 170 (1752 − 1582), C 12 June (1 + 11), D September, E rent, F riots. Left over: 11 June, and October, which is the month Rome cut in 1582.</aside>
+</section>
+
+<section class="slide" id="s4" data-title="Six hours is too long">
+<h2 class="at" style="left:96px;top:52px">Six hours is too long</h2>
+  <p class="at" style="left:96px;top:180px">365 days do not fill a year. The old calendar filled the hole with a quarter of a day.</p>
+  <div class="hole" style="left:96px;top:264px;width:1464.75px;height:128px;font-size:60px;padding-top:16px">5 h 48 min 45 s</div>
+  <div class="piece" style="left:96px;top:424px;width:1512.0px;height:112px;font-size:60px;--ease:0px">6 hours</div>
+  <svg class="mark at" aria-hidden="true" viewBox="-2 0 51.25 160" width="51.25" height="160" style="left:1558.75px;top:394px"><path d="M0 0V152" stroke="#141a45" stroke-width="4" stroke-dasharray="9 7"/></svg>
+  <p class="at" style="left:1640px;top:430px;line-height:50px"><b>11 min 15 s</b><br>too much</p>
+  <p class="at" style="left:96px;top:648px">Every year adds one such sliver. After <span class="piece in years">128</span> years they fill a whole day.</p>
+  <ol class="piece in cells day" aria-label="128 slivers of 11 minutes 15 seconds, in four rows of six hours: 24 hours"><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li></ol>
+  <p class="at" style="left:1640px;top:822px;line-height:50px"><b>24 hours,</b><br>six to a row</p>
+  <aside class="notes" hidden>Cover the 128 first and let the class work it out: 24 hours are 86,400 seconds, 11 min 15 s are 675 seconds, and 86,400 ÷ 675 = 128 exactly. Everything here is drawn to one scale: 4.2 px are one minute, in the hole, in the piece and in the slivers. The sun's year is 365 days 5 h 48 min 45 s, to the nearest second or so.</aside>
+</section>
+
+<section class="slide sky" id="s5" data-title="Spring slipped eleven days">
+<h2 class="at" style="left:96px;top:60px">Spring slipped<br>eleven days</h2>
+  <p class="at" style="left:96px;top:308px">The date of the spring equinox, by the<br>old calendar. Each mark is one day.</p>
+  <ol class="piece cells strip" aria-label="The eleven days of 1752 in one strip: the 3rd to the 13th"><li>3</li><li>4</li><li>5</li><li>6</li><li>7</li><li>8</li><li>9</li><li>10</li><li>11</li><li>12</li><li>13</li></ol>
+  <p class="at" style="left:1008px;top:294px">The days cut in 1752 would just<br>fill the last hole.</p>
+  <p class="at scale" style="left:96px;top:898px">20 March</p><p class="at scale" style="left:96px;top:968px"><b>325</b></p>
+  <div class="hole" style="left:336px;top:840px;height:112px">2</div>
+  <p class="at scale" style="left:312px;top:786px">18 March</p><p class="at scale" style="left:312px;top:968px"><b>500</b></p>
+  <div class="hole" style="left:552px;top:784px;height:168px">3</div>
+  <p class="at scale" style="left:528px;top:730px">17 March</p><p class="at scale" style="left:528px;top:968px"><b>700</b></p>
+  <div class="hole" style="left:768px;top:672px;height:280px">5</div>
+  <p class="at scale" style="left:744px;top:618px">15 March</p><p class="at scale" style="left:744px;top:968px"><b>900</b></p>
+  <div class="hole" style="left:984px;top:616px;height:336px">6</div>
+  <p class="at scale" style="left:960px;top:562px">14 March</p><p class="at scale" style="left:960px;top:968px"><b>1100</b></p>
+  <div class="hole" style="left:1200px;top:504px;height:448px">8</div>
+  <p class="at scale" style="left:1176px;top:450px">12 March</p><p class="at scale" style="left:1176px;top:968px"><b>1300</b></p>
+  <div class="hole" style="left:1416px;top:448px;height:504px">9</div>
+  <p class="at scale" style="left:1392px;top:394px">11 March</p><p class="at scale" style="left:1392px;top:968px"><b>1500</b></p>
+  <div class="hole" style="left:1632px;top:336px;height:616px">11</div>
+  <p class="at scale" style="left:1608px;top:282px">9 March</p><p class="at scale" style="left:1608px;top:968px"><b>1752</b></p>
+  <aside class="notes" hidden>Ask first: the calendar says 20 March, and day and night are equally long. When is that 1,400 years later? The dates are calculated for Greenwich, in the old (Julian) calendar: one day in every 128 to 131 years. That is why eleven days had to go in 1752, and why ten had been enough in 1582. The orange strip is the piece from slide 2, laid out in a row; stand it up in your mind and it fills the last hole.</aside>
+</section>
+
+<section class="slide" id="s6" data-title="Three pieces come out">
+<h2 class="at" style="left:96px;top:60px">Three pieces come out</h2>
+  <p class="at" style="left:96px;top:186px">Every fourth year still gets a 29 February. But a century year keeps it only if 400 divides it.</p>
+  <p class="at" style="left:96px;top:350px">1604</p>
+  <ol class="piece in sky cells apart leap" aria-label="24 leap years, 1604 to 1696" style="top:322px"><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li></ol>
+  <div class="hole last" style="top:322px;padding-top:14px" data-hole="1700">1700</div><div class="piece taken" style="left:1636px;top:312px;transform:rotate(4deg)">29 Feb</div>
+  <p class="at" style="left:96px;top:500px">1704</p>
+  <ol class="piece in sky cells apart leap" aria-label="24 leap years, 1704 to 1796" style="top:472px"><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li></ol>
+  <div class="hole last" style="top:472px;padding-top:14px" data-hole="1800">1800</div><div class="piece taken" style="left:1648px;top:470px;transform:rotate(-3deg)">29 Feb</div>
+  <p class="at" style="left:96px;top:650px">1804</p>
+  <ol class="piece in sky cells apart leap" aria-label="24 leap years, 1804 to 1896" style="top:622px"><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li></ol>
+  <div class="hole last" style="top:622px;padding-top:14px" data-hole="1900">1900</div><div class="piece taken" style="left:1638px;top:628px;transform:rotate(5deg)">29 Feb</div>
+  <p class="at" style="left:96px;top:800px">1904</p>
+  <ol class="piece in sky cells apart leap" aria-label="24 leap years, 1904 to 1996" style="top:772px"><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li></ol>
+  <div class="piece sky in last" style="top:772px">2000</div>
+  <p class="at" style="left:204px;top:932px"><b>97 leap days in 400 years, not 100.</b> Now the year is 27 seconds too long, not 11 min 15 s.</p>
+  <aside class="notes" hidden>Each tile is one leap year. Count a row together: 24, and then the century year. Ask before you say it: why is 2000 still there? 97 ÷ 400 = 0.2425, so a year is 365.2425 days on average; the sun needs 365.2422. That leaves 27 seconds a year, or one day in 3,200 years.</aside>
+</section>
+
+<section class="slide white" id="s7" data-title="Each skipped leap day adds one day">
+<h2 class="at" style="left:96px;top:54px">Each skipped leap day adds one day</h2>
+  <table><colgroup><col style="width:540px"><col style="width:410px"><col style="width:440px"><col style="width:338px"></colgroup>
+<thead><tr><th scope="col">Where</th><th scope="col">Last day, old calendar</th><th scope="col">Next day, new calendar</th><th scope="col">Days cut</th></tr></thead><tbody>
+<tr><th scope="row">Rome, Spain, Portugal, Poland</th><td>Thu 4 October 1582</td><td>Fri 15 October 1582</td><td><span class="hole" style="width:260px">10</span></td></tr>
+<tr><th scope="row">France</th><td>Sun 9 December 1582</td><td>Mon 20 December 1582</td><td><span class="hole" style="width:260px">10</span></td></tr>
+<tr><th scope="row">Britain</th><td>Wed 2 September 1752</td><td>Thu 14 September 1752</td><td><span class="hole" style="width:286px">11</span></td></tr>
+<tr><th scope="row">Sweden</th><td>Wed 17 February 1753</td><td>Thu 1 March 1753</td><td><span class="hole" style="width:286px">11</span></td></tr>
+<tr class="ask"><td colspan="3">Nobody here changed between 1800 and 1900. <b>How many would it have been?</b></td><td><span class="hole" style="width:312px">?</span></td></tr>
+<tr><th scope="row">Bulgaria</th><td>Thu 31 March 1916</td><td>Fri 14 April 1916</td><td><span class="hole" style="width:338px">13</span></td></tr>
+<tr><th scope="row">Russia</th><td>Wed 31 January 1918</td><td>Thu 14 February 1918</td><td><span class="hole" style="width:338px">13</span></td></tr>
+<tr><th scope="row">Romania</th><td>Sun 31 March 1919</td><td>Mon 14 April 1919</td><td><span class="hole" style="width:338px">13</span></td></tr>
+<tr><th scope="row">Greece</th><td>Wed 15 February 1923</td><td>Thu 1 March 1923</td><td><span class="hole" style="width:338px">13</span></td></tr>
+</tbody></table>
+  <aside class="notes" hidden>Give the class a minute to read it. The holes are to scale: 26 px are one day. Britain and Sweden cut the same eleven: the new calendar skipped no leap day between their switches. The open one is 12 long: 1700, 1800 and 1900 each added a day, so 10, 11, 12, 13. Check any row by the weekday: it always runs on. Some countries changed region by region; the table names those with one clear national date.</aside>
+</section>
+
+<section class="slide navy" id="s8" data-title="One day is left over">
+<h2 class="at" style="left:92px;top:64px">One day is left over</h2>
+  <p class="week"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></p>
+  <ol class="piece yellow cells month" aria-label="February 2100, Monday the 1st to Sunday the 28th"><li>1</li><li>2</li><li>3</li><li>4</li><li>5</li><li>6</li><li>7</li><li>8</li><li>9</li><li>10</li><li>11</li><li>12</li><li>13</li><li>14</li><li>15</li><li>16</li><li>17</li><li>18</li><li>19</li><li>20</li><li>21</li><li>22</li><li>23</li><li>24</li><li>25</li><li>26</li><li>27</li><li>28</li></ol>
+  <p class="at ask" style="left:1440px;top:334px">February 2100<br>is full.<br><b>Why is there<br>no hole for<br>the 29th?</b></p>
+  <div class="piece loose" style="left:1500px;top:758px;transform:rotate(9deg)">29</div>
+  <aside class="notes" hidden>The opposite of the first slide: there a hole without a piece, here a piece without a hole. 4 divides 2100, so many people will expect a leap year; 100 divides it too and 400 does not. The month starts on a Monday and ends on a Sunday, four full weeks. Leave the question open until somebody can say the rule in one sentence.</aside>
+</section>
+
+</main></div>
+<script>
+(() => {
+  /* Foam. Draws the sheet behind every slide, and every .hole, .piece and .cut from its own width, height and words.
+     The lamp is at the upper left. You look down on the sheet from slightly below, so the far wall of a hole shows
+     (--deep) and the near side of a piece (--thick). Change words, sizes and classes; nothing in here needs a change. */
+  const NS = 'http://www.w3.org/2000/svg', SKIN = document.documentElement.dataset.skin || 'images/cells.webp';
+  let n = 0;
+  const css = (el, name) => getComputedStyle(el).getPropertyValue(name).trim();
+  const num = (el, name) => parseFloat(css(el, name)) || 0;
+  const f1 = (v) => Math.round(v * 10) / 10;
+
+  /* Rounds the corners of a closed polygon. */
+  const round = (pts, r) => pts.map((p, i) => {
+    const near = (q) => { const l = Math.hypot(q[0] - p[0], q[1] - p[1]), k = Math.min(r, l / 2) / l; return `${f1(p[0] + (q[0] - p[0]) * k)} ${f1(p[1] + (q[1] - p[1]) * k)}`; };
+    return `${i ? 'L' : 'M'}${near(pts.at(i - 1))}Q${f1(p[0])} ${f1(p[1])} ${near(pts[(i + 1) % pts.length])}`;
+  }).join('') + 'Z';
+
+  /* The outline that neighbouring cells of a grid make together, drawn in by e. */
+  const outline = (cells, e, r) => {
+    const has = new Set(cells.map((c) => `${c.c},${c.r}`)), edges = new Map(), { w, h } = cells[0];
+    for (const { c, r } of cells) {
+      if (!has.has(`${c},${r - 1}`)) edges.set(`${c},${r},0`, [c, r, c + 1, r]);
+      if (!has.has(`${c + 1},${r}`)) edges.set(`${c + 1},${r},1`, [c + 1, r, c + 1, r + 1]);
+      if (!has.has(`${c},${r + 1}`)) edges.set(`${c + 1},${r + 1},2`, [c + 1, r + 1, c, r + 1]);
+      if (!has.has(`${c - 1},${r}`)) edges.set(`${c},${r + 1},3`, [c, r + 1, c, r]);
+    }
+    const inX = [0, -1, 0, 1], inY = [1, 0, -1, 0];
+    let path = '';
+    while (edges.size) {
+      const loop = [];
+      for (let key = edges.keys().next().value; key;) {
+        const [x, y, x2, y2] = edges.get(key), way = +key.split(',')[2];
+        edges.delete(key);
+        loop.push([x, y, way]);
+        key = [1, 0, 3].map((t) => `${x2},${y2},${(way + t) % 4}`).find((k) => edges.has(k));
+      }
+      const turns = loop.map((p, i) => [...p, loop.at(i - 1)[2]]).filter((p) => p[2] !== p[3]);
+      path += round(turns.map(([x, y, a, b]) => [x * w + (inX[a] + inX[b]) * e, y * h + (inY[a] + inY[b]) * e]), r);
+    }
+    return path;
+  };
+
+  /* One shape, w by h, with square, round or pointed ends. */
+  const plain = (w, h, ends, r, e) => {
+    const x1 = w - e, y1 = h - e, p = h * .3;
+    if (ends === 'point') return round([[e, e], [x1 - p, e], [x1, h / 2], [x1 - p, y1], [e, y1], [e + p, h / 2]], r);
+    if (ends === 'round') r = (y1 - e) / 2;
+    return `M${e + r} ${e}H${x1 - r}A${r} ${r} 0 0 1 ${x1} ${e + r}V${y1 - r}A${r} ${r} 0 0 1 ${x1 - r} ${y1}H${e + r}A${r} ${r} 0 0 1 ${e} ${y1 - r}V${e + r}A${r} ${r} 0 0 1 ${e + r} ${e}Z`;
+  };
+
+  const tint = (color, alpha, where, name) => `<feFlood flood-color="${color}" flood-opacity="${alpha}"/><feComposite in2="${where}" operator="in" result="${name}"/>`;
+  const outside = '<feComponentTransfer in="SourceAlpha" result="out"><feFuncA type="table" tableValues="1 0"/></feComponentTransfer>';
+
+  /* In a hole: the far wall, its shadow on the floor, and a little of the sheet's colour thrown back on the floor. */
+  const light = (D, wall, dark) => {
+    const s = Math.max(.35, D / 22);
+    return `${outside}<feOffset in="SourceAlpha" dy="${D}" result="low"/><feComposite in="SourceAlpha" in2="low" operator="out" result="band"/>
+<feGaussianBlur in="out" stdDeviation="${f1(3.4 * s)}"/><feOffset dx="${f1(15 * s)}" dy="${f1(D + 16 * s)}" result="a"/>${tint(dark, .6, 'a', 'near')}
+<feGaussianBlur in="out" stdDeviation="${f1(17 * s)}"/><feOffset dx="${f1(9 * s)}" dy="${f1(D + 14 * s)}" result="b"/>${tint(dark, .5, 'b', 'far')}
+<feGaussianBlur in="out" stdDeviation="${f1(11 * s)}"/><feOffset dx="${f1(-7 * s)}" dy="${f1(-5 * s)}" result="c"/>${tint(wall, .4, 'c', 'glow')}
+<feGaussianBlur in="low" stdDeviation="${f1(D * .24)}" result="d"/>${tint(dark, .5, 'd', 'e')}<feComposite in="e" in2="band" operator="in" result="foot"/>${tint(wall, 1, 'band', 'wall')}
+<feMerge result="all"><feMergeNode in="SourceGraphic"/><feMergeNode in="glow"/><feMergeNode in="far"/><feMergeNode in="near"/><feMergeNode in="wall"/><feMergeNode in="foot"/></feMerge><feComposite in="all" in2="SourceAlpha" operator="in"/>`;
+  };
+  /* Under a piece: its near side, and two shadows. */
+  const stand = (T, side, shade) => {
+    let out = '', from = 'SourceAlpha', done = 0;
+    for (let i = 0; done < T; i++) {
+      const step = Math.min(done || 1, T - done);
+      out += `<feOffset in="${from}" dy="${step}" result="o${i}"/><feMerge result="m${i}"><feMergeNode in="${from}"/><feMergeNode in="o${i}"/></feMerge>`;
+      from = `m${i}`; done += step;
+    }
+    return `${out}<feGaussianBlur in="${from}" stdDeviation="${f1(T * .85)}"/><feOffset dx="${f1(T * 1.05)}" dy="${f1(T * 1.1)}" result="a"/>${tint(shade, .42, 'a', 'far')}
+<feGaussianBlur in="${from}" stdDeviation="${f1(1 + T * .16)}"/><feOffset dx="${f1(T * .3)}" dy="${f1(T * .3)}" result="b"/>${tint(shade, .6, 'b', 'near')}${tint(side, 1, from, 'front')}
+<feMerge><feMergeNode in="far"/><feMergeNode in="near"/><feMergeNode in="front"/></feMerge>`;
+  };
+  /* On a piece: foam has no sharp glint, only a slightly darker edge on the side away from the lamp. */
+  const rim = (side) => `${outside}<feGaussianBlur in="out" stdDeviation="2.6"/><feOffset dx="-2.4" dy="-2.8" result="a"/>${tint(side, .5, 'a', 'b')}<feComposite in="b" in2="SourceAlpha" operator="in" result="c"/><feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="c"/></feMerge>`;
+
+  const picture = (el, w, h, m, draw) => {
+    const id = `foam${++n}`, box = `x="${-m}" y="${-m}" width="${w + 2 * m}" height="${h + 2 * m}"`;
+    const filters = [];
+    const filter = (body) => { filters.push(`<filter id="${id}-${filters.length}" ${box} filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">${body}</filter>`); return `filter="url(#${id}-${filters.length - 1})"`; };
+    const body = draw(filter, `fill="url(#${id})" opacity="${css(el, '--skin') || 1}"`);
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('class', 'foam'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('data-bleed', '');
+    svg.setAttribute('viewBox', `${-m} ${-m} ${w + 2 * m} ${h + 2 * m}`); svg.setAttribute('width', w + 2 * m); svg.setAttribute('height', h + 2 * m);
+    svg.style.cssText = `left:${-m}px;top:${-m}px`;
+    svg.innerHTML = `<defs><pattern id="${id}" width="420" height="420" x="${(n * 137) % 420}" y="${(n * 211) % 420}" patternUnits="userSpaceOnUse"><image href="${SKIN}" x="-4" y="-4" width="428" height="428"/></pattern>${filters.join('')}</defs>${body}`;
+    el.querySelector(':scope > .foam')?.remove();
+    el.prepend(svg);
+    return svg;
+  };
+  const cut = (el, d, filter, skin) => `<path d="${d}" fill="${css(el, '--floor')}" ${filter(light(num(el, '--deep'), css(el, '--wall'), css(el, '--dark')))}/><path d="${d}" ${skin}/><path d="${d}" fill="none" stroke="#fff" stroke-opacity=".38" stroke-width="2" transform="translate(.9 1.1)"/><path d="${d}" fill="none" stroke="${css(el, '--wall')}" stroke-width="1.4"/>`;
+  /* Marks on the floor of a hole that is cut to scale: one every --down px from the bottom, or every --across px from the left. */
+  const marks = (el, w, h) => {
+    const down = num(el, '--down'), across = num(el, '--across'), D = num(el, '--deep');
+    let d = '', wall = '';
+    for (let y = h - down; down > 0 && y > .05; y -= down) {
+      const tick = `M3 ${f1(y)}h${f1(w * .17)}`;
+      if (y <= D + 2) wall += tick;
+      else d += tick;
+    }
+    for (let x = across; across > 0 && x < w - .05; x += across) d += `M${f1(x)} ${h - 2}v-9`;
+    return (d && `<path d="${d}" stroke="${css(el, 'color')}" stroke-opacity=".55" stroke-width="2.5"/>`) +
+      (wall && `<path d="${wall}" stroke="${css(el, '--floor')}" stroke-width="5"/><path d="${wall}" stroke="${css(el, '--word')}" stroke-width="2.5"/>`);
+  };
+  const high = (el) => num(el, el.matches('.in') ? '--proud' : '--thick');
+  const slab = (el, d, filter, skin, more = '') => {
+    const T = high(el), side = css(el, '--side');
+    return `<path d="${d}" ${filter(stand(T, side, css(el, '--shade')))}/><path d="${d}" transform="translate(0 ${T})" ${skin}/><path d="${d}" fill="${css(el, '--face')}" ${filter(rim(side))}/><path d="${d}" ${skin}/>${more}`;
+  };
+  /* Knife cuts between neighbouring cells, down the near side too. They stop e short of an outer edge. */
+  const scores = (cells, color, e = 0, T = 0) => {
+    const has = new Set(cells.map((c) => `${c.c},${c.r}`)), at = (c, r) => has.has(`${c},${r}`), gap = (...on) => on.every(Boolean) ? 0 : e + 1.5;
+    let d = '', front = '';
+    for (const { c, r, w, h } of cells) {
+      if (at(c + 1, r)) {
+        const a = gap(at(c, r - 1), at(c + 1, r - 1)), b = gap(at(c, r + 1), at(c + 1, r + 1)), x = f1((c + 1) * w);
+        d += `M${x} ${f1(r * h + a)}V${f1((r + 1) * h - b)}`;
+        if (T && !at(c, r + 1) && !at(c + 1, r + 1)) front += `M${x} ${f1((r + 1) * h - e)}v${T - 1}`;
+      }
+      if (at(c, r + 1)) d += `M${f1(c * w + gap(at(c - 1, r), at(c - 1, r + 1)))} ${f1((r + 1) * h)}H${f1((c + 1) * w - gap(at(c + 1, r), at(c + 1, r + 1)))}`;
+    }
+    return `<path d="${d}" fill="none" stroke="#fff" stroke-opacity=".42" stroke-width="2.6" transform="translate(1.7 1.9)"/><path d="${d}" fill="none" stroke="${color}" stroke-width="3.2"/><path d="${front}" fill="none" stroke="#000" stroke-opacity=".28" stroke-width="3"/>`;
+  };
+  /* Where the list items of a grid stand; a class or an empty place decides the shape. */
+  const cells = (el, pick = () => true) => {
+    const { gridTemplateColumns: x, gridTemplateRows: y } = getComputedStyle(el), w = parseFloat(x), h = parseFloat(y);
+    return [...el.children].filter((c) => c.matches('li') && pick(c)).map((c) => ({ c: Math.round(c.offsetLeft / w), r: Math.round(c.offsetTop / h), w, h }));
+  };
+
+  const draw = (el) => {
+    const { width, height } = getComputedStyle(el), w = parseFloat(width), h = parseFloat(height), e = num(el, '--ease'), r = num(el, '--round');
+    if (el.matches('.cut')) {
+      const out = cells(el, (c) => c.matches('.out')), kept = cells(el, (c) => !c.matches('.out')), wall = css(el, '--wall');
+      const frame = `d="M0 0H${w}V${h}H0Z" fill="none"`;
+      picture(el, w, h, 4, (filter, skin) => `<path ${frame} stroke="#fff" stroke-opacity=".42" stroke-width="2.6" transform="translate(1.7 1.9)"/><path ${frame} stroke="${wall}" stroke-width="3.2"/>${scores(kept, wall)}${out.length ? cut(el, outline(out, 0, r), filter, skin) : ''}`);
+      return;
+    }
+    const grid = el.querySelector(':scope > li') && cells(el);
+    const free = el.dataset.path, shape = (d) => free || (grid ? (el.matches('.apart') ? grid.map((c) => outline([c], d, r)).join('') : outline(grid, d, r)) : plain(w, h, el.dataset.ends, r, d));
+    if (el.matches('.hole')) picture(el, w, h, 4, (filter, skin) => cut(el, shape(0), filter, skin) + marks(el, w, h));
+    else {
+      const T = high(el), more = grid && !el.matches('.apart') ? scores(grid, css(el, '--side'), e, T) : '';
+      picture(el, w, h, Math.ceil(T * 3.8), (filter, skin) => (el.matches('.in') && !el.matches('.home') ? cut(el, grid ? outline(grid, 0, r) : shape(0), filter, skin) : '') + `<g transform="translate(0 ${el.matches('.in') ? -2 : 0})${free ? ` translate(${e} ${e}) scale(${(w - 2 * e) / w} ${(h - 2 * e) / h})` : ''}">${slab(el, shape(e), filter, skin, more)}</g>`);
+    }
+  };
+
+  /* A loose piece with data-home goes into the hole with that data-hole: click or tap it, press Enter on it, or drag it.
+     A slide marked data-solved shows every piece at home: copy the question slide and add that word for the answer. */
+  const scale = () => document.querySelector('.deck-stage').getBoundingClientRect().width / 1920;
+  const put = (el, home) => {
+    el.style.translate = '';
+    el.classList.toggle('in', home); el.classList.toggle('home', home); draw(el);
+    if (home) {
+      const a = el.getBoundingClientRect(), b = el.closest('.slide').querySelector(`[data-hole="${el.dataset.home}"]`).getBoundingClientRect(), k = scale();
+      el.style.translate = `${f1((b.left - a.left) / k)}px ${f1((b.top - a.top) / k)}px`;
+    }
+    el.setAttribute('aria-pressed', home);
+  };
+  const loose = (el) => {
+    el.setAttribute('role', 'button'); el.tabIndex = 0; el.setAttribute('aria-pressed', 'false');
+    const flip = () => el.dataset.home && put(el, !el.matches('.home'));
+    const rest = () => document.querySelector('.deck-stage').focus({ preventScroll: true });   // so that a clicker still turns the slides
+    let from = null;
+    el.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); flip(); } else if (ev.key === 'Escape') rest(); });
+    el.addEventListener('pointerdown', (ev) => { const [x = 0, y = 0] = el.style.translate.split(' ').map(parseFloat); from = { x: ev.clientX, y: ev.clientY, dx: x || 0, dy: y || 0, moved: false }; el.setPointerCapture(ev.pointerId); });
+    el.addEventListener('pointermove', (ev) => {
+      if (!from) return;
+      const x = ev.clientX - from.x, y = ev.clientY - from.y;
+      if (!from.moved && Math.hypot(x, y) < 8) return;
+      if (!from.moved && el.matches('.home')) { const at = el.style.translate; put(el, false); el.style.translate = at; }
+      from.moved = true; el.style.zIndex = ++n;
+      el.style.translate = `${from.dx + x / scale()}px ${from.dy + y / scale()}px`;
+    });
+    el.addEventListener('pointerup', () => {
+      const was = from; from = null;
+      if (!was) return;
+      rest();
+      if (!was.moved) return flip();
+      const hole = el.dataset.home && el.closest('.slide').querySelector(`[data-hole="${el.dataset.home}"]`);
+      if (!hole) return;
+      const a = el.getBoundingClientRect(), b = hole.getBoundingClientRect();
+      if (Math.hypot(a.left + a.width / 2 - b.left - b.width / 2, a.top + a.height / 2 - b.top - b.height / 2) < 60 * scale()) put(el, true);
+    });
+    el.addEventListener('pointercancel', () => { from = null; });
+  };
+
+  const all = () => {
+    for (const s of document.querySelectorAll('.slide')) {
+      picture(s, 1920, 1080, 0, (filter, skin) => `<radialGradient id="lamp${n}" gradientUnits="userSpaceOnUse" cx="240" cy="-60" r="1500"><stop offset="0" stop-color="#fff" stop-opacity="${css(s, '--lamp')}"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient><rect width="1920" height="1080" fill="${css(s, '--sheet')}"/><rect width="1920" height="1080" fill="url(#lamp${n})"/><rect width="1920" height="1080" ${skin}/>`);
+    }
+    document.querySelectorAll('.hole,.piece,.cut').forEach(draw);
+    document.querySelectorAll('.slide[data-solved] [data-home]').forEach((el) => put(el, true));
+    document.documentElement.dataset.foam = 'drawn';
+  };
+  document.querySelectorAll('.piece.loose').forEach(loose);
+  all();
+  document.fonts.ready.then(all);              // word pieces take their width from the words, so once more with the real letters
+})();
+</script>
+<script src="runtime/deck-stage.js"></script>
+</body>
+</html>

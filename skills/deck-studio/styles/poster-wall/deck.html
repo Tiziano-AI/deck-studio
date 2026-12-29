@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Baruffa and Baruffa</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="runtime/deck-stage.css">
+<style>
+@font-face{font-family:"Bodoni Moda";font-weight:900;src:url(fonts/BodoniModa-Black.ttf)}
+@font-face{font-family:"Bodoni Moda";font-weight:800;src:url(fonts/BodoniModa-TextExtraBold.ttf)}
+@font-face{font-family:"Bodoni Moda";font-weight:500;src:url(fonts/BodoniModa-TextMedium.ttf)}
+@font-face{font-family:"Archivo ExtraCondensed";font-weight:800;src:url(fonts/ArchivoExtraCondensed-ExtraBold.ttf)}
+@font-face{font-family:"Archivo ExtraCondensed";font-weight:600;src:url(fonts/ArchivoExtraCondensed-SemiBold.ttf)}
+:root{
+  --ink:#17120f; --red:#b8141c;
+  --white:#fcfbf6;    /* new, joint, the voice of the deck */
+  --one:#ffd12e;      /* party one: Alta */
+  --two:#f58fae;      /* party two: Bassa */
+  --blue:#a9cfe6; --plaster:#dd8848; --brick:#a83a24;
+  --speak:"Bodoni Moda",Didot,"Bodoni 72",serif; --count:"Archivo ExtraCondensed","Archivo Narrow","Arial Narrow",sans-serif}
+.slide{background:var(--plaster);color:var(--ink);font:500 34px/1.36 var(--speak)}
+.slide *{box-sizing:border-box}
+.slide h1,.slide h2,.slide h3,.slide p,.slide table{margin:0}
+.fill{position:absolute;left:0;top:0;width:1920px;height:1080px}
+h1,h2{font-weight:900;letter-spacing:-.018em;line-height:.96}
+b{font-weight:800}
+/* a bill: any size, any turn, any paper. Words go straight into .bill, never into .stock */
+.bill{position:absolute;left:var(--x);top:var(--y);width:var(--w);height:var(--h);transform:rotate(var(--r,0deg))}
+.stock{position:absolute;inset:0;overflow:hidden;background:var(--c,var(--white));box-shadow:0 0 1px rgba(70,28,0,.7),3px 3px 2px rgba(74,28,0,.55),10px 9px 13px -3px rgba(74,28,0,.42)}
+.stock img{position:absolute;left:0;top:0;width:1920px;height:1080px;max-width:none;max-height:none}
+.page{box-shadow:none} .page img{opacity:.6}   /* a sheet so close that its edges are out of the picture */
+.stock i{position:absolute;inset:0;border:0 solid var(--ink)} .stock i+img{opacity:.8}
+.bill>:not(.stock){position:relative}
+.shade{position:absolute;pointer-events:none;max-width:none;max-height:none}
+.kern{letter-spacing:-.075em}   /* the face has no kern for We, Wh, Tw, Wa */
+
+/* 1 */
+#s1 h1{letter-spacing:-.02em}
+#s1 h1 span{display:block;line-height:.86;white-space:nowrap}
+/* 2 */
+#s2 .yr{position:absolute;font:800 104px/.9 var(--count)}
+#s2 .why{position:absolute;font-size:36px;line-height:1.1;white-space:nowrap}
+/* 3 */
+#s3{background:var(--brick);color:var(--white)}
+#s3 .bill{color:var(--ink)}
+#s3 .y{position:absolute!important;left:26px;top:25px;font:600 66px/1 var(--count)}
+#s3 .v{position:absolute!important;right:22px;top:13px;font:800 90px/1 var(--count)}
+#s3 .gone{position:absolute;font-size:42px;line-height:1;white-space:nowrap}
+/* 5 */
+#s5{background:var(--blue)}
+#s5 table{position:absolute;left:70px;top:236px;width:1780px;border-collapse:collapse;table-layout:fixed}
+#s5 th,#s5 td{padding:0 22px 0 0;height:73px;vertical-align:middle;text-align:right;font:600 44px/1 var(--count);font-feature-settings:"tnum","lnum";border-bottom:2px solid var(--ink)}
+#s5 th:first-child{text-align:left;font:800 35px/1.05 var(--speak)}
+#s5 td:last-child,#s5 thead th:last-child{text-align:left;padding:0 0 0 34px}
+#s5 td:last-child{font:500 32px/1.1 var(--speak)}
+#s5 thead th,#s5 thead th:last-child{font:900 38px/1 var(--speak);height:92px;border-bottom-width:7px}
+#s5 td.k{font-weight:800;font-size:50px}
+#s5 tr.sum th,#s5 tr.sum td{border-bottom:0;border-top:7px solid var(--ink);height:96px;font-family:var(--count);font-weight:800;font-size:62px}
+#s5 tr.sum th:first-child{font:900 44px/1 var(--speak)} #s5 tr.sum td:last-child{font:800 34px/1.15 var(--speak)}
+/* 6 */
+#s6 .d{text-align:center;display:flex;flex-direction:column;align-items:center}
+#s6 h2{font-size:64px;line-height:.92}
+#s6 .d p{font-size:34px;line-height:1.24}
+#s6 dl{margin:0;position:absolute!important;text-align:left;display:grid;grid-template-columns:max-content 1fr;column-gap:16px;align-items:baseline;border-top:4px solid var(--ink);padding-top:12px}
+#s6 dt{font:600 32px/1.3 var(--count)} #s6 dd{margin:0;font:800 32px/1.3 var(--count)}
+/* 7 */
+#s7 h2{position:absolute;font-size:384px;line-height:.8}
+#s7 p.t{position:absolute;font-size:37px;line-height:1.4;width:770px}
+#s7 table{position:absolute;width:770px;border-collapse:collapse}
+#s7 td,#s7 th{border-top:3px solid var(--ink);height:64px;text-align:left;vertical-align:middle;padding:0;font:600 38px/1 var(--count);width:240px}
+#s7 td{font-weight:800;font-size:42px;width:auto}
+</style>
+</head>
+<body data-web-slides-studio>
+<div class="deck-viewport"><main class="deck-stage" aria-live="polite">
+
+<section class="slide active" id="s1" data-title="Baruffa Alta and Baruffa Bassa intend to marry">
+  <img class="fill" data-bleed src="images/wall.jpg" alt="A sunlit ochre wall with a yellow bill and a pink bill, and a white one pasted across both.">
+  <div class="bill" style="--x:72px;--y:58px;--w:880px;--h:900px;--r:-1.1deg;--c:var(--one)"><div class="stock" data-bleed><img src="images/wrinkles.webp" alt=""></div>
+    <h1><span style="font-size:203px;padding:52px 0 0 40px">Baruffa</span><span style="font-size:366px;padding:14px 0 0 36px">Alta</span></h1></div>
+  <div class="bill" style="--x:980px;--y:84px;--w:872px;--h:900px;--r:.9deg;--c:var(--two)"><div class="stock" data-bleed><img src="images/wrinkles.webp" alt="" style="left:-1040px;top:-160px"></div>
+    <h1><span style="font-size:203px;padding:46px 0 0 38px">Baruffa</span><span style="font-size:275px;padding:34px 0 0 38px">Bassa</span></h1></div>
+  <div class="bill" style="--x:120px;--y:660px;--w:1680px;--h:356px;--r:-1.5deg"><div class="stock" data-bleed><img src="images/wrinkles.webp" alt="" style="left:-200px;top:-560px"></div>
+    <h1><span style="font-size:198px;padding:26px 0 0 44px">intend to marry.</span></h1>
+    <p style="font-size:60px;line-height:1.2;padding:16px 0 0 50px">Objections go in the ballot box on Sunday 13 June.</p></div>
+  <img class="shade" data-bleed src="images/shade.webp" alt="" style="left:0;top:0;width:1500px;height:860px">
+  <aside class="notes" hidden>Baruffa is Italian for a squabble. In Italy marriage banns are still posted in public before a wedding, so that anyone can object. The two mayors borrowed the form for the referendum.</aside>
+</section>
+
+<section class="slide" id="s2" data-title="We have been engaged four times">
+  <img class="fill" data-bleed src="images/torn.jpg" alt="Five bills pasted on the same spot, torn back one after another until the plaster shows.">
+  <h1 style="position:absolute;left:70px;top:74px;font-size:100px;line-height:1;white-space:nowrap"><span class="kern">W</span>e have<br>been engaged<br>four times.</h1>
+  <p style="position:absolute;left:74px;top:440px;width:540px;font-size:42px;line-height:1.28">Each time the bills went up, somebody asked one more question.</p>
+  <p class="yr" style="left:783px;top:330px">1999</p><p class="why" style="left:786px;top:430px">Whose<br>name first?</p>
+  <p class="yr" style="left:1014px;top:480px">1974</p><p class="why" style="left:1017px;top:580px">Whose<br>pitch?</p>
+  <p class="yr" style="left:1230px;top:630px">1927</p><p class="why" style="left:1233px;top:730px">Whose<br>saint?</p>
+  <p class="yr" style="left:1456px;top:765px">1868</p><p class="why" style="left:1459px;top:865px">Whose<br>bell?</p>
+  <p class="yr" style="left:1692px;top:850px">1611</p><p class="why" style="left:1695px;top:950px">We stop<br>speaking.</p>
+</section>
+
+<section class="slide" id="s3" data-title="Two in every three of us have gone">
+  <div class="stock page" data-bleed style="background:var(--brick)"><img src="images/wrinkles.webp" alt=""></div>
+  <h2 style="position:absolute;left:1158px;top:634px;font-size:108px;line-height:.98;white-space:nowrap"><span class="kern">T</span>wo in every<br>three of us<br>have gone.</h2>
+  <p style="position:absolute;left:1162px;top:978px;font-size:33px;line-height:1.22;white-space:nowrap">Strip length: both towns’ combined census<br>count. Alongside: what had closed.</p>
+  <!-- strips: 0.4 px a person -->
+  <div class="bill" style="--x:96px;--y:40px;--w:1684px;--h:116px;--r:0.12deg;--c:#f0e2b8"><div class="stock" data-bleed><img src="images/wrinkles.webp" alt="" style="left:0px;top:-10px"></div><span class="y">1951</span><span class="v">4,210</span></div>
+  <div class="bill" style="--x:96px;--y:162px;--w:1456px;--h:116px;--r:-0.1deg;--c:#f2e6c1"><div class="stock" data-bleed><img src="images/wrinkles.webp" alt="" style="left:-31px;top:-141px"></div><span class="y">1961</span><span class="v">3,640</span></div><p class="gone" style="left:1582px;top:198px">the cinema</p>
+  <div class="bill" style="--x:96px;--y:284px;--w:1204px;--h:116px;--r:0.08deg;--c:#f3e9ca"><div class="stock" data-bleed><img src="images/wrinkles.webp" alt="" style="left:-62px;top:-272px"></div><span class="y">1971</span><span class="v">3,010</span></div><p class="gone" style="left:1330px;top:320px">the glove works</p>
+  <div class="bill" style="--x:96px;--y:406px;--w:1032px;--h:116px;--r:-0.14deg;--c:#f5edd3"><div class="stock" data-bleed><img src="images/wrinkles.webp" alt="" style="left:-93px;top:-403px"></div><span class="y">1981</span><span class="v">2,580</span></div><p class="gone" style="left:1158px;top:442px">the railway halt</p>
+  <div class="bill" style="--x:96px;--y:528px;--w:896px;--h:116px;--r:0.1deg;--c:#f7f0db"><div class="stock" data-bleed><img src="images/wrinkles.webp" alt="" style="left:-124px;top:-534px"></div><span class="y">1991</span><span class="v">2,240</span></div><p class="gone" style="left:1022px;top:564px">the second bakery</p>
+  <div class="bill" style="--x:96px;--y:650px;--w:784px;--h:116px;--r:-0.06deg;--c:#f9f4e4"><div class="stock" data-bleed><img src="images/wrinkles.webp" alt="" style="left:-155px;top:-665px"></div><span class="y">2001</span><span class="v">1,960</span></div><p class="gone" style="left:910px;top:686px">the doctor</p>
+  <div class="bill" style="--x:96px;--y:772px;--w:680px;--h:116px;--r:0.12deg;--c:#faf7ed"><div class="stock" data-bleed><img src="images/wrinkles.webp" alt="" style="left:-186px;top:-796px"></div><span class="y">2011</span><span class="v">1,700</span></div><p class="gone" style="left:806px;top:808px">the bank</p>
+  <div class="bill" style="--x:96px;--y:894px;--w:572px;--h:116px;--r:-0.1deg;--c:#fcfbf6"><div class="stock" data-bleed><img src="images/wrinkles.webp" alt="" style="left:-217px;top:-927px"></div><span class="y">2021</span><span class="v" style="color:var(--red)">1,430</span></div><p class="gone" style="left:698px;top:930px">the petrol pump</p>
+  <aside class="notes" hidden>Drawn at 0.4 pixels a person from one straight left edge. 4,210 people in 1951, 1,430 in 2021: 66 per cent fewer.</aside>
+</section>
+
+<section class="slide" id="s4" data-title="Seven hundred metres of road belong to nobody">
+  <img class="fill" data-bleed src="images/wall.jpg" alt="" style="width:2880px;height:1620px;left:-334px;top:-470px;max-width:none;max-height:none">
+  <div class="bill" style="--x:66px;--y:36px;--w:1760px;--h:156px;--r:-0.5deg"><div class="stock" data-bleed><img src="images/wrinkles.webp" alt="" style="left:-100px;top:-80px"></div><h2 style="font-size:72px;padding:36px 0 0 36px;white-space:nowrap">Seven hundred metres of road belong to nobody.</h2></div>
+  <!-- to scale: 550 px a kilometre. Alta 1.4 km = 770, nobody 0.7 km = 385, Bassa 1.1 km = 605 -->
+  <div class="bill" style="--x:80px;--y:232px;--w:770px;--h:640px;--c:var(--one)"><div class="stock" data-bleed><img src="images/wrinkles.webp" alt="" style="left:-40px;top:-330px"></div><svg class="fill" viewBox="0 0 770 640" style="width:770px;height:640px" role="img" aria-label="Alta's plough standing at the end of its road with the blade up"><path d="M0 330L770 376V640H0Z" fill="#17120f"/>
+      <path d="M304 354V218L324 180L344 218V357Z" fill="#17120f"/><path d="M298 222L324 174L350 222" fill="none" stroke="#fcfbf6" stroke-width="9"/><rect x="315" y="232" width="18" height="26" rx="9" fill="#ffd12e"/>
+      <path d="M24 337V259L61.0 237L98 259V337Z" fill="#17120f"/><path d="M18 262L61.0 234L104 262" fill="none" stroke="#fcfbf6" stroke-width="9"/><rect x="42.6667" y="275" width="12" height="18" fill="#ffd12e"/><rect x="67.3333" y="275" width="12" height="18" fill="#ffd12e"/><path d="M92 342V286L123.0 264L154 286V342Z" fill="#17120f"/><path d="M86 289L123.0 261L160 289" fill="none" stroke="#fcfbf6" stroke-width="9"/><rect x="117" y="302" width="12" height="18" fill="#ffd12e"/><path d="M160 348V278L202.0 256L244 278V348Z" fill="#17120f"/><path d="M154 281L202.0 253L250 281" fill="none" stroke="#fcfbf6" stroke-width="9"/><rect x="182" y="294" width="12" height="18" fill="#ffd12e"/><rect x="210" y="294" width="12" height="18" fill="#ffd12e"/><path d="M240 352V304L269.0 282L298 304V352Z" fill="#17120f"/><path d="M234 307L269.0 279L304 307" fill="none" stroke="#fcfbf6" stroke-width="9"/><rect x="263" y="320" width="12" height="18" fill="#ffd12e"/>
+      <g fill="none" stroke="#17120f" stroke-linecap="round"><path d="M728 378C730 330 724 300 726 262" stroke-width="15"/><path d="M727 312C708 290 696 282 688 252M727 296C744 276 752 262 756 236M726 270C720 250 712 236 710 214M726 268C732 246 734 232 732 206M700 272C690 268 684 268 676 270M746 268C754 264 758 262 764 262" stroke-width="7"/></g>
+      <g transform="translate(600 365) rotate(3.4) scale(1.15 1.15)"><path d="M-172-94H-80L-88-40H-164Z M-172-42H-6V-24H-172Z M-74-40V-112H-30L-12-72L-6-40Z M-60-124H-44V-112H-60Z" fill="#17120f"/><path d="M-62-101H-36L-23-73H-62Z" fill="#ffd12e"/><path d="M-10-34L26-62M-10-52L22-86" stroke="#17120f" stroke-width="8"/><path d="M20-122C2-96 10-58 52-44L62-52C36-64 32-94 44-116Z" fill="#17120f"/><g fill="#17120f" stroke="#ffd12e" stroke-width="5"><circle cx="-140" cy="-19" r="21"/><circle cx="-104" cy="-19" r="21"/><circle cx="-34" cy="-19" r="21"/></g></g></svg><p style="position:absolute!important;left:34px;top:24px;width:710px;font-size:42px;line-height:1.2">Alta’s plough lifts its blade at the plane tree, where Alta’s map ends.</p><p style="position:absolute!important;left:30px;top:462px;color:var(--one);font:800 150px/.9 var(--count);white-space:nowrap">1.4 km</p></div>
+  <div class="bill" style="--x:1235px;--y:258px;--w:605px;--h:640px;--c:var(--two)"><div class="stock" data-bleed><img src="images/wrinkles.webp" alt="" style="left:-900px;top:-200px"></div><svg class="fill" viewBox="0 0 605 640" style="width:605px;height:640px" role="img" aria-label="Bassa's plough standing at the end of its road with the blade up"><path d="M0 373L605 410V640H0Z" fill="#17120f"/>
+      <path d="M20 378V318L46 288L72 318V382Z" fill="#17120f"/><path d="M14 322L46 285L78 322" fill="none" stroke="#fcfbf6" stroke-width="9"/><path d="M46 282V256M37 266H55" stroke="#17120f" stroke-width="6"/><path d="M38 376V346A8 8 0 0 1 54 346V376Z" fill="#f58fae"/>
+      <path d="M410 404V324L452.0 302L494 324V404Z" fill="#17120f"/><path d="M404 327L452.0 299L500 327" fill="none" stroke="#fcfbf6" stroke-width="9"/><rect x="432" y="340" width="12" height="18" fill="#f58fae"/><rect x="460" y="340" width="12" height="18" fill="#f58fae"/><path d="M538 414V352L573.0 330L608 352V414Z" fill="#17120f"/><path d="M532 355L573.0 327L614 355" fill="none" stroke="#fcfbf6" stroke-width="9"/><rect x="555.333" y="368" width="12" height="18" fill="#f58fae"/><rect x="578.667" y="368" width="12" height="18" fill="#f58fae"/>
+      <path d="M490 409V250H536V411Z" fill="#17120f"/><path d="M490 252A23 27 0 0 1 536 252Z" fill="#17120f"/><path d="M486 252A27 31 0 0 1 540 252" fill="none" stroke="#fcfbf6" stroke-width="8"/><rect x="504" y="264" width="18" height="26" rx="9" fill="#f58fae"/>
+      <g transform="translate(176 380) rotate(3.4) scale(-1.15 1.15)"><path d="M-172-94H-80L-88-40H-164Z M-172-42H-6V-24H-172Z M-74-40V-112H-30L-12-72L-6-40Z M-60-124H-44V-112H-60Z" fill="#17120f"/><path d="M-62-101H-36L-23-73H-62Z" fill="#f58fae"/><path d="M-10-34L26-62M-10-52L22-86" stroke="#17120f" stroke-width="8"/><path d="M20-122C2-96 10-58 52-44L62-52C36-64 32-94 44-116Z" fill="#17120f"/><g fill="#17120f" stroke="#f58fae" stroke-width="5"><circle cx="-140" cy="-19" r="21"/><circle cx="-104" cy="-19" r="21"/><circle cx="-34" cy="-19" r="21"/></g></g></svg><p style="position:absolute!important;left:30px;top:24px;width:550px;font-size:42px;line-height:1.2">Bassa’s plough lifts its blade at the chapel, where Bassa’s map ends.</p><p style="position:absolute!important;left:26px;top:462px;color:var(--two);font:800 150px/.9 var(--count);white-space:nowrap">1.1 km</p></div>
+  <svg class="fill" viewBox="0 0 1920 1080" role="img" aria-label="The school bus stuck in the snow between the two bills">
+    <path d="M850 613L1235 636" stroke="#17120f" stroke-width="10" stroke-dasharray="34 18"/>
+    <g transform="translate(882 609) rotate(3.4)"><path fill-rule="evenodd" fill="#17120f" d="M8-92H170Q196-92 202-62L210-30V-6H0V-84Q0-92 8-92ZM14-76V-48H48V-76ZM58-76V-48H92V-76ZM102-76V-48H136V-76ZM146-76V-40H192L186-66Q183-76 176-76Z"/><path d="M4-94C40-104 150-106 184-92" fill="none" stroke="#fcfbf6" stroke-width="13" stroke-linecap="round"/></g>
+    <path d="M840 611C852 586 884 576 926 587C968 599 1010 592 1046 576C1078 544 1118 532 1152 552C1190 567 1222 597 1246 635Z" fill="#fcfbf6"/>
+    <path d="M1062 597C1088 570 1112 562 1140 572M1108 604C1132 589 1160 589 1186 606M900 599C924 595 946 602 966 609" fill="none" stroke="#17120f" stroke-width="4" stroke-linecap="round"/></svg>
+  <p style="position:absolute;left:878px;top:252px;width:346px;white-space:nowrap;font-size:37px;line-height:1.22">Each map says it is<br>the other’s. The<br>school bus turned<br>back here 19 times<br>last winter.</p>
+  <p style="position:absolute;left:878px;top:706px;font:800 150px/.9 var(--count);white-space:nowrap">0.7 km</p>
+  <div class="bill" style="--x:560px;--y:868px;--w:980px;--h:130px;--r:0.7deg"><div class="stock" data-bleed><img src="images/wrinkles.webp" alt="" style="left:-600px;top:-900px"></div><p style="font:900 56px/1 var(--speak);padding:35px 0 0 36px;white-space:nowrap">One town, one map, one plough.</p></div>
+  <aside class="notes" hidden>The road is drawn at 550 pixels a kilometre: 1.4, 0.7 and 1.1 make the 3.2 kilometres between the two town halls.</aside>
+</section>
+
+<section class="slide" id="s5" data-title="What we pay for twice">
+  <div class="stock page" data-bleed style="background:var(--blue)"><img src="images/wrinkles.webp" alt=""></div>
+  <h2 style="position:absolute;left:68px;top:52px;font-size:100px"><span class="kern">W</span>e pay for two of everything.</h2>
+  <p style="position:absolute;left:72px;top:166px;font-size:36px">Thousands of euros a year, from both towns’ 2026 accounts. The white strip is the budget if we are one.</p>
+  <div class="bill" style="--x:518px;--y:232px;--w:186px;--h:800px;--r:0.25deg;--c:var(--one)"><div class="stock" data-bleed><img src="images/wrinkles.webp" alt="" style="left:-300px;top:-100px"></div></div>
+  <div class="bill" style="--x:708px;--y:240px;--w:184px;--h:792px;--r:-0.2deg;--c:var(--two)"><div class="stock" data-bleed><img src="images/wrinkles.webp" alt="" style="left:-900px;top:-60px"></div></div>
+  <div class="bill" style="--x:1104px;--y:226px;--w:226px;--h:826px;--r:-0.35deg"><div class="stock" data-bleed><img src="images/wrinkles.webp" alt="" style="left:-1500px;top:-200px"></div></div>
+  <table>
+    <colgroup><col style="width:440px"><col style="width:190px"><col style="width:190px"><col style="width:200px"><col style="width:240px"><col style="width:520px"></colgroup>
+    <thead><tr><th scope="col">Every year</th><th scope="col">Alta</th><th scope="col">Bassa</th><th scope="col">Today</th><th scope="col">One town</th><th scope="col">What changes</th></tr></thead>
+    <tbody>
+    <tr><th scope="row">Town halls and staff</th><td>212</td><td>248</td><td>460</td><td class="k">318</td><td>One hall, two counters</td></tr>
+    <tr><th scope="row">Mayors and councils</th><td>31</td><td>34</td><td>65</td><td class="k">36</td><td>One mayor, one council of ten</td></tr>
+    <tr><th scope="row">Snowploughs</th><td>44</td><td>38</td><td>82</td><td class="k">58</td><td>One plough, the whole road</td></tr>
+    <tr><th scope="row">School bus</th><td>52</td><td>61</td><td>113</td><td class="k">74</td><td>One route instead of two</td></tr>
+    <tr><th scope="row">Street lights</th><td>29</td><td>36</td><td>65</td><td class="k">65</td><td>Nothing. They stay on</td></tr>
+    <tr><th scope="row">Rubbish and recycling</th><td>118</td><td>149</td><td>267</td><td class="k">231</td><td>One contract, the same days</td></tr>
+    <tr><th scope="row">Library</th><td>14</td><td>22</td><td>36</td><td class="k">41</td><td>Costs more: open on Saturdays</td></tr>
+    <tr><th scope="row">Brass bands</th><td>6</td><td>6</td><td>12</td><td class="k">12</td><td>Both stay. Nobody dares</td></tr>
+    <tr class="sum"><th scope="row">Together</th><td>506</td><td>594</td><td>1,100</td><td style="color:var(--red)">835</td><td>€265,000 less, or €185 each</td></tr>
+    </tbody></table>
+  <aside class="notes" hidden>Alta 506 and Bassa 594 make 1,100. One town 835. The difference, 265,000 euros, shared among 1,430 people is 185 euros each.</aside>
+</section>
+
+<section class="slide" id="s6" data-title="What a Yes would bury">
+  <img class="fill" data-bleed src="images/wall.jpg" alt="Black-bordered notices on a sunlit wall.">
+  <div class="bill" style="--x:64px;--y:40px;--w:1060px;--h:196px;--r:-0.6deg"><div class="stock" data-bleed><img src="images/wrinkles.webp" alt="" style="left:-100px;top:-640px"></div><h2 style="font-size:84px;padding:20px 0 0 34px;white-space:nowrap"><span class="kern">W</span>hat a Yes would bury.</h2><p style="font-size:38px;line-height:1.2;padding:10px 0 0 38px">The wider the black, the more of us signed to keep it.</p></div>
+  <!-- the black: 0.55 px for each signature. White parts share one top and one foot, so the facts line up across the wall -->
+  <div class="bill" style="--x:64px;--y:330.2px;--w:439.6px;--h:599.6px;--r:0.45deg"><div class="stock" data-bleed><i style="border-width:19.8px"></i><img src="images/wrinkles.webp" alt="" style="left:-1300px;top:-300px"></div>
+    <div class="d" style="padding:41.8px 19.8px 0"><svg width="50" height="50" viewBox="-25 -25 50 50" fill="none" stroke="#17120f" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M0-22V22M-19-11L19 11M-19 11L19-11M-6-19L0-13L6-19M-6 19L0 13L6 19"/></svg>
+      <h2 style="margin:10px 0 14px">The Second<br>Plough</h2><p style="white-space:nowrap">aged 31, after a long<br>illness, borne patiently<br>by its driver</p></div>
+    <dl style="left:43.8px;top:431.8px;width:352px"><dt>Signed for by</dt><dd>36 of us</dd><dt>Becomes</dt><dd>spare parts</dd><dt>Saves a year</dt><dd>€24,000</dd></dl></div>
+  <div class="bill" style="--x:571.6px;--y:278.5px;--w:543px;--h:703px;--r:-0.4deg"><div class="stock" data-bleed><i style="border-width:71.5px"></i><img src="images/wrinkles.webp" alt="" style="left:-760px;top:-120px"></div>
+    <div class="d" style="padding:93.5px 71.5px 0"><svg width="50" height="50" viewBox="-25 -25 50 50" fill="none" stroke="#17120f" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle r="21"/><path d="M0-9L9-2L5 8H-5L-9-2ZM0-9V-21M9-2L20-7M5 8L12 17M-5 8L-12 17M-9-2L-20-7"/></svg>
+      <h2 style="margin:10px 0 14px">The<br>Derby</h2><p style="white-space:nowrap">aged 74, peacefully,<br>in the middle of<br>a nil–nil draw</p></div>
+    <dl style="left:95.5px;top:483.5px;width:352px"><dt>Signed for by</dt><dd>130 of us</dd><dt>Becomes</dt><dd>one team</dd><dt>Saves a year</dt><dd>nothing</dd></dl></div>
+  <div class="bill" style="--x:1182.6px;--y:218px;--w:664px;--h:824px;--r:0.3deg"><div class="stock" data-bleed><i style="border-width:132.0px"></i><img src="images/wrinkles.webp" alt="" style="left:-60px;top:-60px"></div>
+    <div class="d" style="padding:154px 132px 0"><svg width="50" height="50" viewBox="-25 -25 50 50" fill="none" stroke="#17120f" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle r="21"/><path d="M0-12V0L9 6"/></svg>
+      <h2 style="margin:10px 0 14px">Bassa<br>Town Hall</h2><p style="white-space:nowrap">aged 138, its clock<br>right twice a day<br>since 1974</p></div>
+    <dl style="left:156px;top:544px;width:352px"><dt>Signed for by</dt><dd>240 of us</dd><dt>Becomes</dt><dd>the doctor’s</dd><dt>Saves a year</dt><dd>€142,000</dd></dl></div>
+  <img class="shade" data-bleed src="images/shade.webp" alt="" style="left:-150px;top:-60px;width:1500px;height:860px">
+  <aside class="notes" hidden>The black is 0.55 pixels wide for each signature on the petition to keep the thing: 36, 130 and 240.</aside>
+</section>
+
+<section class="slide" id="s7" data-title="No or Yes">
+  <div class="stock page" data-bleed style="right:auto;width:470px;background:var(--one)"><img src="images/wrinkles.webp" alt=""></div>
+  <div class="bill" data-bleed style="--x:462px;--y:-20px;--w:520px;--h:1120px;--r:0.35deg;--c:var(--two)"><div class="stock" data-bleed><img src="images/wrinkles.webp" alt="" style="left:-462px;top:20px"></div></div>
+  <div class="bill" data-bleed style="--x:956px;--y:-30px;--w:1000px;--h:1140px;--r:-0.55deg"><div class="stock" data-bleed><img src="images/wrinkles.webp" alt="" style="left:-900px;top:30px"></div></div>
+  <h2 style="left:66px;top:66px">No.</h2>
+  <h2 style="left:1022px;top:66px">Yes.</h2>
+  <p class="t" style="left:80px;top:436px">The two towns stay as they are, and stay polite about it. Each keeps its mayor, its plough and its half of the quarrel. The Region shuts the school in any town of fewer than 1,000 people. Alta has 610 and Bassa 820, so ours goes in September 2030.</p>
+  <p class="t" style="left:1036px;top:436px">From 1 January 2028 there is one town, called Baruffa, with one mayor and a counter at each end of the road. With 1,430 people it is too big to lose its school. What we do lose is a town hall, a derby and somebody to blame.</p>
+  <table style="left:80px;top:820px"><tr><th scope="row">The school</th><td>shuts in September 2030</td></tr><tr><th scope="row">The road</th><td>700 metres under snow</td></tr><tr><th scope="row">The cost</th><td>€1,100,000 a year</td></tr></table>
+  <table style="left:1036px;top:820px"><tr><th scope="row">The school</th><td>stays open</td></tr><tr><th scope="row">The road</th><td>ploughed end to end</td></tr><tr><th scope="row">The cost</th><td>€835,000 a year</td></tr></table>
+</section>
+
+<section class="slide" id="s8" data-title="You are invited">
+  <img class="fill" data-bleed src="images/wall.jpg" alt="">
+  <div class="bill" style="--x:150px;--y:110px;--w:1180px;--h:800px;--r:-0.9deg"><div class="stock" data-bleed><img src="images/wrinkles.webp" alt="" style="left:-100px;top:-100px"></div><h2 style="font-size:264px;line-height:.86;padding:46px 0 0 52px">You are<br>invited.</h2><p style="font-size:54px;line-height:1.28;padding:36px 0 0 62px"><b>Sunday 13 June 2027</b>, 7 am to 11 pm,<br>in the school gym. Bring your ballot card<br>and somebody from the other town.</p></div>
+  <img data-bleed src="images/ladder.webp" alt="A bill-poster’s ladder with a bucket of paste, a long brush and two rolled bills." style="position:absolute;left:1210px;top:0;width:740px;height:1080px">
+</section>
+</main></div>
+<script src="runtime/deck-stage.js"></script>
+</body></html>

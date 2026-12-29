@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" role="img" aria-label="The cutting stylus peels a curl from the surface. The groove grows inwards as the lacquer turns." data-bleed>
+<defs>
+<linearGradient id="bare" gradientUnits="userSpaceOnUse" x1="185" x2="1890" y1="790" y2="1060">
+<stop stop-color="#110e12"/><stop offset=".38" stop-color="#231c26"/><stop offset=".49" stop-color="#433b47"/><stop offset=".585" stop-color="#2a2530"/><stop offset=".715" stop-color="#141117"/><stop offset=".845" stop-color="#51434b"/><stop offset=".9" stop-color="#392d37"/><stop offset="1" stop-color="#17121c"/>
+</linearGradient>
+<linearGradient id="chrome">
+<stop stop-color="#100919"/><stop offset=".025" stop-color="#bf99a6"/><stop offset=".075" stop-color="#fee3e5"/><stop offset=".105" stop-color="#986d7b"/><stop offset=".14" stop-color="#493744"/><stop offset=".25" stop-color="#191220"/><stop offset=".36" stop-color="#72616b"/><stop offset=".42" stop-color="#b8acae"/><stop offset=".46" stop-color="#fffdea"/><stop offset=".57" stop-color="#ffefe8"/><stop offset=".655" stop-color="#93838b"/><stop offset=".71" stop-color="#4f424e"/><stop offset=".75" stop-color="#241823"/><stop offset=".87" stop-color="#130e17"/><stop offset=".89" stop-color="#503e48"/><stop offset=".97" stop-color="#de8ea9"/><stop offset="1" stop-color="#361725"/>
+</linearGradient>
+<linearGradient id="shade" x2="0" y2="1">
+<stop stop-color="#090411" stop-opacity=".85"/><stop offset=".12" stop-color="#080112" stop-opacity=".23"/><stop offset=".7" stop-color="#fff4c2" stop-opacity=".09"/><stop offset="1" stop-color="#090411" stop-opacity=".86"/>
+</linearGradient>
+<linearGradient id="case" x1="0" y1="0" x2=".95" y2="0">
+<stop stop-color="#57152a"/><stop offset=".032" stop-color="#ffbdda"/><stop offset=".07" stop-color="#ff9bcf"/><stop offset=".14" stop-color="#ff76ad"/><stop offset=".55" stop-color="#ed4387"/><stop offset=".91" stop-color="#9d265d"/><stop offset=".955" stop-color="#ca4f77"/><stop offset="1" stop-color="#431125"/>
+</linearGradient>
+<radialGradient id="cap"><stop stop-color="#14141b"/><stop offset=".65" stop-color="#33222f"/><stop offset=".94" stop-color="#0e050d"/><stop offset="1" stop-color="#856b70"/></radialGradient>
+<linearGradient id="brass"><stop stop-color="#46200d"/><stop offset=".09" stop-color="#dea260"/><stop offset=".22" stop-color="#783514"/><stop offset=".39" stop-color="#ffb755"/><stop offset=".51" stop-color="#fff7bf"/><stop offset=".69" stop-color="#d28239"/><stop offset=".81" stop-color="#572420"/><stop offset=".98" stop-color="#d18558"/><stop offset="1" stop-color="#662529"/></linearGradient>
+<linearGradient id="chip" gradientUnits="userSpaceOnUse" x1="897" y1="330" x2="1183" y2="395">
+<stop stop-color="#ff82be"/><stop offset=".14" stop-color="#fffafa"/><stop offset=".24" stop-color="#fd6fae"/><stop offset=".44" stop-color="#f6eee7"/><stop offset=".55" stop-color="#67273f"/><stop offset=".63" stop-color="#f491b9"/><stop offset=".745" stop-color="#ffe2ed"/><stop offset=".905" stop-color="#ff79a2"/><stop offset="1" stop-color="#62172f"/>
+</linearGradient>
+<linearGradient id="gem"><stop stop-color="#742146"/><stop offset=".34" stop-color="#ffd8e4"/><stop offset=".43" stop-color="#fffdf7"/><stop offset=".52" stop-color="#fe68af"/><stop offset=".8" stop-color="#b70c4d"/><stop offset="1" stop-color="#5a0225"/></linearGradient>
+<linearGradient id="return" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#06020e" stop-opacity=".05"/><stop offset=".24" stop-color="#090611" stop-opacity=".72"/><stop offset="1" stop-color="#170b15" stop-opacity=".98"/></linearGradient>
+</defs>
+<!-- A moving boundary, not a diagram of a particular track. -->
+<circle cx="1200" cy="2320" r="1660" fill="url(#bare)" stroke="#0a0613" stroke-width="4"/>
+<circle cx="1200" cy="2320" r="1664" fill="none" stroke="#fff1db" stroke-width="2" opacity=".54"/>
+<circle cx="1200" cy="2320" r="1661" fill="none" stroke="#fd8aba" stroke-width="2" opacity=".74"/>
+<path d="M985 670Q1194 649 1400 671Q1172 660 985 670" fill="#05050a"/>
+<!-- Reflection on the still-uncut mirror -->
+<path fill="url(#chrome)" opacity=".51" d="M1200 660L1230 709L1264 710L1388 904L1664 1080H1153L1167 807L1177 709Z"/>
+<path fill="url(#gem)" opacity=".7" d="M1200 660L1235 742H1180Z"/>
+<path fill="url(#return)" d="M1194 664L1230 709L1264 710L1388 904L1664 1080H1153L1167 807L1177 709Z"/>
+<g transform="translate(1200 660) rotate(19)">
+<!-- Sapphire, copper collet and lathe head -->
+<path d="M-39-135H39L27-48L0 0L-34-49Z" fill="url(#gem)"/>
+<path d="M-34-49L0 0L-4-48L27-48L12-18L-4-40Z" fill="#fffadc" opacity=".78"/>
+<path d="M-35-52L-15-135L-6-52Z" fill="#a51a41"/>
+<path d="M-78-275H78L59-122L40-93H-42L-59-122Z" fill="url(#brass)"/>
+<path d="M-58-124H59L39-95H-40Z" fill="url(#shade)"/>
+<path d="M-67-160H67M-68-169H68" stroke="#28141b" stroke-width="5"/>
+<path d="M-68-164H67M-69-173H67" stroke="#fff4ae" stroke-width="2"/>
+<path d="M-224-449H224L187-296L106-225H-106L-187-296Z" fill="url(#chrome)" stroke="#201218" stroke-width="3"/>
+<path d="M-187-296H187L106-225H-106Z" fill="url(#shade)" opacity=".7"/>
+<path d="M-194-334H194V-303H-194Z" fill="url(#chrome)" stroke="#100a14" stroke-width="5"/>
+<path d="M-211-411H211L197-342H-197Z" fill="url(#shade)"/>
+<path fill="url(#cap)" stroke="#1b0e1e" stroke-width="5" d="M-330-485H330L251-390H-251Z"/>
+<path d="M-345-960H345V-483Q345-467 328-467H-328Q-345-467-345-483Z" fill="url(#case)" stroke="#2d0b1c" stroke-width="6"/>
+<path d="M-345-492H345V-473H-345Z" fill="url(#chrome)"/>
+<path d="M-345-489H341" stroke="#fff3ef" stroke-width="4" opacity=".55"/>
+<path d="M-326-915V-524Q-326-505-305-505H267" fill="none" stroke="#fff9e8" stroke-width="6" opacity=".38"/>
+<g transform="translate(-209 -606) rotate(14)">
+<circle r="71" fill="#610d31"/><circle cy="3" r="67" fill="url(#chrome)"/><circle r="60" fill="url(#cap)"/><circle r="46" fill="url(#chrome)"/><circle r="42" fill="url(#shade)"/><path d="M-44 0H44" stroke="#1c1221" stroke-width="17"/><path d="M-42 9H43" stroke="#fff1db" stroke-width="3"/>
+</g>
+<g transform="translate(207 -606) rotate(-23)">
+<circle r="71" fill="#610d31"/><circle cy="3" r="67" fill="url(#chrome)"/><circle r="60" fill="url(#cap)"/><circle r="46" fill="url(#chrome)"/><circle r="42" fill="url(#shade)"/><path d="M-44 0H44" stroke="#1c1221" stroke-width="17"/><path d="M-42 9H43" stroke="#fff1db" stroke-width="3"/>
+</g>
+<rect x="-113" y="-796" width="226" height="245" rx="26" fill="url(#chrome)"/>
+<rect x="-97" y="-780" width="194" height="216" rx="17" fill="#1e1222"/>
+<path d="M-70-712H71M-70-686H71M-70-660H71M-70-634H71M-70-608H71" stroke="url(#chrome)" stroke-width="10"/>
+</g>
+<!-- Continuous curl coming away, alternately showing its two faces -->
+<path d="M1200 660C1125 642 1168 528 1099 520C1033 511 1003 623 1083 610C1168 596 1046 396 970 401C883 406 889 533 950 521C1064 495 851 176 926 -21" fill="none" stroke="#48112c" stroke-width="16"/>
+<path d="M1200 660C1125 642 1168 528 1099 520C1033 511 1003 623 1083 610C1168 596 1046 396 970 401C883 406 889 533 950 521C1064 495 851 176 926 -21" fill="none" stroke="url(#chip)" stroke-width="12"/>
+<path d="M950 521C1064 495 851 176 926 -21M1083 610C1168 596 1046 396 970 401" stroke="#48112c" stroke-width="16" fill="none"/>
+<path d="M950 521C1064 495 851 176 926 -21M1083 610C1168 596 1046 396 970 401" stroke="url(#chip)" stroke-width="12" fill="none"/>
+<path d="M1094 605Q1126 593 1109 552M952 521Q1001 504 970 410M1198 660Q1169 650 1162 632" stroke="#fff3f4" stroke-width="4" fill="none"/>
+</svg>

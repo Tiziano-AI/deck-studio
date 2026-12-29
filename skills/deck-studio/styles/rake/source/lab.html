@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>A second plan · Hartmere School</title>
+<style>
+@font-face{font-family:Archivo;src:url("../fonts/Archivo.ttf");font-weight:100 900}
+body{margin:0;background:#e6e9e9}
+main{width:1600px;position:relative}
+h1,p{position:absolute;margin:0;left:79px;font:730 57px/1.1 Archivo,sans-serif;letter-spacing:-.03em;color:#1b2527}
+h1{top:68px}p{top:787px;font-size:39px;font-weight:510}
+</style>
+<main>
+<h1>Hartmere School · upper lab</h1>
+<img width="1600" height="920" alt="The upper floor pulled clear of the white building frame. Three vermilion sink benches sit to the left of the slot for the lift.">
+<p></p>
+</main>
+<script src="card.js"></script>
+<script>
+const lab=plan({rows:4,blocks:[3,2],spacing:13,aisle:14,margin:4.5,
+  first:9,pitch:15,rise:0,crossAfter:2,gap:6});
+const m=card({width:1600,height:920,scale:6.38,at:[998,412],yaw:24,tilt:42,
+  ground:-2,lamp:[-.61,.18]});
+const paper=0xfffefa,grey=0xdde1e0,charcoal=0x272d2e,red=0xff431c;
+const {width:w,depth:d}=lab;
+m.box(0,0,-2,w,d,2,paper);
+m.footprint(0,0,-2,w,d,3);
+for(const x of [0,w-2])for(const y of [0,d-2])m.box(x,y,0,2,2,62,paper);
+m.box(0,0,0,w,1.5,62,grey);
+for(const z of [29,60])for(const y of [0,d-2])m.box(0,y,z,w,2,2,paper);
+for(let y=4;y<d-2;y+=8)m.box(w-1.6,y,0,1.6,1.4,62,paper);
+m.box(0,0,62,w,d,2,paper);
+const shaft=lab.starts[1]-lab.aisle;
+m.box(shaft+1,2,0,lab.aisle-2,14,62,charcoal);
+for(const z of [0,31]){
+  m.box(shaft+2,16,z,lab.aisle-4,.4,21,grey);
+  m.box(shaft+lab.aisle/2,16,z,.2,.6,21,charcoal);
+}
+
+// Pull the upper slab, then put every bench in slab coordinates.
+const dx=-109,dy=41,Z=31;
+m.box(dx,dy,Z-2,shaft,18,2,paper);
+m.box(dx+lab.starts[1],dy,Z-2,w-lab.starts[1],18,2,paper);
+m.box(dx,dy+18,Z-2,w,d-18,2,paper);
+let built=0,sinks=0;
+for(const line of lab.lines)for(const p of line.items){
+  const x=p.x+dx,y=p.y+dy,z=p.z+Z,wet=p.r===0&&p.b===0;
+  const stock=wet?red:paper;
+  for(const a of [-5,4])m.box(x+a,y-3,z,1,6,7.8,grey);
+  m.box(x-5.8,y-3.5,z+7.8,11.6,7,.6,stock);
+  if(wet){
+    m.box(x-3.5,y-1.8,z+8.4,7,4,.2,0xa2290d);
+    m.rod([x,y-2.6,z+8.4],[x,y-2.6,z+11],.27,charcoal);
+    m.rod([x,y-2.6,z+11],[x,y-.8,z+11],.27,charcoal);
+    sinks++;
+  }
+  built++;
+}
+m.draw(document.querySelector('img'));
+document.querySelector('p').textContent=sinks+' sink benches out of '+built+' workstations.';
+</script>
+</html>

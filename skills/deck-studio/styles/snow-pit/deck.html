@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The fault began in March</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="runtime/deck-stage.css">
+<style>
+@font-face{font-family:"Commissioner Block";src:url(fonts/Commissioner-Block.ttf)}
+@font-face{font-family:"Commissioner Thin";src:url(fonts/Commissioner-Thin.ttf)}
+@font-face{font-family:"Commissioner Text";src:url(fonts/Commissioner-Text.ttf);font-weight:400}
+@font-face{font-family:"Commissioner Text";src:url(fonts/Commissioner-Text-Bold.ttf);font-weight:700}
+:root{--night:#071a3d;--shade:#2c6fb4;--light:#fff;--outside:#ff5a26;--stage-bg:#071a3d}
+.slide{font:400 34px/1.36 "Commissioner Text",sans-serif;color:var(--night);--slide-bg:#f4f9fe}
+.slide>svg,.slide>img.full{position:absolute;left:0;top:0;width:1920px;height:1080px}
+.slide>:not(svg):not(aside){position:absolute}
+h1,h2,h3,p{margin:0;font-weight:400}
+h1,h2,h3,.block{font-family:"Commissioner Block",sans-serif;letter-spacing:-.012em;line-height:1.02}
+.thin{font-family:"Commissioner Thin",sans-serif;font-style:normal;font-weight:400;letter-spacing:-.005em}
+b{font-weight:700}
+.white{color:#fff}
+.r{text-align:right}.c{text-align:center}
+table{border-collapse:collapse;font-size:28px;line-height:1.2;table-layout:fixed}
+td,th{padding:0 20px 0 0;text-align:left;vertical-align:middle;font-weight:400}
+th{font-weight:700}
+thead th{height:50px}tbody tr{height:100px}td,th{line-height:1.16}.hand{padding:0 0 0 100px}.n{text-align:right;padding-right:34px;font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body data-web-slides-studio>
+<div class="deck-viewport"><main class="deck-stage" aria-live="polite">
+
+<section class="slide active" data-title="The fault began in March" style="background:linear-gradient(#7db6ea,#f4f9ff 212px)">
+<svg data-bleed viewBox="0 0 1920 1080" role="img" aria-label="A wall of snow with the sun behind it. The hard layers are dark blue; one thin layer lets the light through." data-snow='{"draw":"wall","top":214,"seed":3,"layers":[[58,0.45],[34,0.62],[64,0.55],[22,0.82],[324,0.8],[66,null],[84,0.62],[30,0.8],[126,0.96],[150,0.84]]}'></svg>
+<h1 class="white" style="left:84px;top:404px;width:1760px;font-size:132px;line-height:1">The fault began in <i class="thin">March</i>.<br>Tuesday was the bird.</h1>
+<p class="white" style="left:88px;top:896px;width:1180px;font-size:36px">On Tuesday every ferry showed as full. To find out why, look through a wall of snow. Light gets in at the weak layer.</p>
+<img src="images/chough.png" alt="An alpine chough standing on the snow." style="left:1490px;top:16px;width:310px">
+<aside class="notes" hidden>Snow scientists do this: two pits, a thin wall between them, one pit covered. The coarse, loose layers let more light through than the hard ones. On Tuesday 13 October our booking system told everybody that every ferry was full. We have spent a week on Tuesday. This talk is about March.</aside>
+</section>
+
+<section class="slide" data-title="134 releases stood on six" style="background:linear-gradient(#79b4e9,#cfe5f8 62%,#fdf3e0 88%)">
+<svg data-bleed viewBox="0 0 1920 1080" role="img" aria-label="Seven blocks of snow standing on one another. The fifth is a lump three percent as wide as a full block, with the sun behind it, and four large blocks rest on it." data-snow='{"draw":"stack","seed":5,"cx":1190,"top":236,"k":3.3,"full":1120,"ground":936,"layers":[[21,34],[25,55],[31,74],[57,92],[6,3],[40,78],[38,88]]}'></svg>
+<h2 style="left:84px;top:62px;font-size:128px;width:760px">134 releases stood on <i class="thin">six</i>.</h2>
+<img src="images/chough.png" alt="The bird on the top block." style="left:1060px;top:68px;width:262px">
+<p style="left:1370px;top:120px;width:460px"><b>One line changed</b><br>on Tuesday 13 October</p>
+<p class="c" style="left:1000px;top:250px;width:380px;font-size:30px">21 in October, <b>34%</b></p>
+<p class="c" style="left:890px;top:326px;width:600px;font-size:30px">25 in September, <b>55%</b></p>
+<p class="c" style="left:790px;top:418px;width:800px;font-size:30px">31 in July and August, <b>74%</b></p>
+<p class="c" style="left:690px;top:543px;width:1000px;font-size:30px">57 from April to June, <b>92%</b></p>
+<p class="r" style="left:60px;top:626px;width:590px;font-size:44px;line-height:1.2"><b>One week in March</b><br>6 releases, 3% of lines tested</p>
+<p class="c" style="left:790px;top:772px;width:800px;font-size:30px">40 up to mid-March, <b>78%</b></p>
+<p class="c" style="left:790px;top:876px;width:800px;font-size:30px">38 in January, <b>88%</b></p>
+<p style="left:84px;top:384px;width:470px;font-size:30px">Height counts releases. Width shows the share of changed lines of code our tests ran.</p>
+<aside class="notes" hidden>Read it from the bottom. January and February are solid. Then one week in March: six releases, our tests ran just three percent of the lines of code we changed that week. Everything we shipped afterwards, 134 releases, stands on that. The heights add up to 218 releases.</aside>
+</section>
+
+<section class="slide" data-title="It takes four things" style="background:linear-gradient(215deg,#154d99,#3d83cc 48%,#a9cff2 82%)">
+<svg data-bleed viewBox="0 0 1920 1080" role="img" aria-label="A snow slope of 38 degrees cut open: a slab on top, a thin bright weak layer beneath it, and a crack across the slab." data-snow='{"draw":"slope","seed":2,"x":560,"y":0,"angle":38,"slab":170,"weak":28,"crack":446,"slip":24,"dial":1387}'></svg>
+<h2 class="white" style="left:1040px;top:58px;width:820px;font-size:92px">It takes four things. We looked at one.</h2>
+<img src="images/chough.png" alt="The bird on the slab." style="left:1177px;top:417px;width:210px">
+<p class="white" style="left:1450px;top:420px;width:410px"><b>The trigger</b><br>One line on Tuesday gave people five more minutes to pay.</p>
+<p class="white" style="left:975px;top:390px;width:900px;transform:rotate(38deg);transform-origin:0 0;font-size:44px;line-height:1.2;white-space:nowrap"><b>The slab</b> 134 releases, firmly joined</p>
+<p class="white" style="left:84px;top:300px;width:470px"><b>The weak layer</b><br>Six releases from March, hardly tested. They lay still for almost seven months.</p>
+<p class="white" style="left:84px;top:690px;width:640px"><b>The slope</b><br>Slabs break loose most often between 30° and 45°. Our slope was the first morning of half-term bookings.</p>
+<p class="white block r" style="left:900px;top:884px;width:310px;font-size:120px">38°</p>
+<aside class="notes" hidden>A slab, a weak layer under it, a slope, and something to set it off. All four have to be there. In mountains the trigger is new snow, wind or a person; ours was one line. We spent Tuesday looking for the person who changed it.</aside>
+</section>
+
+<section class="slide" data-title="Five more minutes to pay">
+<svg data-bleed viewBox="0 0 1920 1080" role="img" aria-label="Snow in the sun on the left, in blue shadow on the right. A bird's tracks walk from one into the other." data-snow='[{"draw":"field","seed":3,"calm":0.62,"layers":[[0,0],[1920,0],[1920,1080],[0,1080]]},{"draw":"shadow","seed":3,"x0":1260,"x1":730},{"draw":"tracks","seed":2,"size":21,"step":76,"layers":[[-20,1000],[300,945],[620,975],[960,880]]}]'></svg>
+<h2 style="left:84px;top:70px;width:900px;font-size:92px">Five more minutes<br>to pay.</h2>
+<p style="left:84px;top:296px;width:830px;font-size:38px">Half-term bookings opened on Tuesday. At 07:40 one line changed: we held a place for fifteen minutes instead of ten. By 08:12 every ferry showed as full. None was. By the time we found that line at 13:31, 1,940 people had bought paper tickets on the quay.</p>
+<p class="white block" style="left:1090px;top:430px;width:780px;font-size:92px">A fault waiting<br>since <i class="thin">March</i>.</p>
+<p class="white" style="left:1090px;top:650px;width:770px;font-size:37px">In those six releases our tests ran just 3% of the lines we changed. We missed a fault: a hold longer than ten minutes could leave an unpaid place off sale. Tuesday’s change let a hold run that long for the first time.</p>
+<aside class="notes" hidden>The half-term rush filled the car decks with holds. The longer payment window first let them pass the ten-minute mark. When they expired, the March code kept the unpaid places off sale.</aside>
+</section>
+
+<section class="slide" data-title="It snowed on March all summer" style="background:linear-gradient(#74aee6,#a9d0f3 40%,#dcebf9 66%,#fff3df 84%)">
+<svg data-bleed viewBox="0 0 1920 1080" role="img" aria-label="Eight equally long snow stakes standing on the March layer. The snow climbs up them from 0 at the end of March to 134 releases on 13 October, and almost buries the last." data-snow='{"draw":"stakes","seed":6,"x0":170,"x1":1790,"base":900,"k":3.4,"tall":150,"layers":[[0],[19],[40],[57],[69],[88],[113],[134]]}'></svg>
+<h2 style="left:84px;top:58px;width:1500px;font-size:104px">It snowed on <i class="thin">March</i> all summer.</h2>
+<p style="left:84px;top:200px;width:640px">Releases lying on the March layer at the end of each month. One band on a stake is ten releases.</p>
+<p class="block r" style="left:44px;top:834px;width:100px;font-size:60px">0</p>
+<p class="block r" style="left:195px;top:769px;width:180px;font-size:60px">19</p>
+<p class="block r" style="left:427px;top:698px;width:180px;font-size:60px">40</p>
+<p class="block r" style="left:658px;top:640px;width:180px;font-size:60px">57</p>
+<p class="block r" style="left:890px;top:599px;width:180px;font-size:60px">69</p>
+<p class="block r" style="left:1121px;top:535px;width:180px;font-size:60px">88</p>
+<p class="block r" style="left:1353px;top:450px;width:180px;font-size:60px">113</p>
+<p class="block r" style="left:1584px;top:378px;width:180px;font-size:60px">134</p>
+<p class="c" style="left:55px;top:972px;width:230px;font-size:32px">March</p>
+<p class="c" style="left:286px;top:972px;width:230px;font-size:32px">April</p>
+<p class="c" style="left:518px;top:972px;width:230px;font-size:32px">May</p>
+<p class="c" style="left:749px;top:972px;width:230px;font-size:32px">June</p>
+<p class="c" style="left:981px;top:972px;width:230px;font-size:32px">July</p>
+<p class="c" style="left:1212px;top:972px;width:230px;font-size:32px">August</p>
+<p class="c" style="left:1444px;top:972px;width:230px;font-size:32px">September</p>
+<p class="c" style="left:1675px;top:972px;width:230px;font-size:32px">13 October</p>
+<aside class="notes" hidden>Nothing here looks alarming. Each month we added good work, and each month March carried more. 88 by the end of August, 46 more since: 134.</aside>
+</section>
+
+<section class="slide" data-title="The tap test" style="background:#061a3c">
+<svg data-bleed viewBox="0 0 1920 1080" role="img" aria-label="Two sawn columns of snow, both with the seven layers of the year. The left one broke along the March layer at the thirteenth tap; the right one took all thirty and stands." data-snow='[{"draw":"field","shade":0.87,"dark":"#062455","seed":12,"layers":[[0,0],[1920,0],[1920,1080],[0,1080]]},{"draw":"column","seed":3,"cx":262,"w":300,"top":420,"base":1010,"layers":[[21,34],[25,55],[31,74],[57,92],[6,3],[40,78],[38,88]],"taps":13,"went":true,"tapY":240},{"draw":"column","seed":8,"cx":1596,"w":300,"top":420,"base":1010,"layers":[[21,34],[25,55],[31,74],[57,92],[6,3],[40,78],[38,88]],"taps":30,"tapY":240}]'></svg>
+<h2 class="white" style="left:84px;top:58px;width:1760px;font-size:92px">Same change, same bookings. One stands.</h2>
+<p class="white c" style="left:520px;top:218px;width:880px;font-size:32px;line-height:44px">One tap is one test. Hold one place, then two,<br>up to thirty at once. Let all fifteen minutes pass.<br>Does every unpaid place go back on sale?</p>
+<p class="white thin" style="left:620px;top:440px;width:330px;font-size:250px;line-height:1">13</p>
+<p class="white" style="left:630px;top:706px;width:360px">places held at once. For the first time, some stayed off sale.</p>
+<p class="white block r" style="left:1010px;top:440px;width:370px;font-size:250px;line-height:1">30</p>
+<p class="white r" style="left:1030px;top:706px;width:340px">places held at once. With the fix, all went back on sale.</p>
+<p class="white c" style="left:560px;top:930px;width:800px">One route passed all thirty tests. Eleven still need the fix and the same checks.</p>
+<aside class="notes" hidden>Start each test with an empty car deck on the same route. Each tap adds one simultaneous hold to the previous test load. On the old code we stopped at thirteen. We fixed the March code to release unpaid places when the fifteen minutes are up. The other eleven routes still need that work. That is what the three weeks are for.</aside>
+</section>
+
+<section class="slide" data-title="The pit log">
+<svg data-bleed viewBox="0 0 1920 1080" role="img" aria-label="Profile of the year: seven layers, as deep as their releases and as long as the share of changed lines our tests ran, each joined to its row in the table." data-snow='[{"draw":"field","seed":7,"calm":0.62,"layers":[[0,0],[1920,0],[1920,1080],[0,1080]]},{"draw":"profile","seed":4,"axis":436,"top":276,"k":3.0,"full":352,"row0":236,"rowH":100,"fan":90,"right":1930,"layers":[[21,34],[25,55],[31,74],[57,92],[6,3],[40,78],[38,88]]},{"draw":"dents","x":1122,"y0":286,"rowH":100,"layers":[[1],[2],[3],[4],[0],[3],[4]]}]'></svg>
+<h2 style="left:84px;top:54px;width:1700px;font-size:84px">Only one layer lets a fist in.</h2>
+<table style="left:546px;top:186px;width:1314px"><colgroup><col style="width:250px"><col style="width:146px"><col style="width:134px"><col style="width:280px"><col style="width:504px"></colgroup>
+<thead><tr><th>Laid down</th><th class="n">Releases</th><th class="n">Tested</th><th>Hand test</th><th>What lies there</th></tr></thead>
+<tbody>
+<tr><th scope="row">1 to 13 October</th><td class="n">21</td><td class="n">34%</td><td class="hand">Four fingers</td><td>Half-term prices. Their tests were put off until November.</td></tr>
+<tr><th scope="row">September</th><td class="n">25</td><td class="n">55%</td><td class="hand">One finger</td><td>Card payments. Paying is tested, refunds are not.</td></tr>
+<tr><th scope="row">July and August</th><td class="n">31</td><td class="n">74%</td><td class="hand">Pencil</td><td>Small repairs over the holidays, most of them tested.</td></tr>
+<tr><th scope="row">April to June</th><td class="n">57</td><td class="n">92%</td><td class="hand">Knife</td><td>Island passes. Our best work this year, and every pass calls the March code.</td></tr>
+<tr><th scope="row">16 to 20 March</th><td class="n">6</td><td class="n">3%</td><td class="hand">Fist</td><td>Places on the car deck. No test ever waited longer than ten minutes.</td></tr>
+<tr><th scope="row">1 Feb to 13 March</th><td class="n">40</td><td class="n">78%</td><td class="hand">Pencil</td><td>The new timetable search.</td></tr>
+<tr><th scope="row">January</th><td class="n">38</td><td class="n">88%</td><td class="hand">Knife</td><td>The old booking desk, moved across in one piece.</td></tr>
+</tbody></table>
+<p style="left:84px;top:956px;width:1800px;font-size:28px">Width shows the share of changed lines our tests ran. The hand test asks what you can push into a layer.<br>Under 20%: a fist. From 20%: four fingers. From 40%: one finger. From 60%: a pencil. From 80%: a knife.</p>
+<aside class="notes" hidden>The rows are equally high so that you can read them; the lines show how thick each layer really is. Note the top two rows as well. Testing has been falling since the summer, so the next weak layer may be the one we are laying now.</aside>
+</section>
+
+<section class="slide" data-title="Three weeks of digging. No new snow." style="background:#d9c9d3">
+<img class="full" src="images/evening.jpg" alt="An orange shovel stands in untouched snow at sunset, its long blue shadow towards us.">
+<h2 style="left:84px;top:226px;width:1160px;font-size:132px">Three weeks<br>of digging.<br>No new snow.</h2>
+<p style="left:88px;top:660px;width:820px;font-size:38px">From 2 to 20 November we release nothing. Four people fix the fault and run thirty tests on each of the eleven remaining routes.</p>
+<p style="left:88px;top:872px;width:900px;font-size:38px"><b>We need your yes by Friday 23 October.</b></p>
+<aside class="notes" hidden>No releases from Monday 2 to Friday 20 November. Four people. The date matters because the winter timetable goes on sale in December. I need a yes by Friday.</aside>
+</section>
+
+</main></div>
+<script src="snow.js"></script><script>Snow.draw()</script>
+<script src="runtime/deck-stage.js"></script>
+</body></html>

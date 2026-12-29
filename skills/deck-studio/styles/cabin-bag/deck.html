@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>What flies in 2027</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="runtime/deck-stage.css">
+<style>
+@font-face{font-family:B612;src:url(fonts/B612-Regular.ttf);font-weight:400}
+@font-face{font-family:B612;src:url(fonts/B612-Bold.ttf);font-weight:700}
+/* Three materials, each at a few thicknesses. All are see-through, so where two lie on each other it gets darker. */
+:root{
+  --ink:#0b1030; --red:#e3001b;
+  --o1:rgba(251,143,0,.08); --o2:rgba(251,139,0,.17); --o3:rgba(250,132,0,.32); --o4:rgba(249,117,0,.61); --o5:rgba(246,79,0,.9);
+  --g1:rgba(6,185,0,.10);   --g3:rgba(6,180,0,.28);   --g4:rgba(5,173,0,.47);
+  --m1:rgba(0,96,201,.09);  --m2:rgba(0,92,198,.20);  --m3:rgba(0,86,194,.37);  --m4:rgba(0,67,177,.72);  --m5:rgba(0,36,142,.96);
+}
+.slide{background:#fff;color:var(--ink);font:400 32px/1.36 B612,"Segoe UI",Verdana,sans-serif}
+.slide *{box-sizing:border-box}
+.slide h1,.slide h2,.slide p,.slide ol{margin:0;padding:0}
+.a{position:absolute}
+h1,h2{position:absolute;font-weight:700;letter-spacing:-.04em;line-height:1}
+.slide b{font-weight:700}
+.red{color:var(--red)}
+.nw{white-space:nowrap}
+/* the red box: one on a slide, and only round what has to come out */
+.box{position:absolute;border:6px solid var(--red)}
+.tab{position:absolute;background:var(--red);color:#fff;font-weight:700;font-size:32px;line-height:52px;padding:0 18px;white-space:nowrap}
+
+/* 1 the case and the belt */
+.case{position:absolute;left:606px;top:2px;width:1270px;height:800px;transform:rotate(2.4deg)}
+.case img{position:absolute;display:block}
+.kg{position:absolute;width:90px;text-align:center;font-weight:700;font-size:54px;line-height:60px;letter-spacing:-.03em}
+.on{position:absolute;width:420px;text-align:center;color:#fff;font-weight:700;transform:rotate(4deg);white-space:nowrap;letter-spacing:-.02em}
+.belt{position:absolute;left:123px;top:852px;height:92px;display:flex;--wk:54px}
+.p{position:relative;height:92px;width:calc(var(--w)*var(--wk))}
+.p .skin{position:absolute;inset:0 2px;border:5px solid var(--o4);border-radius:8px;background:var(--o1)}
+.p .tape{position:absolute;left:7px;right:7px;top:41px;height:10px;background:var(--o2)}
+.p img{position:absolute;left:50%;top:50%;height:var(--h);transform:translate(-50%,-50%) rotate(var(--r,0deg))}
+.nm{position:absolute;left:50%;top:116px;transform:translateX(-50%);white-space:nowrap;font-weight:700;font-size:29px;line-height:36px;letter-spacing:-.01em}
+.low{top:166px}
+.ld{position:absolute;left:50%;top:114px;width:3px;margin-left:-1px;height:52px;background:var(--m3)}
+.limit{position:absolute;background:var(--red)}
+
+/* 3 the packing list */
+.list{position:absolute;left:56px;top:134px;width:1808px;border-collapse:separate;border-spacing:0 7px;table-layout:fixed;font-size:29px;line-height:34px}
+.list th{font-weight:400;font-size:28px;line-height:32px;text-align:left;padding:0 14px 0 0;height:44px;vertical-align:bottom}
+.list td{height:97px;padding:0 14px 0 0;vertical-align:middle;border-top:4px solid var(--o3);border-bottom:4px solid var(--o3);background:var(--o1)}
+.list td:first-child{border-left:4px solid var(--o3);border-radius:9px 0 0 9px;padding:0;text-align:center}
+.list td:last-child{border-right:4px solid var(--o3);border-radius:0 9px 9px 0}
+.list td:first-child img{display:inline-block;vertical-align:middle;max-width:116px;max-height:74px}
+.list .it{font-weight:700;font-size:33px;letter-spacing:-.02em}
+.list .no{font-weight:700;font-size:44px;letter-spacing:-.03em;text-align:right;padding-right:27px}
+.list .iron td{background:var(--m2);border-color:var(--m3)}
+.q{display:inline-block;width:50px;vertical-align:middle;font-weight:700;font-size:32px}
+.slab{display:inline-block;vertical-align:middle;height:42px}
+.wk{width:calc(var(--n)*15px);background:var(--m4)}
+.all{position:relative;width:236px;border:3px solid var(--o3);border-radius:6px}
+.pl{position:absolute;left:0;top:0;height:36px;width:calc(var(--n)*5px);background:var(--o4)}
+
+/* 4 eight cases, 22px to the week */
+.yr{position:absolute;bottom:180px;width:168px;height:calc(var(--n)*22px)}
+.yr .shell{position:absolute;inset:0;border:7px solid var(--o4);border-radius:20px;background:var(--o2)}
+.yr .rail{position:absolute;top:7px;bottom:7px;width:11px;background:var(--m2)}
+.yr .job{position:absolute;left:7px;right:7px;bottom:7px;height:calc(var(--j)*22px - 7px);border-radius:0 0 13px 13px;background:var(--m4);color:#fff;font-weight:700;font-size:34px;line-height:1;text-align:center;letter-spacing:-.02em}
+.yr .job span{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%)}
+.yr .job small{display:block;font-size:28px;line-height:32px;margin-top:8px;letter-spacing:-.01em}
+.yr .anv{background:var(--m5);font-size:56px}
+.yr .tot{position:absolute;left:0;right:0;top:15px;text-align:center;font-weight:700;font-size:46px;line-height:1;letter-spacing:-.04em}
+.yr svg{position:absolute;left:0;top:-19px;overflow:visible}
+.yl{position:absolute;top:944px;width:212px;margin-left:-22px;text-align:center;font-size:29px;line-height:38px}
+.yl b{display:block;font-size:34px}
+
+/* 7 baggage tags: 9px to the week */
+.tag{position:absolute;top:86px;width:392px;height:900px}
+.tag .paper{position:absolute;left:0;right:0;top:0;background:var(--o2);border:3px solid var(--o3);border-radius:0 0 26px 26px}
+.tag .loop{position:absolute;left:0;right:0;top:0;height:132px;background:var(--o3)}
+.tag .who{position:absolute;left:30px;top:72px;font-weight:700;font-size:34px;line-height:44px;white-space:nowrap}
+.tag .code{position:absolute;left:0;right:0;top:160px;text-align:center;font-weight:700;font-size:168px;line-height:150px;letter-spacing:-.05em}
+.tag .day{position:absolute;left:0;right:0;top:338px;text-align:center;font-weight:700;font-size:36px;line-height:44px}
+.bars{position:absolute;left:0;right:0;top:404px;height:140px;display:flex;justify-content:center;gap:6px}
+.bars i{display:block;width:calc(var(--w)*9px);background:var(--ink)}
+.bars .heavy{background:var(--m5)}
+.tag p{position:absolute;left:30px;width:344px;top:566px;font-size:30px;line-height:39px}
+
+/* 8 the ask */
+.ask{position:absolute;left:1246px;top:510px;width:610px;list-style:none;font-size:36px;line-height:46px}
+.ask li{position:relative;padding:15px 0 17px 54px;border-top:5px solid var(--o3)}
+.ask li b{position:absolute;left:0;top:15px}
+</style>
+</head>
+<body data-web-slides-studio>
+<div class="deck-viewport"><main class="deck-stage" aria-live="polite">
+
+<!-- 1 OPEN. Belt: 54px to the week, first parcel at x=123, so week 23 is 123 + 23 x 54 = 1365. -->
+<section class="slide active" data-title="Take out the anvil">
+  <div class="case" data-bleed>
+    <img src="images/case.webp" style="left:0;top:0;width:1270px" alt="X-ray of a suitcase, packed full">
+    <img src="images/umbrella.webp" style="left:128px;top:44px;width:960px;transform:rotate(2deg)" alt="umbrella">
+    <img src="images/pan.webp" style="left:118px;top:240px;width:500px;transform:rotate(-3deg)" alt="frying pan">
+    <img src="images/thermos.webp" style="left:130px;top:588px;width:610px;transform:rotate(-1.5deg)" alt="flask of coffee">
+    <img src="images/books.webp" style="left:984px;top:176px;width:212px;transform:rotate(3deg)" alt="two books">
+    <img src="images/clock.webp" style="left:560px;top:158px;width:200px;transform:rotate(-8deg)" alt="alarm clock">
+    <img src="images/robot.webp" style="left:826px;top:164px;width:160px;transform:rotate(9deg)" alt="toy robot">
+    <img src="images/duck.webp" style="left:392px;top:408px;width:230px;transform:rotate(-5deg)" alt="rubber duck">
+    <img src="images/anvil.webp" style="left:505px;top:452px;width:690px;transform:rotate(1.6deg)" alt="anvil">
+  </div>
+  <div class="kg" style="left:1075px;top:155px">4</div>
+  <div class="kg" style="left:852px;top:345px">4</div>
+  <div class="kg" style="left:949px;top:642px">6</div>
+  <div class="kg" style="left:1691px;top:328px">3</div>
+  <div class="kg" style="left:1228px;top:330px">2</div>
+  <div class="kg" style="left:1467px;top:285px">2</div>
+  <div class="kg" style="left:1026px;top:488px">1</div>
+  <div class="on" style="left:1358px;top:475px;font-size:45px;line-height:60px">Single sign-on</div>
+  <div class="on" style="left:1330px;top:681px;font-size:45px;line-height:60px">9 weeks</div>
+  <div class="box" style="left:1098px;top:434px;width:718px;height:362px"></div>
+  <h1 style="left:58px;top:190px;width:560px;font-size:88px;line-height:.98">Take out the anvil and the rest can&nbsp;fly.</h1>
+  <p class="a" style="left:62px;top:560px;width:500px">The 2027 release is packed with <b>31&nbsp;weeks</b> of work. The pools open in <b>23</b>.</p>
+  <div class="belt">
+    <div class="p" style="--w:6;--h:62px"><div class="skin"></div><div class="tape"></div><img src="images/thermos.webp" alt=""><div class="nm">Offline gate 6</div></div>
+    <div class="p" style="--w:2;--h:78px"><div class="skin"></div><div class="tape"></div><img src="images/clock.webp" alt=""><div class="ld"></div><div class="nm low">Timed entry 2</div></div>
+    <div class="p" style="--w:4;--h:42px"><div class="skin"></div><div class="tape"></div><img src="images/umbrella.webp" alt=""><div class="nm">Rain refunds 4</div></div>
+    <div class="p" style="--w:1;--h:32px"><div class="skin"></div><div class="tape"></div><img src="images/duck.webp" alt=""><div class="ld"></div><div class="nm low">Duck hour 1</div></div>
+    <div class="p" style="--w:4;--h:76px"><div class="skin"></div><div class="tape"></div><img src="images/pan.webp" alt=""><div class="nm">Café orders 4</div></div>
+    <div class="p" style="--w:2;--h:78px"><div class="skin"></div><div class="tape"></div><img src="images/robot.webp" alt=""><div class="ld"></div><div class="nm low">Chat bot 2</div></div>
+    <div class="p" style="--w:3;--h:74px"><div class="skin"></div><div class="tape"></div><img src="images/books.webp" alt=""><div class="nm">Handbook 3</div></div>
+    <div class="p" style="--w:9;--h:78px"><div class="skin"></div><div class="tape"></div><img src="images/anvil.webp" alt=""><div class="nm">Single sign-on 9</div></div>
+  </div>
+  <svg class="a" style="left:0;top:944px" width="1920" height="22" viewBox="0 0 1920 22" aria-hidden="true"><path d="M0 2H1920" stroke="rgba(6,180,0,.4)" stroke-width="4"/><circle cx="20" cy="12" r="7.5" fill="none" stroke="rgba(0,67,177,.6)" stroke-width="4"/><circle cx="60" cy="12" r="7.5" fill="none" stroke="rgba(0,67,177,.6)" stroke-width="4"/><circle cx="100" cy="12" r="7.5" fill="none" stroke="rgba(0,67,177,.6)" stroke-width="4"/><circle cx="140" cy="12" r="7.5" fill="none" stroke="rgba(0,67,177,.6)" stroke-width="4"/><circle cx="180" cy="12" r="7.5" fill="none" stroke="rgba(0,67,177,.6)" stroke-width="4"/><circle cx="220" cy="12" r="7.5" fill="none" stroke="rgba(0,67,177,.6)" stroke-width="4"/><circle cx="260" cy="12" r="7.5" fill="none" stroke="rgba(0,67,177,.6)" stroke-width="4"/><circle cx="300" cy="12" r="7.5" fill="none" stroke="rgba(0,67,177,.6)" stroke-width="4"/><circle cx="340" cy="12" r="7.5" fill="none" stroke="rgba(0,67,177,.6)" stroke-width="4"/><circle cx="380" cy="12" r="7.5" fill="none" stroke="rgba(0,67,177,.6)" stroke-width="4"/><circle cx="420" cy="12" r="7.5" fill="none" stroke="rgba(0,67,177,.6)" stroke-width="4"/><circle cx="460" cy="12" r="7.5" fill="none" stroke="rgba(0,67,177,.6)" stroke-width="4"/><circle cx="500" cy="12" r="7.5" fill="none" stroke="rgba(0,67,177,.6)" stroke-width="4"/><circle cx="540" cy="12" r="7.5" fill="none" stroke="rgba(0,67,177,.6)" stroke-width="4"/><circle cx="580" cy="12" r="7.5" fill="none" stroke="rgba(0,67,177,.6)" stroke-width="4"/><circle cx="620" cy="12" r="7.5" fill="none" stroke="rgba(0,67,177,.6)" stroke-width="4"/><circle cx="660" cy="12" r="7.5" fill="none" stroke="rgba(0,67,177,.6)" stroke-width="4"/><circle cx="700" cy="12" r="7.5" fill="none" stroke="rgba(0,67,177,.6)" stroke-width="4"/><circle cx="740" cy="12" r="7.5" fill="none" stroke="rgba(0,67,177,.6)" stroke-width="4"/><circle cx="780" cy="12" r="7.5" fill="none" stroke="rgba(0,67,177,.6)" stroke-width="4"/><circle cx="820" cy="12" r="7.5" fill="none" stroke="rgba(0,67,177,.6)" stroke-width="4"/><circle cx="860" cy="12" r="7.5" fill="none" stroke="rgba(0,67,177,.6)" stroke-width="4"/><circle cx="900" cy="12" r="7.5" fill="none" stroke="rgba(0,67,177,.6)" stroke-width="4"/><circle cx="940" cy="12" r="7.5" fill="none" stroke="rgba(0,67,177,.6)" stroke-width="4"/><circle cx="980" cy="12" r="7.5" fill="none" stroke="rgba(0,67,177,.6)" stroke-width="4"/><circle cx="1020" cy="12" r="7.5" fill="none" stroke="rgba(0,67,177,.6)" stroke-width="4"/><circle cx="1060" cy="12" r="7.5" fill="none" stroke="rgba(0,67,177,.6)" stroke-width="4"/><circle cx="1100" cy="12" r="7.5" fill="none" stroke="rgba(0,67,177,.6)" stroke-width="4"/><circle cx="1140" cy="12" r="7.5" fill="none" stroke="rgba(0,67,177,.6)" stroke-width="4"/><circle cx="1180" cy="12" r="7.5" fill="none" stroke="rgba(0,67,177,.6)" stroke-width="4"/><circle cx="1220" cy="12" r="7.5" fill="none" stroke="rgba(0,67,177,.6)" stroke-width="4"/><circle cx="1260" cy="12" r="7.5" fill="none" stroke="rgba(0,67,177,.6)" stroke-width="4"/><circle cx="1300" cy="12" r="7.5" fill="none" stroke="rgba(0,67,177,.6)" stroke-width="4"/><circle cx="1340" cy="12" r="7.5" fill="none" stroke="rgba(0,67,177,.6)" stroke-width="4"/><circle cx="1380" cy="12" r="7.5" fill="none" stroke="rgba(0,67,177,.6)" stroke-width="4"/><circle cx="1420" cy="12" r="7.5" fill="none" stroke="rgba(0,67,177,.6)" stroke-width="4"/><circle cx="1460" cy="12" r="7.5" fill="none" stroke="rgba(0,67,177,.6)" stroke-width="4"/><circle cx="1500" cy="12" r="7.5" fill="none" stroke="rgba(0,67,177,.6)" stroke-width="4"/><circle cx="1540" cy="12" r="7.5" fill="none" stroke="rgba(0,67,177,.6)" stroke-width="4"/><circle cx="1580" cy="12" r="7.5" fill="none" stroke="rgba(0,67,177,.6)" stroke-width="4"/><circle cx="1620" cy="12" r="7.5" fill="none" stroke="rgba(0,67,177,.6)" stroke-width="4"/><circle cx="1660" cy="12" r="7.5" fill="none" stroke="rgba(0,67,177,.6)" stroke-width="4"/><circle cx="1700" cy="12" r="7.5" fill="none" stroke="rgba(0,67,177,.6)" stroke-width="4"/><circle cx="1740" cy="12" r="7.5" fill="none" stroke="rgba(0,67,177,.6)" stroke-width="4"/><circle cx="1780" cy="12" r="7.5" fill="none" stroke="rgba(0,67,177,.6)" stroke-width="4"/><circle cx="1820" cy="12" r="7.5" fill="none" stroke="rgba(0,67,177,.6)" stroke-width="4"/><circle cx="1860" cy="12" r="7.5" fill="none" stroke="rgba(0,67,177,.6)" stroke-width="4"/><circle cx="1900" cy="12" r="7.5" fill="none" stroke="rgba(0,67,177,.6)" stroke-width="4"/></svg>
+  <div class="limit" style="left:1362px;top:826px;width:6px;height:254px"></div>
+  <div class="a red" style="left:1384px;top:1014px;font-weight:700;font-size:29px;line-height:44px">Week 23, the pools open</div>
+  <aside class="notes" hidden>Deep End runs the gates and tills at 46 open-air pools. Work starts on Monday 4 January 2027. Opening day is Saturday 12 June, 23 working weeks later. Every parcel on the belt is as long as its weeks.</aside>
+</section>
+
+<!-- 2 MOSTLY IMAGE -->
+<section class="slide" data-title="Who packed the anvil?">
+  <div class="a" style="left:0;top:0;width:1920px;height:1080px;background:rgb(255,246,235)"></div>
+  <img class="a" data-bleed src="images/duck.webp" style="left:38px;top:618px;width:800px;transform:rotate(-7deg)" alt="A rubber duck, half hidden">
+  <img class="a" src="images/anvil-close.webp" style="left:0;top:0;width:1920px" alt="An anvil, so close that it fills the slide">
+  <h2 style="left:150px;top:112px;width:1720px;font-size:176px;line-height:.98;color:#fff">Who packed<br>the anvil?</h2>
+  <p class="a" style="left:800px;top:664px;width:600px;color:#fff;font-size:36px;line-height:50px">Single sign-on has been on every plan since 2022. It was never the reason for a release.</p>
+  <aside class="notes" hidden>Each year it moved on to the next plan, because there was always something the pools needed first.</aside>
+</section>
+
+<!-- 3 THE PACKING LIST. Weeks: 15px each. Pools: 5px each. -->
+<section class="slide" data-title="The duck is the best thing in the case">
+  <h2 style="left:56px;top:44px;font-size:74px;white-space:nowrap">The duck is the best thing in the case.</h2>
+  <table class="list">
+    <colgroup><col style="width:148px"><col style="width:250px"><col style="width:220px"><col style="width:316px"><col style="width:206px"><col></colgroup>
+    <thead><tr><th></th><th></th><th>Weeks of work</th><th>Pools asking, of 46</th><th class="nw" style="text-align:right;padding-right:27px">Pools per<br>week of work</th><th>If it stays behind</th></tr></thead>
+    <tbody>
+    <tr><td><img src="images/duck.webp" alt="duck"></td><td class="it">Duck hour</td><td><span class="q">1</span><i class="slab wk" style="--n:1"></i></td><td><span class="q">29</span><i class="slab all"><i class="pl" style="--n:29"></i></i></td><td class="no">29.0</td><td>Toddlers share the water with lane swimmers.</td></tr>
+    <tr><td><img src="images/clock.webp" alt="alarm clock"></td><td class="it">Timed entry</td><td><span class="q">2</span><i class="slab wk" style="--n:2"></i></td><td><span class="q">44</span><i class="slab all"><i class="pl" style="--n:44"></i></i></td><td class="no">22.0</td><td>A queue round the block on every hot day.</td></tr>
+    <tr><td><img src="images/umbrella.webp" alt="umbrella"></td><td class="it">Rain refunds</td><td><span class="q">4</span><i class="slab wk" style="--n:4"></i></td><td><span class="q">38</span><i class="slab all"><i class="pl" style="--n:38"></i></i></td><td class="no">9.5</td><td>Staff refund by hand, one swimmer at a time.</td></tr>
+    <tr><td><img src="images/thermos.webp" alt="flask"></td><td class="it">Offline gate</td><td><span class="q">6</span><i class="slab wk" style="--n:6"></i></td><td><span class="q">41</span><i class="slab all"><i class="pl" style="--n:41"></i></i></td><td class="no">6.8</td><td>The network drops and the gates stay shut.</td></tr>
+    <tr><td><img src="images/robot.webp" alt="toy robot"></td><td class="it">Chat bot</td><td><span class="q">2</span><i class="slab wk" style="--n:2"></i></td><td><span class="q">12</span><i class="slab all"><i class="pl" style="--n:12"></i></i></td><td class="no">6.0</td><td>The phone rings all day: are you open?</td></tr>
+    <tr><td><img src="images/books.webp" alt="books"></td><td class="it">Handbook</td><td><span class="q">3</span><i class="slab wk" style="--n:3"></i></td><td><span class="q">17</span><i class="slab all"><i class="pl" style="--n:17"></i></i></td><td class="no">5.7</td><td>Summer staff learn by asking each other.</td></tr>
+    <tr><td><img src="images/pan.webp" alt="frying pan"></td><td class="it">Café orders</td><td><span class="q">4</span><i class="slab wk" style="--n:4"></i></td><td><span class="q">22</span><i class="slab all"><i class="pl" style="--n:22"></i></i></td><td class="no">5.5</td><td>One till, one queue, cold chips.</td></tr>
+    <tr class="iron"><td><img src="images/anvil.webp" alt="anvil"></td><td class="it">Single sign-on</td><td><span class="q">9</span><i class="slab wk" style="--n:9"></i></td><td><span class="q">3</span><i class="slab all"><i class="pl" style="--n:3"></i></i></td><td class="no">0.3</td><td>Three town halls keep a second password.</td></tr>
+    </tbody>
+  </table>
+  <div class="box" style="left:49px;top:933px;width:1822px;height:111px"></div>
+  <aside class="notes" hidden>Pools per week is the pools asking divided by the weeks of work: 29 / 1, 44 / 2, 38 / 4, 41 / 6, 12 / 2, 17 / 3, 22 / 4, 3 / 9.</aside>
+</section>
+
+<!-- 4 EVIDENCE. Eight cases on one floor, 22px to the week; the floor is at y=900, so week 23 is at 900 - 506 = 394. -->
+<section class="slide" data-title="Every late year had an anvil in it">
+  <h2 style="left:56px;top:44px;font-size:86px">Every late year had an anvil in it.</h2>
+  <div class="yr" style="left:134px;--n:14;--j:3"><svg width="168" height="19" viewBox="0 0 168 19" aria-hidden="true"><path d="M44 19V16Q44 6 56 6H112Q124 6 124 16V19" fill="none" stroke="rgba(5,173,0,.47)" stroke-width="11"/></svg><div class="shell"></div><div class="rail" style="left:32px"></div><div class="rail" style="right:32px"></div><div class="job"><span>3</span></div><div class="tot">14</div></div>
+  <svg class="a" style="left:134px;top:900px" width="168" height="36" viewBox="0 0 168 36" aria-hidden="true"><circle cx="34" cy="17" r="12" fill="rgba(6,180,0,.28)" stroke="rgba(5,173,0,.47)" stroke-width="8"/><circle cx="134" cy="17" r="12" fill="rgba(6,180,0,.28)" stroke="rgba(5,173,0,.47)" stroke-width="8"/></svg>
+  <div class="yl" style="left:134px"><b>2019</b>on time</div>
+  <div class="yr" style="left:346px;--n:18;--j:4"><svg width="168" height="19" viewBox="0 0 168 19" aria-hidden="true"><path d="M44 19V16Q44 6 56 6H112Q124 6 124 16V19" fill="none" stroke="rgba(5,173,0,.47)" stroke-width="11"/></svg><div class="shell"></div><div class="rail" style="left:32px"></div><div class="rail" style="right:32px"></div><div class="job"><span>4</span></div><div class="tot">18</div></div>
+  <svg class="a" style="left:346px;top:900px" width="168" height="36" viewBox="0 0 168 36" aria-hidden="true"><circle cx="34" cy="17" r="12" fill="rgba(6,180,0,.28)" stroke="rgba(5,173,0,.47)" stroke-width="8"/><circle cx="134" cy="17" r="12" fill="rgba(6,180,0,.28)" stroke="rgba(5,173,0,.47)" stroke-width="8"/></svg>
+  <div class="yl" style="left:346px"><b>2020</b>on time</div>
+  <div class="yr" style="left:558px;--n:21;--j:5"><svg width="168" height="19" viewBox="0 0 168 19" aria-hidden="true"><path d="M44 19V16Q44 6 56 6H112Q124 6 124 16V19" fill="none" stroke="rgba(5,173,0,.47)" stroke-width="11"/></svg><div class="shell"></div><div class="rail" style="left:32px"></div><div class="rail" style="right:32px"></div><div class="job"><span>5</span></div><div class="tot">21</div></div>
+  <svg class="a" style="left:558px;top:900px" width="168" height="36" viewBox="0 0 168 36" aria-hidden="true"><circle cx="34" cy="17" r="12" fill="rgba(6,180,0,.28)" stroke="rgba(5,173,0,.47)" stroke-width="8"/><circle cx="134" cy="17" r="12" fill="rgba(6,180,0,.28)" stroke="rgba(5,173,0,.47)" stroke-width="8"/></svg>
+  <div class="yl" style="left:558px"><b>2021</b>on time</div>
+  <div class="yr" style="left:770px;--n:27;--j:10"><svg width="168" height="19" viewBox="0 0 168 19" aria-hidden="true"><path d="M44 19V16Q44 6 56 6H112Q124 6 124 16V19" fill="none" stroke="rgba(5,173,0,.47)" stroke-width="11"/></svg><div class="shell"></div><div class="rail" style="left:32px"></div><div class="rail" style="right:32px"></div><div class="job anv"><span>10<small>Card payments</small></span></div><div class="tot">27</div></div>
+  <svg class="a" style="left:770px;top:900px" width="168" height="36" viewBox="0 0 168 36" aria-hidden="true"><circle cx="34" cy="17" r="12" fill="rgba(6,180,0,.28)" stroke="rgba(5,173,0,.47)" stroke-width="8"/><circle cx="134" cy="17" r="12" fill="rgba(6,180,0,.28)" stroke="rgba(5,173,0,.47)" stroke-width="8"/></svg>
+  <div class="yl red" style="left:770px"><b>2022</b>4 weeks late</div>
+  <div class="yr" style="left:982px;--n:20;--j:4"><svg width="168" height="19" viewBox="0 0 168 19" aria-hidden="true"><path d="M44 19V16Q44 6 56 6H112Q124 6 124 16V19" fill="none" stroke="rgba(5,173,0,.47)" stroke-width="11"/></svg><div class="shell"></div><div class="rail" style="left:32px"></div><div class="rail" style="right:32px"></div><div class="job"><span>4</span></div><div class="tot">20</div></div>
+  <svg class="a" style="left:982px;top:900px" width="168" height="36" viewBox="0 0 168 36" aria-hidden="true"><circle cx="34" cy="17" r="12" fill="rgba(6,180,0,.28)" stroke="rgba(5,173,0,.47)" stroke-width="8"/><circle cx="134" cy="17" r="12" fill="rgba(6,180,0,.28)" stroke="rgba(5,173,0,.47)" stroke-width="8"/></svg>
+  <div class="yl" style="left:982px"><b>2023</b>on time</div>
+  <div class="yr" style="left:1194px;--n:26;--j:9"><svg width="168" height="19" viewBox="0 0 168 19" aria-hidden="true"><path d="M44 19V16Q44 6 56 6H112Q124 6 124 16V19" fill="none" stroke="rgba(5,173,0,.47)" stroke-width="11"/></svg><div class="shell"></div><div class="rail" style="left:32px"></div><div class="rail" style="right:32px"></div><div class="job anv"><span>9<small>Pool map</small></span></div><div class="tot">26</div></div>
+  <svg class="a" style="left:1194px;top:900px" width="168" height="36" viewBox="0 0 168 36" aria-hidden="true"><circle cx="34" cy="17" r="12" fill="rgba(6,180,0,.28)" stroke="rgba(5,173,0,.47)" stroke-width="8"/><circle cx="134" cy="17" r="12" fill="rgba(6,180,0,.28)" stroke="rgba(5,173,0,.47)" stroke-width="8"/></svg>
+  <div class="yl red" style="left:1194px"><b>2024</b>3 weeks late</div>
+  <div class="yr" style="left:1406px;--n:22;--j:6"><svg width="168" height="19" viewBox="0 0 168 19" aria-hidden="true"><path d="M44 19V16Q44 6 56 6H112Q124 6 124 16V19" fill="none" stroke="rgba(5,173,0,.47)" stroke-width="11"/></svg><div class="shell"></div><div class="rail" style="left:32px"></div><div class="rail" style="right:32px"></div><div class="job"><span>6</span></div><div class="tot">22</div></div>
+  <svg class="a" style="left:1406px;top:900px" width="168" height="36" viewBox="0 0 168 36" aria-hidden="true"><circle cx="34" cy="17" r="12" fill="rgba(6,180,0,.28)" stroke="rgba(5,173,0,.47)" stroke-width="8"/><circle cx="134" cy="17" r="12" fill="rgba(6,180,0,.28)" stroke="rgba(5,173,0,.47)" stroke-width="8"/></svg>
+  <div class="yl" style="left:1406px"><b>2025</b>on time</div>
+  <div class="yr" style="left:1618px;--n:29;--j:11"><svg width="168" height="19" viewBox="0 0 168 19" aria-hidden="true"><path d="M44 19V16Q44 6 56 6H112Q124 6 124 16V19" fill="none" stroke="rgba(5,173,0,.47)" stroke-width="11"/></svg><div class="shell"></div><div class="rail" style="left:32px"></div><div class="rail" style="right:32px"></div><div class="job anv"><span>11<small>New website</small></span></div><div class="tot">29</div></div>
+  <svg class="a" style="left:1618px;top:900px" width="168" height="36" viewBox="0 0 168 36" aria-hidden="true"><circle cx="34" cy="17" r="12" fill="rgba(6,180,0,.28)" stroke="rgba(5,173,0,.47)" stroke-width="8"/><circle cx="134" cy="17" r="12" fill="rgba(6,180,0,.28)" stroke="rgba(5,173,0,.47)" stroke-width="8"/></svg>
+  <div class="yl red" style="left:1618px"><b>2026</b>6 weeks late</div>
+  <div class="limit" style="left:0;top:391px;width:1920px;height:6px"></div>
+  <div class="a red" style="left:60px;top:342px;font-weight:700;font-size:31px;line-height:44px">Week 23, the pools open</div>
+  <p class="a" style="left:60px;top:166px;width:700px">Weeks each release took. The blue is its longest single job.</p>
+  <aside class="notes" hidden>Releases took 14, 18, 21, 27, 20, 26, 22 and 29 weeks. The longest jobs were 3, 4, 5, 10, 4, 9, 6 and 11 weeks: card payments in 2022, the pool map in 2024, the new website in 2026. In the five years that landed on time no job was longer than six weeks.</aside>
+</section>
+
+<!-- 5 HOW IT WORKS. All drawn in SVG. One week of work is 70px of cut: the blank key is at y=570, so a two-week cut ends at 710.
+     url(#pin) is a solid round bar seen from the side, url(#barrel) a larger one; both are see-through at the edges. -->
+<section class="slide" data-title="Four cuts out of five open nothing">
+  <svg class="a" data-bleed style="left:0;top:0" width="1920" height="1080" viewBox="0 0 1920 1080" role="img" aria-label="Side view of a pin lock with a key in it. Four of the five cuts are made and their pins stand clear of the seam. The cut for the turnstiles is not made, so its pin crosses the seam and the lock cannot turn.">
+   <defs>
+    <linearGradient id="pin"><stop offset="0" stop-color="#0043b1" stop-opacity=".25"/><stop offset=".07" stop-color="#0043b1" stop-opacity=".6"/><stop offset=".25" stop-color="#0038a4" stop-opacity=".82"/><stop offset=".5" stop-color="#002d92" stop-opacity=".92"/><stop offset=".75" stop-color="#0038a4" stop-opacity=".82"/><stop offset=".93" stop-color="#0043b1" stop-opacity=".6"/><stop offset="1" stop-color="#0043b1" stop-opacity=".25"/></linearGradient>
+    <linearGradient id="barrel" x2="0" y2="1"><stop offset="0" stop-color="#005cc6" stop-opacity=".08"/><stop offset=".12" stop-color="#005cc6" stop-opacity=".2"/><stop offset=".5" stop-color="#005cc6" stop-opacity=".28"/><stop offset=".88" stop-color="#005cc6" stop-opacity=".2"/><stop offset="1" stop-color="#005cc6" stop-opacity=".08"/></linearGradient>
+   </defs><path fill-rule="evenodd" d="M-80 430H76Q150 430 150 504V926Q150 1000 76 1000H-80ZM-80 640H-10Q26 640 26 676V754Q26 790 -10 790H-80Z" fill="rgba(6,180,0,.24)" stroke="rgba(5,173,0,.47)" stroke-width="7"/><path fill-rule="evenodd" d="M-80 500H40Q96 500 96 556V874Q96 930 40 930H-80ZM-80 612H0Q54 612 54 666V764Q54 818 0 818H-80Z" fill="rgba(0,86,194,.34)"/><rect x="186" y="34" width="1016" height="890" rx="26" fill="rgba(0,92,198,.13)" stroke="rgba(0,86,194,.37)" stroke-width="7"/><rect x="190" y="504" width="1008" height="382" fill="url(#barrel)"/><path d="M190 500H1198" stroke="#fff" stroke-width="8"/><path d="M1206 500H1246" stroke="rgba(0,86,194,.37)" stroke-width="7"/><path d="M40 580H168L186 570H223L280 710H340L397 570H403L460 710H520L577 570H611L640 640H700L729 570H971L1000 640H1060L1089 570H1096L1180 720L1116 860H186L168 850H40Z" fill="rgba(0,86,194,.40)"/><path d="M60 816H1130" stroke="#fff" stroke-opacity=".42" stroke-width="16"/><path d="M60 796H1140" stroke="rgba(0,86,194,.22)" stroke-width="6"/><rect x="256" y="60" width="108" height="436" fill="#fff" fill-opacity=".74"/><rect x="256" y="504" width="108" height="66" fill="#fff" fill-opacity=".5"/><path d="M346 112L274 92M346 150L274 130M346 188L274 168M346 226L274 206M346 264L274 244M346 302L274 282M346 340L274 320M346 378L274 358" stroke="rgba(0,86,194,.34)" stroke-width="8" stroke-linecap="round" fill="none"/><path d="M274 92L346 74M274 130L346 112M274 168L346 150M274 206L346 188M274 244L346 226M274 282L346 264M274 320L346 302M274 358L346 340M274 396L346 378" stroke="rgba(0,67,177,.72)" stroke-width="8" stroke-linecap="round" fill="none"/><rect x="264" y="409" width="92" height="88" rx="8" fill="url(#pin)"/><path d="M264 503H356V664L332 710H288L264 664Z" fill="url(#pin)"/><rect x="436" y="60" width="108" height="436" fill="#fff" fill-opacity=".74"/><rect x="436" y="504" width="108" height="66" fill="#fff" fill-opacity=".5"/><path d="M526 112L454 92M526 150L454 130M526 188L454 168M526 226L454 206M526 264L454 244M526 302L454 282M526 340L454 320M526 378L454 358" stroke="rgba(0,86,194,.34)" stroke-width="8" stroke-linecap="round" fill="none"/><path d="M454 92L526 74M454 130L526 112M454 168L526 150M454 206L526 188M454 244L526 226M454 282L526 264M454 320L526 302M454 358L526 340M454 396L526 378" stroke="rgba(0,67,177,.72)" stroke-width="8" stroke-linecap="round" fill="none"/><rect x="444" y="409" width="92" height="88" rx="8" fill="url(#pin)"/><path d="M444 503H536V664L512 710H468L444 664Z" fill="url(#pin)"/><rect x="616" y="60" width="108" height="436" fill="#fff" fill-opacity=".74"/><rect x="616" y="504" width="108" height="66" fill="#fff" fill-opacity=".5"/><path d="M706 112L634 92M706 150L634 130M706 188L634 168M706 226L634 206M706 264L634 244M706 302L634 282M706 340L634 320M706 378L634 358" stroke="rgba(0,86,194,.34)" stroke-width="8" stroke-linecap="round" fill="none"/><path d="M634 92L706 74M634 130L706 112M634 168L706 150M634 206L706 188M634 244L706 226M634 282L706 264M634 320L706 302M634 358L706 340M634 396L706 378" stroke="rgba(0,67,177,.72)" stroke-width="8" stroke-linecap="round" fill="none"/><rect x="624" y="409" width="92" height="88" rx="8" fill="url(#pin)"/><path d="M624 503H716V594L692 640H648L624 594Z" fill="url(#pin)"/><rect x="796" y="60" width="108" height="436" fill="#fff" fill-opacity=".74"/><rect x="796" y="504" width="108" height="66" fill="#fff" fill-opacity=".5"/><path d="M886 82L814 75M886 97L814 90M886 112L814 104M886 126L814 119M886 141L814 134M886 156L814 148M886 170L814 163M886 185L814 178" stroke="rgba(0,86,194,.34)" stroke-width="8" stroke-linecap="round" fill="none"/><path d="M814 75L886 68M814 90L886 82M814 104L886 97M814 119L886 112M814 134L886 126M814 148L886 141M814 163L886 156M814 178L886 170M814 192L886 185" stroke="rgba(0,67,177,.72)" stroke-width="8" stroke-linecap="round" fill="none"/><rect x="804" y="199" width="92" height="88" rx="8" fill="url(#pin)"/><path d="M804 293H896V524L872 570H828L804 524Z" fill="url(#pin)"/><rect x="976" y="60" width="108" height="436" fill="#fff" fill-opacity=".74"/><rect x="976" y="504" width="108" height="66" fill="#fff" fill-opacity=".5"/><path d="M1066 112L994 92M1066 150L994 130M1066 188L994 168M1066 226L994 206M1066 264L994 244M1066 302L994 282M1066 340L994 320M1066 378L994 358" stroke="rgba(0,86,194,.34)" stroke-width="8" stroke-linecap="round" fill="none"/><path d="M994 92L1066 74M994 130L1066 112M994 168L1066 150M994 206L1066 188M994 244L1066 226M994 282L1066 264M994 320L1066 302M994 358L1066 340M994 396L1066 378" stroke="rgba(0,67,177,.72)" stroke-width="8" stroke-linecap="round" fill="none"/><rect x="984" y="409" width="92" height="88" rx="8" fill="url(#pin)"/><path d="M984 503H1076V594L1052 640H1008L984 594Z" fill="url(#pin)"/></svg>
+  <div class="a nw" style="left:215px;top:944px;width:190px;text-align:center;font-weight:700;font-size:31px;line-height:39px">Website<br>2 weeks</div>
+  <div class="a nw" style="left:395px;top:944px;width:190px;text-align:center;font-weight:700;font-size:31px;line-height:39px">App<br>2 weeks</div>
+  <div class="a nw" style="left:575px;top:944px;width:190px;text-align:center;font-weight:700;font-size:31px;line-height:39px">Café till<br>1 week</div>
+  <div class="a nw red" style="left:755px;top:944px;width:190px;text-align:center;font-weight:700;font-size:31px;line-height:39px">Turnstiles<br>3 weeks</div>
+  <div class="a nw" style="left:935px;top:944px;width:190px;text-align:center;font-weight:700;font-size:31px;line-height:39px">Payroll<br>1 week</div>
+  <div class="box" style="left:784px;top:190px;width:132px;height:392px"></div>
+  <h2 style="left:1262px;top:40px;width:640px;font-size:84px;line-height:.99">Four cuts out<br>of five open<br>nothing.</h2>
+  <p class="a" style="left:1264px;top:476px;width:590px;font-size:34px;line-height:47px"><b>This seam has to be clear</b> before the lock turns. One pin across it keeps every door shut.</p>
+  <p class="a" style="left:1264px;top:690px;width:590px;font-size:34px;line-height:47px">Single sign-on is one key for five systems. Each cut is one of them, as deep as the weeks it takes: nine&nbsp;in&nbsp;all.</p>
+  <p class="a" style="left:1264px;top:938px;width:590px;font-size:34px;line-height:47px"><b>Half of it is no use in June.</b></p>
+  <aside class="notes" hidden>Single sign-on is one login for five systems. The key opens only when every pin meets the seam between the barrel and the body. Two, two, one, three and one weeks make nine.</aside>
+</section>
+
+<!-- 6 THE <svg class="a" style="left:0;top:0" width="1920" height="1080" viewBox="0 0 1920 1080" role="img" aria-label="X-ray of an envelope with a letter, a paper clip and a door key in it">
+   <g transform="rotate(-1.4 960 540)">
+    <rect x="70" y="52" width="1780" height="976" rx="14" fill="rgba(251,143,0,.10)"/>
+    <path d="M70 66L920 610Q960 636 1000 610L1850 66V52H70Z" fill="rgba(251,143,0,.09)"/>
+    <path d="M70 1014L910 430Q960 398 1010 430L1850 1014V1028H70Z" fill="rgba(251,143,0,.09)"/>
+    <path d="M70 60L760 500Q800 540 760 580L70 1020ZM1850 60L1160 500Q1120 540 1160 580L1850 1020Z" fill="rgba(251,143,0,.07)"/>
+    <rect x="70" y="52" width="1780" height="976" rx="14" fill="none" stroke="rgba(250,132,0,.32)" stroke-width="5"/>
+    <rect x="164" y="116" width="1230" height="848" fill="rgba(251,143,0,.09)" stroke="rgba(250,132,0,.24)" stroke-width="3"/>
+   </g>
+   <g transform="translate(1690 236) rotate(83)">
+    <path fill-rule="evenodd" d="M150 -46V196Q150 252 94 252H-84Q-152 252 -152 184V-34Q-152 -102 -84 -102H94Q150 -102 150 -46ZM-46 115A40 40 0 1 0 -46 35A40 40 0 1 0 -46 115Z" fill="rgba(6,180,0,.24)" stroke="rgba(5,173,0,.47)" stroke-width="6"/>
+    <path fill-rule="evenodd" d="M120 -20V170Q120 200 90 200H-60Q-106 200 -106 154V-4Q-106 -50 -60 -50H90Q120 -50 120 -20ZM-46 127A52 52 0 1 0 -46 23A52 52 0 1 0 -46 127ZM44 10V140H86V10Z" fill="rgba(0,67,177,.5)"/>
+    <path d="M118 0H153L178 56H214L239 0H265L290 56H326L351 0H389L402 28H438L451 0H476L514 84H550L588 0H613L626 28H662L675 0H720L772 74L734 150H118Z" fill="rgba(0,67,177,.5)"/><path d="M120 126H742" stroke="rgba(255,255,255,.45)" stroke-width="10"/></g>
+   <g fill="none" stroke-linecap="round" transform="translate(1294 40) rotate(8)"><path d="M66 214V52Q66 14 34 14Q2 14 2 52V256Q2 304 48 304Q94 304 94 256V84" stroke="rgba(0,67,177,0.22)" stroke-width="17"/><path d="M66 214V52Q66 14 34 14Q2 14 2 52V256Q2 304 48 304Q94 304 94 256V84" stroke="rgba(0,67,177,0.3)" stroke-width="14"/><path d="M66 214V52Q66 14 34 14Q2 14 2 52V256Q2 304 48 304Q94 304 94 256V84" stroke="rgba(0,67,177,0.4)" stroke-width="9"/><path d="M66 214V52Q66 14 34 14Q2 14 2 52V256Q2 304 48 304Q94 304 94 256V84" stroke="rgba(0,67,177,0.4)" stroke-width="4"/></g>
+  </svg>
+  <div class="a" style="left:236px;top:150px;width:1090px;height:780px;transform:rotate(-1.4deg)">
+   <h2 style="left:0;top:20px;font-size:66px;width:1020px;white-space:nowrap">It is good work in the wrong&nbsp;case.</h2>
+   <p class="a" style="left:0;top:134px;width:980px;font-size:35px;line-height:49px">I’d still fight for one login. Staff at three town halls type a second password all day long. Every time we build something on the old login, we give ourselves a job to do twice.</p>
+   <p class="a" style="left:0;top:408px;width:1080px;font-size:35px;line-height:49px">But I packed it for 2027 because 2027 was the case lying open. That is a reason to pack a toothbrush, not an anvil. Give it a case of its own on 14&nbsp;June, once the seven things people are waiting for have gone through.</p>
+   <p class="a" style="left:0;top:660px;width:1000px;font-size:35px;line-height:49px"><b>Tomasz</b>, who packed it</p>
+  </div>. Sheets of paper, each see-through; the clip is one path drawn four times, thick and faint to thin and strong. -->
+<section class="slide" data-title="Good work in the wrong case">
+  <svg class="a" style="left:0;top:0" width="1920" height="1080" viewBox="0 0 1920 1080" role="img" aria-label="X-ray of an envelope with a letter, a paper clip and a door key in it">
+   <g transform="rotate(-1.4 960 540)">
+    <rect x="70" y="52" width="1780" height="976" rx="14" fill="rgba(251,143,0,.10)"/>
+    <path d="M70 66L920 610Q960 636 1000 610L1850 66V52H70Z" fill="rgba(251,143,0,.09)"/>
+    <path d="M70 1014L910 430Q960 398 1010 430L1850 1014V1028H70Z" fill="rgba(251,143,0,.09)"/>
+    <path d="M70 60L760 500Q800 540 760 580L70 1020ZM1850 60L1160 500Q1120 540 1160 580L1850 1020Z" fill="rgba(251,143,0,.07)"/>
+    <rect x="70" y="52" width="1780" height="976" rx="14" fill="none" stroke="rgba(250,132,0,.32)" stroke-width="5"/>
+    <rect x="164" y="116" width="1230" height="848" fill="rgba(251,143,0,.09)" stroke="rgba(250,132,0,.24)" stroke-width="3"/>
+   </g>
+   <g transform="translate(1690 236) rotate(83)">
+    <path fill-rule="evenodd" d="M150 -46V196Q150 252 94 252H-84Q-152 252 -152 184V-34Q-152 -102 -84 -102H94Q150 -102 150 -46ZM-46 115A40 40 0 1 0 -46 35A40 40 0 1 0 -46 115Z" fill="rgba(6,180,0,.24)" stroke="rgba(5,173,0,.47)" stroke-width="6"/>
+    <path fill-rule="evenodd" d="M120 -20V170Q120 200 90 200H-60Q-106 200 -106 154V-4Q-106 -50 -60 -50H90Q120 -50 120 -20ZM-46 127A52 52 0 1 0 -46 23A52 52 0 1 0 -46 127ZM44 10V140H86V10Z" fill="rgba(0,67,177,.5)"/>
+    <path d="M118 0H153L178 56H214L239 0H265L290 56H326L351 0H389L402 28H438L451 0H476L514 84H550L588 0H613L626 28H662L675 0H720L772 74L734 150H118Z" fill="rgba(0,67,177,.5)"/><path d="M120 126H742" stroke="rgba(255,255,255,.45)" stroke-width="10"/></g>
+   <g fill="none" stroke-linecap="round" transform="translate(1294 40) rotate(8)"><path d="M66 214V52Q66 14 34 14Q2 14 2 52V256Q2 304 48 304Q94 304 94 256V84" stroke="rgba(0,67,177,0.22)" stroke-width="17"/><path d="M66 214V52Q66 14 34 14Q2 14 2 52V256Q2 304 48 304Q94 304 94 256V84" stroke="rgba(0,67,177,0.3)" stroke-width="14"/><path d="M66 214V52Q66 14 34 14Q2 14 2 52V256Q2 304 48 304Q94 304 94 256V84" stroke="rgba(0,67,177,0.4)" stroke-width="9"/><path d="M66 214V52Q66 14 34 14Q2 14 2 52V256Q2 304 48 304Q94 304 94 256V84" stroke="rgba(0,67,177,0.4)" stroke-width="4"/></g>
+  </svg>
+  <div class="a" style="left:236px;top:150px;width:1090px;height:780px;transform:rotate(-1.4deg)">
+   <h2 style="left:0;top:20px;font-size:66px;width:1020px;white-space:nowrap">It is good work in the wrong&nbsp;case.</h2>
+   <p class="a" style="left:0;top:134px;width:980px;font-size:35px;line-height:49px">I’d still fight for one login. Staff at three town halls type a second password all day long. Every time we build something on the old login, we give ourselves a job to do twice.</p>
+   <p class="a" style="left:0;top:408px;width:1080px;font-size:35px;line-height:49px">But I packed it for 2027 because 2027 was the case lying open. That is a reason to pack a toothbrush, not an anvil. Give it a case of its own on 14&nbsp;June, once the seven things people are waiting for have gone through.</p>
+   <p class="a" style="left:0;top:660px;width:1000px;font-size:35px;line-height:49px"><b>Tomasz</b>, who packed it</p>
+  </div>
+  <aside class="notes" hidden>Tomasz runs the accounts team. He put single sign-on in the plan and agrees that it should come out of this one.</aside>
+</section>
+
+<!-- 7 COMPARE. Bars: 9px to the week. -->
+<section class="slide" data-title="One case or two">
+  <svg class="a" data-bleed style="left:0;top:0" width="1920" height="150" viewBox="0 0 1920 150" aria-hidden="true"><path d="M572 -40V22Q572 58 608 58H960Q996 58 996 22V-40Z" fill="rgba(251,143,0,.10)"/><path d="M578 -40V20Q578 52 610 52H958Q990 52 990 20V-40" fill="none" stroke="rgba(248,101,0,.62)" stroke-width="9"/><path d="M572 -40V22Q572 58 608 58H960Q996 58 996 22V-40" fill="none" stroke="rgba(0,67,177,.6)" stroke-width="15" stroke-dasharray="6 6"/><path d="M634.0 58V84Q634.0 112 662.0 112H906.0Q934.0 112 934.0 84V58" fill="none" stroke="rgba(6,180,0,0.16)" stroke-width="30"/><path d="M634.0 58V84Q634.0 112 662.0 112H906.0Q934.0 112 934.0 84V58" fill="none" stroke="rgba(6,180,0,0.16)" stroke-width="24"/><path d="M634.0 58V84Q634.0 112 662.0 112H906.0Q934.0 112 934.0 84V58" fill="none" stroke="rgba(6,180,0,0.14)" stroke-width="14"/><rect x="623.0" y="40" width="22" height="42" rx="8" fill="rgba(0,67,177,.6)"/><rect x="923.0" y="40" width="22" height="42" rx="8" fill="rgba(0,67,177,.6)"/><path d="M1046 -40V22Q1046 58 1082 58H1414Q1450 58 1450 22V-40Z" fill="rgba(251,143,0,.10)"/><path d="M1052 -40V20Q1052 52 1084 52H1412Q1444 52 1444 20V-40" fill="none" stroke="rgba(248,101,0,.62)" stroke-width="9"/><path d="M1046 -40V22Q1046 58 1082 58H1414Q1450 58 1450 22V-40" fill="none" stroke="rgba(0,67,177,.6)" stroke-width="15" stroke-dasharray="6 6"/><path d="M1098.0 58V84Q1098.0 112 1126.0 112H1370.0Q1398.0 112 1398.0 84V58" fill="none" stroke="rgba(6,180,0,0.16)" stroke-width="30"/><path d="M1098.0 58V84Q1098.0 112 1126.0 112H1370.0Q1398.0 112 1398.0 84V58" fill="none" stroke="rgba(6,180,0,0.16)" stroke-width="24"/><path d="M1098.0 58V84Q1098.0 112 1126.0 112H1370.0Q1398.0 112 1398.0 84V58" fill="none" stroke="rgba(6,180,0,0.14)" stroke-width="14"/><rect x="1087.0" y="40" width="22" height="42" rx="8" fill="rgba(0,67,177,.6)"/><rect x="1387.0" y="40" width="22" height="42" rx="8" fill="rgba(0,67,177,.6)"/><path d="M1482 -40V22Q1482 58 1518 58H1850Q1886 58 1886 22V-40Z" fill="rgba(251,143,0,.10)"/><path d="M1488 -40V20Q1488 52 1520 52H1848Q1880 52 1880 20V-40" fill="none" stroke="rgba(248,101,0,.62)" stroke-width="9"/><path d="M1482 -40V22Q1482 58 1518 58H1850Q1886 58 1886 22V-40" fill="none" stroke="rgba(0,67,177,.6)" stroke-width="15" stroke-dasharray="6 6"/><path d="M1534.0 58V84Q1534.0 112 1562.0 112H1806.0Q1834.0 112 1834.0 84V58" fill="none" stroke="rgba(6,180,0,0.16)" stroke-width="30"/><path d="M1534.0 58V84Q1534.0 112 1562.0 112H1806.0Q1834.0 112 1834.0 84V58" fill="none" stroke="rgba(6,180,0,0.16)" stroke-width="24"/><path d="M1534.0 58V84Q1534.0 112 1562.0 112H1806.0Q1834.0 112 1834.0 84V58" fill="none" stroke="rgba(6,180,0,0.14)" stroke-width="14"/><rect x="1523.0" y="40" width="22" height="42" rx="8" fill="rgba(0,67,177,.6)"/><rect x="1823.0" y="40" width="22" height="42" rx="8" fill="rgba(0,67,177,.6)"/></svg>
+  <h2 style="left:60px;top:196px;width:480px;font-size:66px;line-height:1.04">The pools get theirs nine weeks sooner. The anvil lands one week later.</h2>
+  <p class="a" style="left:62px;top:868px;width:440px;font-size:30px;line-height:39px">Each bar is one job, as wide as its weeks. The blue one is single sign-on.</p>
+  <div class="tag" style="left:588px;transform:rotate(-1.1deg)">
+    <div class="paper" style="height:914px"><div class="loop"></div><svg class="a" style="left:31px;bottom:50px" width="324" height="110" viewBox="0 0 324 110" aria-hidden="true"><path d="M150 88H20V14H46V68H62V14H88V68H104V14H130V68H162M174 88H304V14H278V68H262V14H236V68H220V14H194V68H162" fill="none" stroke="rgba(0,67,177,.5)" stroke-width="6"/><rect x="146" y="76" width="32" height="24" fill="rgba(0,36,142,.9)"/></svg></div>
+    <div class="who">One case</div><div class="code">AUG</div><div class="day">Friday 6 August</div>
+    <div class="bars"><i style="--w:6"></i><i style="--w:4"></i><i style="--w:4"></i><i style="--w:3"></i><i style="--w:2"></i><i style="--w:2"></i><i style="--w:1"></i><i style="--w:9" class="heavy"></i></div>
+    <p><b>31 weeks.</b> Everything at once, eight weeks after opening day.</p>
+  </div>
+  <div class="tag" style="left:1056px;transform:rotate(0.8deg)">
+    <div class="paper" style="height:948px"><div class="loop"></div><svg class="a" style="left:31px;bottom:50px" width="324" height="110" viewBox="0 0 324 110" aria-hidden="true"><path d="M150 88H20V14H46V68H62V14H88V68H104V14H130V68H162M174 88H304V14H278V68H262V14H236V68H220V14H194V68H162" fill="none" stroke="rgba(0,67,177,.5)" stroke-width="6"/><rect x="146" y="76" width="32" height="24" fill="rgba(0,36,142,.9)"/></svg></div>
+    <div class="who">Two cases: this one</div><div class="code">JUN</div><div class="day">Friday 4 June</div>
+    <div class="bars"><i style="--w:6"></i><i style="--w:4"></i><i style="--w:4"></i><i style="--w:3"></i><i style="--w:2"></i><i style="--w:2"></i><i style="--w:1"></i></div>
+    <p><b>22 weeks.</b> Seven jobs, nine weeks sooner and eight days before opening&nbsp;day.</p>
+  </div>
+  <div class="tag" style="left:1474px;transform:rotate(1.9deg)">
+    <div class="paper" style="height:900px"><div class="loop"></div><svg class="a" style="left:31px;bottom:50px" width="324" height="110" viewBox="0 0 324 110" aria-hidden="true"><path d="M150 88H20V14H46V68H62V14H88V68H104V14H130V68H162M174 88H304V14H278V68H262V14H236V68H220V14H194V68H162" fill="none" stroke="rgba(0,67,177,.5)" stroke-width="6"/><rect x="146" y="76" width="32" height="24" fill="rgba(0,36,142,.9)"/></svg></div>
+    <div class="who">and this one</div><div class="code">AUG</div><div class="day">Friday 13 August</div>
+    <div class="bars"><i style="--w:9" class="heavy"></i></div>
+    <p><b>9 weeks</b> from 14&nbsp;June. One week later than with the rest.</p>
+  </div>
+  <aside class="notes" hidden>Work starts on Monday 4 January 2027. 31 weeks end on Friday 6 August; 22 weeks end on Friday 4 June. The week of 7 June stays empty. Nine weeks from Monday 14 June end on Friday 13 August.</aside>
+</section>
+
+<!-- 8 ASK -->
+<section class="slide" data-title="The duck flies">
+  <img class="a" src="images/duck.webp" style="left:64px;top:118px;width:1120px" alt="X-ray of a rubber duck with a squeaker in its base">
+  <svg class="a" style="left:0;top:972px" width="1920" height="60" viewBox="0 0 1920 60" aria-hidden="true"><path d="M0 4H1920" stroke="rgba(6,180,0,.4)" stroke-width="7"/><circle cx="48" cy="32" r="19" fill="rgba(0,92,198,.12)" stroke="rgba(0,67,177,.6)" stroke-width="8"/><circle cx="144" cy="32" r="19" fill="rgba(0,92,198,.12)" stroke="rgba(0,67,177,.6)" stroke-width="8"/><circle cx="240" cy="32" r="19" fill="rgba(0,92,198,.12)" stroke="rgba(0,67,177,.6)" stroke-width="8"/><circle cx="336" cy="32" r="19" fill="rgba(0,92,198,.12)" stroke="rgba(0,67,177,.6)" stroke-width="8"/><circle cx="432" cy="32" r="19" fill="rgba(0,92,198,.12)" stroke="rgba(0,67,177,.6)" stroke-width="8"/><circle cx="528" cy="32" r="19" fill="rgba(0,92,198,.12)" stroke="rgba(0,67,177,.6)" stroke-width="8"/><circle cx="624" cy="32" r="19" fill="rgba(0,92,198,.12)" stroke="rgba(0,67,177,.6)" stroke-width="8"/><circle cx="720" cy="32" r="19" fill="rgba(0,92,198,.12)" stroke="rgba(0,67,177,.6)" stroke-width="8"/><circle cx="816" cy="32" r="19" fill="rgba(0,92,198,.12)" stroke="rgba(0,67,177,.6)" stroke-width="8"/><circle cx="912" cy="32" r="19" fill="rgba(0,92,198,.12)" stroke="rgba(0,67,177,.6)" stroke-width="8"/><circle cx="1008" cy="32" r="19" fill="rgba(0,92,198,.12)" stroke="rgba(0,67,177,.6)" stroke-width="8"/><circle cx="1104" cy="32" r="19" fill="rgba(0,92,198,.12)" stroke="rgba(0,67,177,.6)" stroke-width="8"/><circle cx="1200" cy="32" r="19" fill="rgba(0,92,198,.12)" stroke="rgba(0,67,177,.6)" stroke-width="8"/><circle cx="1296" cy="32" r="19" fill="rgba(0,92,198,.12)" stroke="rgba(0,67,177,.6)" stroke-width="8"/><circle cx="1392" cy="32" r="19" fill="rgba(0,92,198,.12)" stroke="rgba(0,67,177,.6)" stroke-width="8"/><circle cx="1488" cy="32" r="19" fill="rgba(0,92,198,.12)" stroke="rgba(0,67,177,.6)" stroke-width="8"/><circle cx="1584" cy="32" r="19" fill="rgba(0,92,198,.12)" stroke="rgba(0,67,177,.6)" stroke-width="8"/><circle cx="1680" cy="32" r="19" fill="rgba(0,92,198,.12)" stroke="rgba(0,67,177,.6)" stroke-width="8"/><circle cx="1776" cy="32" r="19" fill="rgba(0,92,198,.12)" stroke="rgba(0,67,177,.6)" stroke-width="8"/><circle cx="1872" cy="32" r="19" fill="rgba(0,92,198,.12)" stroke="rgba(0,67,177,.6)" stroke-width="8"/></svg>
+  <h2 style="left:1240px;top:128px;font-size:140px;line-height:.96;width:640px">The duck flies.</h2>
+  <p class="a" style="left:1246px;top:448px;width:610px;font-size:36px;line-height:46px"><b>Three things to settle today</b></p>
+  <ol class="ask">
+   <li><b>1</b>Single sign-on comes out of the 2027&nbsp;release.</li>
+   <li><b>2</b>It gets a case of its own on 14&nbsp;June.</li>
+   <li><b>3</b>The spare week before opening day stays empty.</li>
+  </ol>
+  <aside class="notes" hidden>If all three are agreed today, the team starts on 4 January with seven jobs and 22 weeks of work.</aside>
+</section>
+
+</main></div>
+<script src="runtime/deck-stage.js"></script>
+</body>
+</html>
