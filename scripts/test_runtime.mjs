@@ -360,7 +360,7 @@ test("QA's summary names what fails on a slide, where it belongs and by how much
   const { said } = await renderQa(t, [
     '<svg aria-label="Thirty turns of wool" width="400" height="400" style="position:absolute;left:0;top:20px;overflow:visible"><g><rect y="-24" width="80" height="80"/></g></svg>'
       + '<p style="position:absolute;margin:0;left:1820px;top:600px;width:160px;height:80px;font-size:40px">Out</p>',
-    '<p style="font-size:24px">Fine</p>',
+    '<div class="card" style="font-size:12px"><h2 style="font-size:48px">Revenue grew</h2><style>.x{color:red}</style>A note inside the card</div>',
     `<p>${Array.from({ length: 7 }, (_, index) => `<b style="font-size:14px">Tiny ${index}</b>`).join(" ")}</p>`,
     '<svg id="chart" class="" width="400" height="400" style="position:absolute;left:0;top:20px;overflow:visible"><g class=""><rect y="-24" width="80" height="80"/><text x="20" y="100" font-size="32">Axis label</text></g></svg>'
       + '<img src="image.svg" alt="Factory floor" width="100" height="50" style="position:absolute;left:1850px;top:200px">',
@@ -369,14 +369,15 @@ test("QA's summary names what fails on a slide, where it belongs and by how much
     '<svg width="400" height="400" style="position:absolute;left:0;top:20px;overflow:visible">' + '<rect y="-24" width="80" height="80"/>'.repeat(6) + '</svg>'
       + '<div style="position:absolute;left:600px;top:300px;width:200px;height:50px;overflow:hidden;font-size:40px;line-height:50px">One<br>Two<br>Three</div><p style="font-size:12px;margin:300px 0 0 900px">Tiny</p>',
   ], { "image.svg": image });
-  const long = said.failures[3].found.pop();
+  const long = said.failures[4].found.pop();
   assert.match(long, /^“A long line that runs far past the right edge”: 2 px past the top, \d{3} px past the right$/);
   assert.deepEqual(said.failures, [
     { slide: 1, errors: ["slide_bounds_overflow"], found: ["<g> in <svg> Thirty turns of wool: 4 px past the top", "<rect> in <svg> Thirty turns of wool: 4 px past the top", "“Out”: 60 px past the right"] },
+    { slide: 2, errors: ["hard_microtype"], found: ["“A note inside the card” is 12 px"] },
     { slide: 3, errors: ["hard_microtype"], found: [0, 1, 2, 3, 4].map(index => `“Tiny ${index}” is 14 px`).concat("and 2 more in the report") },
     { slide: 4, errors: ["slide_bounds_overflow"], found: ["<g> in <svg> chart: 4 px past the top", "<rect> in <svg> chart: 4 px past the top", "<img> Factory floor: 30 px past the right"] },
     { slide: 5, errors: ["slide_bounds_overflow"], found: ["“Edge”: 2 px past the right"] },
-    { slide: 6, errors: ["slide_bounds_overflow", "internal_clipping", "hard_microtype"], found: [...Array(3).fill("<rect>: 4 px past the top"), "“OneTwoThree” is 100 px too tall for its own box", "“Tiny” is 12 px", "and 3 more in the report"] },
+    { slide: 6, errors: ["slide_bounds_overflow", "internal_clipping", "hard_microtype"], found: [...Array(3).fill("<rect>: 4 px past the top"), "“One Two Three” is 100 px too tall for its own box", "“Tiny” is 12 px", "and 3 more in the report"] },
   ]);
 });
 
@@ -386,12 +387,14 @@ test("QA's warnings name what covers a text and tell an unused font from a broke
     `<style>${[["Shown", ""], ["Shown", ";font-weight:900"], ["Shown", ";unicode-range:U+400-4FF"], ["Forgotten", ""]].map(([family, more]) => `@font-face{font-family:${family};src:url(face.ttf)${more}}`).join("")}</style>
       <p style="font:40px Shown;margin:100px">Shown</p>`,
     '<p style="position:absolute;margin:0;left:100px;top:100px;font-size:40px">Hidden words</p><div class="scrim" style="position:absolute;left:0;top:0;width:900px;height:400px;background:#fff"></div>'
+      + '<p style="position:absolute;margin:0;left:100px;top:500px;font-size:40px">Behind a drawing</p><svg aria-label="Cover art" width="900" height="100" style="position:absolute;left:0;top:480px"><rect width="900" height="100" fill="#eee"/></svg>'
       + '<p style="margin:600px 0 0;font-size:18px">Small</p><p style="font-size:20px">Less small</p>',
     `<p style="font-size:24px">${"word ".repeat(181)}</p>`,
   ], { "face.ttf": font });
   assert.deepEqual(said.warnings, [
     "Slide 2: type under 24 px, the smallest 18 px: “Small”, and 1 more",
     "Slide 2: “Hidden words” is covered by <div> scrim",
+    "Slide 2: “Behind a drawing” is covered by <rect> in <svg> Cover art",
     "Slide 3: 181 words, 904 characters: dense; split it rather than set smaller type",
     "Nothing uses the font Forgotten: a misspelt name, or a declaration to delete",
   ]);

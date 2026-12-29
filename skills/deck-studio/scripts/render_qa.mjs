@@ -38,13 +38,21 @@ async function inspectPage(page, index, slideCount) {
       return ["aria-label", "alt", "id", "class"].map((name) => element.getAttribute(name)?.trim()).find(Boolean)?.slice(0, 60) ?? null;
     }
 
-    // A shape or group is known by its name: words somewhere inside a drawing would point to the wrong place.
-    function describeElement(element, extra = {}) {
+    // What a reader can find it by: the text it shows, its name, and the nearest named thing around it.
+    // A shape or group is known by its name: words somewhere inside a drawing would point to the wrong
+    // place. `own` leaves out what the elements inside it say, unless its own words come first.
+    function describeElement(element, extra = {}, own = false) {
       const drawn = element instanceof SVGElement && !element.closest("text");
+      const words = (text) => String(text ?? "").replace(/\s+/g, " ").trim();
+      const shown = drawn ? "" : words(element.innerText ?? element.textContent);
+      const mine = own ? Array.from(element.childNodes).filter((node) => node.nodeType === Node.TEXT_NODE).map((node) => words(node.data)).find(Boolean) : "";
+      let owner = element === activeSlide ? null : element.parentElement;
+      while (owner && owner !== activeSlide && !nameOf(owner)) owner = owner.parentElement;
       return {
         tag: element.tagName.toLowerCase(),
         name: nameOf(element),
-        text: drawn ? "" : normalizedText(element).slice(0, 120),
+        text: (mine && !shown.startsWith(mine) ? mine : shown).slice(0, 120),
+        within: owner && owner !== activeSlide ? `<${owner.tagName.toLowerCase()}> ${nameOf(owner)}` : null,
         ...extra,
       };
     }
@@ -279,15 +287,10 @@ async function inspectPage(page, index, slideCount) {
         right: rect.right - activeRect.right, bottom: rect.bottom - activeRect.bottom,
       });
       const outside = (rect) => Object.values(past(rect)).some((px) => px > BOUNDS_TOLERANCE);
-      // Which edges it crosses and by how much, and the nearest named thing on the slide that it belongs to.
-      const whereOutside = (element, rects) => {
-        let owner = element === activeSlide ? null : element.parentElement;
-        while (owner && owner !== activeSlide && !nameOf(owner)) owner = owner.parentElement;
+      // Which edges it crosses and by how much.
+      const crossed = (rects) => {
         const sides = ["left", "top", "right", "bottom"].map((side) => [side, Math.max(...rects.map((rect) => past(rect)[side]))]);
-        return {
-          past: Object.fromEntries(sides.filter(([, px]) => px > BOUNDS_TOLERANCE).map(([side, px]) => [side, Math.round(px)])),
-          within: owner && owner !== activeSlide ? `<${owner.tagName.toLowerCase()}> ${nameOf(owner)}` : null,
-        };
+        return { past: Object.fromEntries(sides.filter(([, px]) => px > BOUNDS_TOLERANCE).map(([side, px]) => [side, Math.round(px)])) };
       };
       // Text is never exempt: a visible upright line of an element's own text past the slide fails, even
       // from a box inside it, where nothing short of the slide may hide it.
@@ -304,15 +307,16 @@ async function inspectPage(page, index, slideCount) {
         const boxOutside = visible && outside(rect) && !bleeds.some((bleed) => bleed.contains(element));
         const lines = textOutside(element, text) ? text.lines.filter((line) => area(line) > 0) : [];
         if (boxOutside || lines.length) {
-          overflowElements.push(describeElement(element, whereOutside(element, boxOutside ? [rect, ...lines] : lines)));
+          overflowElements.push(describeElement(element, crossed(boxOutside ? [rect, ...lines] : lines)));
         }
         if (!visible) continue;
         const style = window.getComputedStyle(element);
 
         // The slide itself may deliberately clip a declared bleed.
-        const tooTall = style.overflowY === "visible" ? 0 : element.scrollHeight - element.clientHeight;
-        const tooWide = style.overflowX === "visible" ? 0 : element.scrollWidth - element.clientWidth;
-        if (Math.max(tooTall, tooWide) > SCROLL_TOLERANCE && element !== activeSlide && normalizedText(element) && !clippedAway(element)) {
+        const excess = (overflow, px) => (overflow !== "visible" && px > SCROLL_TOLERANCE ? px : 0);
+        const tooTall = excess(style.overflowY, element.scrollHeight - element.clientHeight);
+        const tooWide = excess(style.overflowX, element.scrollWidth - element.clientWidth);
+        if ((tooTall || tooWide) && element !== activeSlide && normalizedText(element) && !clippedAway(element)) {
           clippingElements.push(describeElement(element, { tooTall, tooWide }));
         }
 
@@ -321,9 +325,9 @@ async function inspectPage(page, index, slideCount) {
           if (Number.isFinite(fontSize) && !element.closest('[aria-hidden="true" i], [data-decorative]')) {
             minFontPx = minFontPx === null ? fontSize : Math.min(minFontPx, fontSize);
             if (fontSize < HARD_MIN_FONT_PX) {
-              smallFontElements.push(describeElement(element, { fontSizePx: fontSize }));
+              smallFontElements.push(describeElement(element, { fontSizePx: fontSize }, true));
             } else if (fontSize < WARNING_MIN_FONT_PX) {
-              smallFontWarnings.push(describeElement(element, { fontSizePx: fontSize }));
+              smallFontWarnings.push(describeElement(element, { fontSizePx: fontSize }, true));
             }
           }
           textCandidates.push({ element, lines: text.lines });
@@ -339,8 +343,8 @@ async function inspectPage(page, index, slideCount) {
           if (ratio > OVERLAP_WARNING_RATIO) {
             overlapWarnings.push({
               ratio: Number(ratio.toFixed(3)),
-              a: describeElement(left.element),
-              b: describeElement(right.element),
+              a: describeElement(left.element, {}, true),
+              b: describeElement(right.element, {}, true),
             });
             if (overlapWarnings.length >= 20) break;
           }
@@ -350,7 +354,7 @@ async function inspectPage(page, index, slideCount) {
 
       for (const { element, lines } of textCandidates) {
         const cover = coverOf(element, lines);
-        if (cover) coveredTextWarnings.push({ element: describeElement(element), coveredBy: describeElement(cover) });
+        if (cover) coveredTextWarnings.push({ element: describeElement(element, {}, true), coveredBy: describeElement(cover) });
         if (coveredTextWarnings.length >= 20) break;
       }
     }
@@ -400,7 +404,9 @@ async function inspectPage(page, index, slideCount) {
 
 // What the command prints: somebody who reads only the summary must know what to repair, and must not take
 // a collision for silence.
-const quote = ({ text, tag, name }) => (text ? `“${text.length > 60 ? `${text.slice(0, 60)}…` : text}”` : `<${tag}>${name ? ` ${name}` : ""}`);
+const place = ({ within }) => (within ? ` in ${within}` : "");
+const quote = ({ text, tag, name, within }) => (text ? `“${text.length > 60 ? `${text.slice(0, 60)}…` : text}”`
+  : name ? `<${tag}> ${name}` : `<${tag}>${place({ within })}`);
 
 function sayFailures({ index, probe }) {
   const sides = (past) => Object.entries(past).map(([side, px]) => `${px} px past the ${side}`).join(", ");
@@ -411,7 +417,7 @@ function sayFailures({ index, probe }) {
     failed("stage_not_fitted") && probe.stageRect && probe.activeRect
       ? [`the stage is ${box(probe.stageRect)}, the slide ${box(probe.activeRect)}, scale ${probe.scale}; each must be ${DESKTOP.width} × ${DESKTOP.height} at 0, 0`] : [],
     failed("viewport_scrollbars") ? [`the page scrolls: something outside the stage is larger than the window`] : [],
-    probe.overflowElements.map((element) => `${quote(element)}${element.within ? ` in ${element.within}` : ""}: ${sides(element.past)}`),
+    probe.overflowElements.map((element) => `${quote(element)}${element.text || element.name ? place(element) : ""}: ${sides(element.past)}`),
     probe.clippingElements.map((element) => `${quote(element)} is ${excess(element)} for its own box`),
     probe.smallFontElements.map((element) => `${quote(element)} is ${element.fontSizePx} px`),
   ].filter((kind) => kind.length);

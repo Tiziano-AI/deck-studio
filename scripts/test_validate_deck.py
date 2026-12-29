@@ -53,19 +53,15 @@ class DeckStructureTests(unittest.TestCase):
         for statement in ('@import "stage.css";', '@import url(stage.css);', '@import url("stage.css");'):
             validate(deck().replace(CSS, statement), {"stage.css": CSS})
 
-    def test_local_module_import_and_export_resources(self):
-        for source in ('import "./runtime.js";', 'import { runtime } from "./runtime.js";', 'export { runtime } from "./runtime.js";'):
-            report = validate(deck(linked=True).replace('<script src=', '<script type="module" src='), {"stage.css": CSS, "stage.js": source, "runtime.js": JS})
-            self.assertIn("from disk", report["warnings"][0])
+    def test_a_module_may_import_the_runtime_and_the_renderer_follows_it(self):
+        page = deck(linked=True).replace('<script src=', '<script type="module" src=')
+        report = validate(page, {"stage.css": CSS, "stage.js": 'import "./runtime.js";'})
+        self.assertIn("from disk", report["warnings"][0])
 
     def test_only_module_files_warn_not_self_contained_inline_code(self):
         source = deck().replace("<script>", '<script type="module">')
         self.assertEqual(validate(source)["warnings"], [])
         self.assertIn("from disk", validate(source.replace(JS, 'import "./stage.js";'), {"stage.js": JS})["warnings"][0])
-
-    def test_missing_module_dependency_rejected(self):
-        with self.assertRaisesRegex(ValueError, "missing local"):
-            validate(deck(linked=True), {"stage.css": CSS, "stage.js": 'import "./missing.js";' + JS})
 
     def test_deliberate_audience_language_is_not_banned(self):
         words = "style option; option b; preview.md; template.json; generated from; file path; proof gate; proof limit; visual acceptance; rendered QA; local artifact; external send requires; content fidelity; metadata leak"
@@ -143,7 +139,10 @@ class PythonCompatibilityTests(unittest.TestCase):
             "images/grain.svg": '<svg><rect mask="url(images/grain.svg#g)"/></svg>',
             "café photo.png": '<img src="caf%C3%A9%20photo.png" alt="">',
             "notes.txt": '<a href="notes.txt#top">Notes</a>',
-            "part.mjs": '<script type="module">import "./part.mjs";</script>',
+            "hover.css": '<style>@import"hover.css";</style>',
+            "images/after.png": """<style>.a::before{content:"/*"}.a:hover{background:url(images/after.png)}.b::before{content:"*/"}</style>""",
+            "images/last.png": "<style>/* unclosed</style><style>.c:hover{background:url(images/last.png)}</style>",
+            "images/x2.png": '<style>.d{background:image-set("images/one.png" 1x, "images/x2.png" 2x)}</style>',
         }
         page = deck().replace("</body>", "".join(named.values()) + "</body>")
         with tempfile.TemporaryDirectory() as folder:
@@ -158,16 +157,33 @@ class PythonCompatibilityTests(unittest.TestCase):
             self.assertIn("images/grain.svg needs images/gone.png", self.check(root / "deck.html")["error"])
 
     def test_scripts_comments_and_words_name_no_files(self):
-        script = """const near = new  URL("images/", document.currentScript.src), made = URL.createObjectURL(blob);
+        script = """/*\nimport "./old.js";\n*/ const help = `\nimport "./theme.css";`, more = "a; import './x.js'";
+            const near = new  URL("images/", document.currentScript.src), made = URL.createObjectURL(blob);
             box.innerHTML = '<img src="images/' + name + '.png">'; box.style.background = "url(" + near + ")"; // URL(s)
             box.style.mask = `url(${near}a.png)`; map.url("items"); function url(name) { return name; }"""
         page = deck().replace("</body>", f"""<script src="bed.js"></script><script>{script}</script>
-            <style>/* .old {{ background: url(images/draft.png) }} */</style><a href="notes.txt">Notes</a>
+            <style>/* .old {{ background: url(images/draft.png) }} */ .n::after {{ content: "Share URL(s)" }}</style>
+            <style>.m {{ color: red }} /* .older {{ background: url(images/draft.png) }}</style><a href="notes.txt">Notes</a>
             <p>Share the public URL(s).</p><pre><code>import React from "react";\nimport "./theme.css";</code></pre></body>""")
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder).resolve()
             self.write(root, {"deck.html": page, "bed.js": script, "notes.txt": "See the URL(s) below.\nimport './x.js'"})
             self.assertEqual(local_assets(root), {"deck.html", "bed.js", "notes.txt"})
+
+    def test_only_a_page_behind_a_link_has_its_scripts_imports_read(self):
+        page = deck().replace("</body>", """<script type="module">import "./seen-by-the-renderer.js";</script>
+            <a href="more/map.html">Map</a></body>""")
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder).resolve()
+            self.write(root, {
+                "deck.html": page, "more/map.html": """<script type="module">
+                    import { draw,
+                             zoom } from "./map.js"; const place = "./nowhere.js"; import d3 from "d3";</script>""",
+                "more/map.js": """import"../data.mjs";export*from'./tiles.js';export const from = "./nowhere.js";""",
+                "data.mjs": "export default [];", "more/tiles.js": ""})
+            self.assertEqual(local_assets(root), {"deck.html", "more/map.html", "more/map.js", "data.mjs", "more/tiles.js"})
+            (root / "data.mjs").unlink()
+            self.assertIn("more/map.js needs data.mjs", self.check(root / "deck.html")["error"])
 
     def test_a_placeholder_in_an_address_hides_nothing(self):
         for url in ("/admin/logout#${x}", "../../other/deck.html?${x}", "missing.html#${x}"):

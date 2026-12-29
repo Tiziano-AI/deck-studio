@@ -52,9 +52,9 @@ async function unchanged(f) {
   assert.equal((await f.request("/decks/sample/r2/")).status, 404);
 }
 
-function executable(f, body) {
+function executable(f, body, interpreter = process.execPath) {
   const path = join(f.directory, "admission-python.cjs");
-  writeFileSync(path, `#!${process.execPath}\n${body}\n`, { mode: 0o700 });
+  writeFileSync(path, `#!${interpreter}\n${body}\n`, { mode: 0o700 });
   return path;
 }
 
@@ -292,7 +292,7 @@ test("admission process failures fail closed without leaking process diagnostics
     "nonzero helper exit": f => ({ admissionPython: executable(f, 'process.stderr.write("private-process-marker"); process.exit(23);') }),
     "output exceeds limit": f => ({ admissionPython: executable(f, 'process.stdout.write("x".repeat(128 * 1024));') }),
     "interrupted helper": f => ({ admissionPython: executable(f, 'process.kill(process.pid, "SIGKILL");') }),
-    "blocked helper is killed": f => ({ admissionPython: executable(f, `require("node:fs").writeFileSync(${JSON.stringify(join(f.directory, "blocked.pid"))}, String(process.pid)); setInterval(() => {}, 1000);`), admissionTimeoutMs: 500 }),
+    "blocked helper is killed": f => ({ admissionPython: executable(f, `echo $$ > '${join(f.directory, "blocked.pid")}'; exec sleep 60`, "/bin/sh"), admissionTimeoutMs: 500 }),
   };
   for (const [name, config] of Object.entries(cases)) await t.test(name, async t => {
     const f = await selectedFixture(t);

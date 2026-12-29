@@ -1,5 +1,7 @@
-import { spawnSync } from "node:child_process";
-import { accessSync, constants, realpathSync, statSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { accessSync, constants, mkdtempSync, realpathSync, rmSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { Browser, computeExecutablePath } from "@puppeteer/browsers";
 import { chromium } from "playwright";
 import { browserRoot, browserVersion, qualifiedBrowserVersion } from "./browser_contract.mjs";
@@ -12,14 +14,15 @@ export const browserPath = computeExecutablePath({ browser: Browser.CHROME, buil
 // four seconds when measured, past ten on a loaded Mac. Later ones are instant.
 const startTimeout = 60000;
 
-// Chromium's own sandbox refusals and Playwright's rewrite of them. An
-// operating-system refusal is reported for the host administrator, never retried.
-// The zygote is Chromium's first sandboxed process: that it ended can be all that
-// shows, unless it lacked a library. A path counts only as the source of a fatal
-// message, because a missing library can lie under a similar one.
+// Chromium's own sandbox refusals, on Linux and on a Mac, and Playwright's rewrite of
+// them. An operating-system refusal is reported for the host administrator, never
+// retried. A path counts only as the source of a fatal message, because a missing
+// library can lie under a similar one. That a first process ended says nothing
+// about the sandbox: it can lack memory, a library or a file of its own.
+const macMarks = ["sandbox initialization failed", "Failed to initialize sandbox"];
 const sandboxMarks = ["Chromium sandboxing failed!", "No usable sandbox", "crbug.com/357670", "crbug.com/638180",
-  "Failed to move to new namespace", "Zygote process exited prematurely", "message from zygote", ":FATAL:sandbox/"];
-const sandboxRefused = (text) => !text.includes("error while loading shared libraries") && sandboxMarks.some((mark) => text.includes(mark));
+  "Failed to move to new namespace", ":FATAL:sandbox/", ...macMarks];
+const sandboxRefused = (text) => sandboxMarks.some((mark) => text.includes(mark));
 
 // Errors about the browser's files carry the reason that setup_runtime.mjs --check reports.
 const failure = (reason, message) => Object.assign(new Error(message), { reason });
@@ -29,8 +32,27 @@ const failure = (reason, message) => Object.assign(new Error(message), { reason 
 function refusal(text) {
   const reported = text.split("\n").filter(sandboxRefused).flatMap((line) => line.trim().split(/(?<=[.!])\s+/));
   const cause = text.includes("crbug.com/638180") ? "The browser's sandbox doesn't work for the root user: run this as an ordinary user."
+    : macMarks.some((mark) => text.includes(mark)) ? "This command itself runs inside a sandbox, perhaps an agent's, where macOS allows the browser none of its own. Whoever runs it decides whether it may run outside."
     : "The operating system refused the browser's sandbox, and only this computer's administrator can change that.";
-  return failure("sandbox_refused", [cause, ...reported.filter((sentence) => !/no-sandbox|chromiumSandbox/.test(sentence))].join(" "));
+  return failure("sandbox_refused", [...new Set([cause, ...reported])].filter((sentence) => !/no-sandbox|chromiumSandbox/.test(sentence)).join(" "));
+}
+
+// When a page crashes, Playwright doesn't pass on what the browser said. The same browser, started
+// directly and in the same way, says it again. Its processes share one group and one stderr: once
+// that has ended, none is left to write into the profile.
+async function ownWords() {
+  const profile = mkdtempSync(join(tmpdir(), "deck-studio-"));
+  const browser = spawn(browserPath, ["--headless", `--user-data-dir=${profile}`, "--dump-dom", "about:blank"], { stdio: ["ignore", "ignore", "pipe"], detached: true });
+  const stop = () => { try { process.kill(-browser.pid, "SIGKILL"); } catch { /* already gone */ } };
+  const timer = setTimeout(stop, 15000);
+  let said = "";
+  try {
+    for await (const part of browser.stderr) if (sandboxRefused(said += part)) stop();
+  } finally {
+    clearTimeout(timer);
+    rmSync(profile, { recursive: true, force: true });
+  }
+  return said;
 }
 
 /** The path of the browser, once it is a file in this package that this user can run. Starts nothing. */
@@ -71,6 +93,8 @@ export async function launchBrowser() {
     return browser;
   } catch (error) {
     await browser?.close().catch(() => {});
-    throw sandboxRefused(String(error?.message)) ? refusal(error.message) : error;
+    let said = String(error?.message);
+    if (browser && !sandboxRefused(said)) said = await ownWords().catch(() => "");
+    throw sandboxRefused(said) ? refusal(said) : error;
   }
 }

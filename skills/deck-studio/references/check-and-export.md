@@ -31,7 +31,7 @@ what, on which slide.
 | `internal_clipping` | A box cuts off its own text. |
 | `hard_microtype` | Text is under 16 px on the 1920-pixel slide. If it only imitates texture, not something to read, mark it `aria-hidden="true"` or `data-decorative`. |
 | `stage_not_fitted`, `viewport_scrollbars`, `capture_slide_state_mismatch` | The deck's own CSS or script changes the stage or which slide shows. |
-| `source_changed_during_rendering` | Save, then render again. |
+| `source_changed_during_rendering`, `empty_screenshot` | Save, then render again. |
 
 Its `warnings` don't fail the check: type under 24 px, text that overlaps or is
 covered, slides with more than 180 words or 1,200 characters, and fonts that

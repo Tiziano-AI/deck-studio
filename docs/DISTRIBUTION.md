@@ -67,7 +67,7 @@ otherwise `reason` says what is wrong and `next` what to do.
 | `reason` | Meaning | Do |
 | --- | --- | --- |
 | `runtime_missing`, `runtime_outdated` | Not installed yet, or left from another version | The same command with `--install` |
-| `sandbox_refused` | The system won't let the browser protect itself | Ask the computer's administrator ([below](#when-linux-refuses-the-browser)) |
+| `sandbox_refused` | The system won't let the browser protect itself | Ask the computer's administrator ([below](#when-the-system-refuses-the-browser)) |
 | `unsupported_node` | This Node.js is too old, or a line the tools don't know | Use one listed above |
 | `launch_failed` | The browser is there but doesn't start | Read its own message. On a fresh Linux the system libraries it needs are usually missing: `deb.deps` and `rpm.deps` in the browser's own folder list them |
 | `probe_failed`, `package_invalid`, `install_failed` | Something in the package or the download is wrong | Read `error` and repair the cause |
@@ -101,14 +101,18 @@ because no program can be sure that the other setup is dead. You can:
 The commands print the same steps with the real paths. After `sandbox_refused`,
 do everything but run setup again: the administrator comes first.
 
-## When Linux refuses the browser
+## When the system refuses the browser
 
 Chrome runs each page in a sandbox. Some systems, among them Ubuntu 24.04 with
 AppArmor, don't let a downloaded browser create one, and setup reports
 `sandbox_refused`. Reinstalling doesn't help, and Deck Studio never turns the
 sandbox off: a deck's page would then run without protection.
 
-The computer's administrator decides whether to allow this browser, and how.
+On a Mac this happens when the command itself already runs inside a sandbox, such
+as the one an agent works in: macOS allows none inside another. The person at the
+computer decides whether their agent may run these commands outside it.
+
+On Linux the computer's administrator decides whether to allow this browser, and how.
 [Chromium's notes on AppArmor](https://chromium.googlesource.com/chromium/src/+/main/docs/security/apparmor-userns-restrictions.md)
 and [Ubuntu's explanation](https://discourse.ubuntu.com/t/understanding-apparmor-user-namespace-restriction/58007)
 describe the choices. Two things to know when deciding:

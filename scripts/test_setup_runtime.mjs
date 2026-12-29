@@ -91,10 +91,11 @@ const lines = (path) => (existsSync(path) ? readFileSync(path, "utf8") : "").spl
 const chromeStarts = (root) => lines(`${chromePath(root)}.log`);
 const oneStart = ["--version", "--headless"];
 const oldFile = "node_modules/cliui/old.js"; // tells the fixture's runtime from a new one
-/** `pageError`: it starts, but can't open a page. `wait`: once started, run until the file "go" appears. */
-const chromeScript = ({ version = `Google Chrome for Testing ${browserVersion}`, versionError = "", versionExit = versionError ? 127 : 0, launchError = "", pageError = "", wait = false } = {}) => `#!/bin/sh
+/** `pageError`: it starts, but can't open a page; `directly`: what it says when started without Playwright. `wait`: once started, run until the file "go" appears. */
+const chromeScript = ({ version = `Google Chrome for Testing ${browserVersion}`, versionError = "", versionExit = versionError ? 127 : 0, launchError = "", pageError = "", directly = "", wait = false } = {}) => `#!/bin/sh
 echo "$1" >> "$0.log"
 if [ "$1" = "--version" ]; then echo "${version}"; echo "${versionError}" >&2; exit ${versionExit}; fi
+if [ "$3" = "--dump-dom" ]; then echo "${directly}" >&2; exit 0; fi
 ${wait ? 'while [ -d "$DECKS_TEST_PARENT" ] && [ ! -e "$DECKS_TEST_PARENT/go" ]; do /bin/sleep 0.05; done' : ""}
 printf %s "${pageError}"; echo "${launchError}" >&2; exit ${launchError ? 1 : 0}
 `;
@@ -405,8 +406,9 @@ describe("--check", { concurrency: 4 }, () => {
     ["a browser whose first child lacks a library", chrome({ launchError: "Zygote process exited prematurely with exit code 127 (error while loading shared libraries: libgbm.so.1)" }), "launch_failed", /libgbm/],
     ["a browser that cannot start another process", chrome({ launchError: zygoteHost("Check failed: process.IsValid(). Failed to launch zygote process") }), "launch_failed", /Failed to launch/],
     ["a sandbox refused, in Chromium's words", chrome({ launchError: zygoteHost("No usable sandbox!") }), "sandbox_refused", /No usable sandbox/],
-    ["a sandbox refused to the browser's first child", chrome({ launchError: zygoteHost("Zygote process exited prematurely with exit code 133 (namespace sandbox)") }), "sandbox_refused", /Zygote/],
-    ["a sandbox refused to a child that is still ending", chrome({ launchError: zygoteHost("Failed to receive hello message from zygote") }), "sandbox_refused", /zygote/],
+    ["a browser whose first child ends without a reason", chrome({ launchError: zygoteHost("Zygote process exited prematurely with exit code 137") }), "launch_failed", /exit code 137/],
+    ["a sandbox refused inside another one on a Mac", chrome({ pageError: "browser.newPage: Target crashed ", directly: "sandbox initialization failed: Operation not permitted" }), "sandbox_refused", /itself runs inside a sandbox.*Operation not permitted$/],
+    ["a page that crashes for another reason", chrome({ pageError: "browser.newPage: Target crashed ", directly: "GPU process exited" }), "launch_failed", /Target crashed/],
     ["a sandbox refused, in a fatal message of its own source", chrome({ launchError: "[7:7:1228/101500.123456:FATAL:sandbox/linux/services/credentials.cc:131] Check failed: . : Permission denied (13)" }), "sandbox_refused", /Permission denied/],
     ["a sandbox refused before the version is printed", chrome({ versionError: zygoteHost("No usable sandbox!") }), "sandbox_refused", /No usable sandbox/],
     ["a sandbox refused on stdout, in place of the version", chrome({ version: refused.launchError }), "sandbox_refused", /No usable sandbox/],
