@@ -5,13 +5,14 @@ export const visit = () => /(?:^|; )decks_visit=([^;]*)/.exec(document.cookie)?.
     Each change is told once, and again when someone returns to the tab if `act` answers false. */
 export function onSessionChange(act) {
   let seen = visit();
-  const check = async () => {
+  // Not at once: Safari drops a reload asked for while it is still bringing back a page it kept.
+  const check = () => setTimeout(async () => {
     const now = visit();
     if (now === seen) return;
     const before = seen;
     seen = now;
     if (await act(now) === false && seen === now) seen = before;
-  };
+  });
   for (const type of ['focus', 'pageshow', 'storage']) window.addEventListener(type, check);
   document.addEventListener('visibilitychange', check);
   // Writing it here wakes the other open windows, which can't see a cookie change.

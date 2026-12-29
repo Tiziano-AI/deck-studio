@@ -100,6 +100,12 @@ async function submit(event) {
 for (const form of document.querySelectorAll('form')) form.addEventListener('submit', submit);
 window.addEventListener('pageshow', event => { if (event.persisted) wait(null); });
 
+// Skipping to the content mustn't change the address: on a key page it names the slide to open.
+document.querySelector('.skip-link').addEventListener('click', event => {
+  event.preventDefault();
+  document.getElementById('main').focus();
+});
+
 const reveal = document.querySelector('[data-reveal-key]');
 if (reveal && key) {
   reveal.addEventListener('click', () => {

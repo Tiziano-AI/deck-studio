@@ -89,7 +89,7 @@ test('login posts the key and hidden return target with associated field errors'
 test('the key page says which key is in use and why another is needed', () => {
   const label = 'Mill <Road>';
   const refused = renderLogin({ returnTo: '/decks/a/r1/', authenticated: true, label, refused: true });
-  const replaces = 'replaces the old one in every tab and closes any presentation it doesn’t open\\.';
+  const replaces = 'replaces the old one in every tab and closes any presentation it doesn’t open\\. A PDF that is already open stays open\\.';
   assert.match(refused, new RegExp(`The key you used opens Mill &lt;Road&gt;, but not this deck\\..* It ${replaces}.*Change key and open deck`, 's'));
   assert.match(refused, /class="public-link" href="\/collection">Open Mill &lt;Road&gt; </);
   assert.match(renderLogin({ authenticated: true, label }), new RegExp(`You’re in Mill &lt;Road&gt;\\. A new key ${replaces}.*Use this key`, 's'));
@@ -125,7 +125,7 @@ test('empty states and enhancement controls preserve useful non-JavaScript HTML'
   assert.match(empty, /<a class="text-link" href="\/login">Enter an access key/);
   const signedIn = renderGallery({ authenticated: true, label: 'Empty collection' });
   assert.match(signedIn, /No public decks yet\.<\/h2><a class="text-link" href="\/collection">Open Empty collection /);
-  assert.match(renderGallery({ signedOut: true }), /role="status">You’re signed out\./);
+  assert.match(renderGallery({ signedOut: true }), /role="status">You’re signed out, /);
   const collection = renderGallery({ collection: 'Empty collection', authenticated: true });
   assert.match(collection, /No decks in this collection\./);
   assert.match(collection, /href="\/login">Change key/);

@@ -74,7 +74,7 @@ function shell({ site = {}, authenticated = false, page, title, body }) {
       </div>
     </div>
   </header>
-  <main id="main">${body}</main>
+  <main id="main" tabindex="-1">${body}</main>
   <footer class="foot"><span>${escapeHtml(branded ? 'SMOOTHOPERATOR · DECKS' : name)}</span></footer>
 </body>
 </html>`;
@@ -139,7 +139,7 @@ export function renderGallery({ decks = [], collection = null, authenticated = f
     : `<h2>No public decks yet.</h2>${authenticated ? homeLink('text-link', { authenticated, label })
       : '<a class="text-link" href="/login">Enter an access key <span aria-hidden="true">→</span></a>'}`;
   const body = `<section class="gallery" aria-labelledby="gallery-title">
-    ${signedOut ? '<p class="notice" role="status">You’re signed out. This browser no longer opens your collection. On a shared computer, also close any PDF that is still open and delete the files you downloaded.</p>' : ''}
+    ${signedOut ? '<p class="notice" role="status">You’re signed out, and this browser no longer opens your collection. On a shared device, also close every tab of this site and any open PDF, and delete the files you downloaded.</p>' : ''}
     <div class="gallery-top"><h1 id="gallery-title">${escapeHtml(heading)}</h1><span class="count">${String(selected.length).padStart(2, '0')} ${selected.length === 1 ? 'DECK' : 'DECKS'}</span></div>
     <div class="tools"><span class="collection"><span class="dot" aria-hidden="true"></span>${keyed ? 'Private collection' : 'Open to everyone'}</span>${layoutControls}</div>
     ${selected.length ? `<ul class="cards" data-deck-gallery>${selected.map((deck, index) => deckCard(deck, index, keyed)).join('')}</ul>` : `<div class="empty-state">${empty}</div>`}
@@ -152,7 +152,7 @@ export function renderLogin({ authenticated = false, label = '', site = {}, erro
   const hasTarget = Boolean(resourcePath(returnTo));
   const title = hasTarget ? 'Open this deck.' : authenticated ? 'Change your key.' : 'Your collection.';
   const current = label || 'your collection';
-  const replaces = 'replaces the old one in every tab and closes any presentation it doesn’t open.';
+  const replaces = 'replaces the old one in every tab and closes any presentation it doesn’t open. A PDF that is already open stays open.';
   const note = refused ? `The key you used opens ${current}, but not this deck. Enter the key that came with it. It ${replaces}`
     : authenticated ? `You’re in ${current}. A new key ${replaces}`
     : hasTarget ? 'The person who shared this deck has the key.' : '';

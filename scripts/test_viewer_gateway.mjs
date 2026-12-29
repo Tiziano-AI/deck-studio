@@ -292,7 +292,7 @@ test("a visitor gets from the empty public gallery into a private deck by typing
 
     // A key for several opens the collection to choose from.
     await page.getByRole("link", { name: "Change key", exact: true }).click();
-    await page.getByText("You’re in One deck. A new key replaces the old one in every tab and closes any presentation it doesn’t open.", { exact: true }).waitFor();
+    await page.getByText("You’re in One deck. A new key replaces the old one in every tab and closes any presentation it doesn’t open. A PDF that is already open stays open.", { exact: true }).waitFor();
     await enter(team.secret, "Use this key");
     await page.waitForURL(`${f.base}/collection`);
     assert.equal(await page.getByRole("heading", { name: "Two decks", exact: true }).count(), 1);
@@ -303,7 +303,7 @@ test("a visitor gets from the empty public gallery into a private deck by typing
 
     await page.getByRole("button", { name: "Sign out", exact: true }).click();
     await page.waitForURL(`${f.base}/?signed_out`);
-    await page.getByRole("status").getByText("You’re signed out.").waitFor();
+    await page.getByRole("status").getByText("You’re signed out").waitFor();
     assert.equal((await page.goto(`${f.base}/decks/solo/r1/`)).status(), 401, "signing out closes the deck again");
 
     // A link to one slide, its last slash lost, then the wrong letter's key, then the right one with a space.
@@ -361,7 +361,7 @@ test("a visitor's tabs agree after a sign-out, a new key and a download, and Bac
   await typing.getByLabel("Your access key", { exact: true }).fill("half a key");
 
   await first.getByRole("button", { name: "Sign out", exact: true }).click();
-  await first.getByRole("status").getByText("You’re signed out.").waitFor();
+  await first.getByRole("status").getByText("You’re signed out").waitFor();
   await shows(list, "Your collection.");
   await shows(talk, "Open this deck.");
   assert.equal(await typing.getByLabel("Your access key", { exact: true }).inputValue(), "half a key", "what someone types stays");
@@ -493,6 +493,10 @@ test("the key page follows its address and the other tabs, and says when nothing
   };
 
   await first.goto(`${f.base}/decks/talk/r1/#slide-3`);
+  await first.keyboard.press("Tab");
+  await first.getByRole("link", { name: "Skip to content", exact: true }).press("Enter");
+  assert.equal(await first.evaluate(() => document.activeElement.id), "main");
+  assert.equal(new URL(first.url()).hash, "#slide-3", "the address still names the slide to open");
   await context.setOffline(true);
   await enter(first, team.secret);
   await alert(first, "This site isn’t answering, so your key couldn’t be checked.");
@@ -571,7 +575,7 @@ test("a browser without JavaScript finds a way into every deck, and out again", 
   assert.deepEqual(links, ["/decks/talk/r1/deck.pdf", "/decks/talk/r1/deck.pptx", "/collection"]);
   await page.getByRole("link", { name: "Back to collection", exact: true }).click();
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
-  await page.getByRole("status").getByText("You’re signed out.").waitFor();
+  await page.getByRole("status").getByText("You’re signed out").waitFor();
   await context.close();
 });
 
