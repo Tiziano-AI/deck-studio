@@ -15,7 +15,8 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 from proof_identity import digest
-from release_admission import REVIEW, input_file, reviewed_inputs, validate_document
+from release_admission import REVIEW, reviewed_inputs
+from validate_deck import input_file, validate_document
 
 
 def review_deck(root: Path, *, bind: bool, expect_slides: int | None) -> dict:

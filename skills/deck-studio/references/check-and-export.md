@@ -11,8 +11,8 @@ python3 "$S/validate_deck.py" deck.html
 node "$S/render_qa.mjs" deck.html --out proof
 ```
 
-The first reads the source: structure, missing files, paths from your computer,
-names of secrets. The second opens the deck in the package's own browser and
+The first reads the source: structure, every file it names, whether used or not,
+paths from your computer, names of secrets. The second opens the deck in the package's own browser and
 writes `proof/report.json`, one screenshot a slide in `proof/screenshots/` and
 `proof/contact-sheet.html`.
 

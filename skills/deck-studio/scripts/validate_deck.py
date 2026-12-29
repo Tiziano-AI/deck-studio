@@ -8,13 +8,16 @@ from __future__ import annotations
 
 import argparse
 import json
+import posixpath
 import re
 from html.parser import HTMLParser
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from urllib.parse import unquote, urlsplit
 
-from proof_identity import SECRET_WORDS
+from proof_identity import SECRET_WORDS, TEXT_EVIDENCE_SUFFIXES, safe_relative
 
+# CSS's url(), and not a script's new URL() or createObjectURL().
+CSS_URL_RE = re.compile(r"(?<!new )(?<![\w$])url\(\s*(['\"]?)(.*?)\1\s*\)", re.IGNORECASE)
 VOID_TAGS = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"}
 
 
@@ -126,6 +129,73 @@ def js_imports(code: str) -> list[str]:
     return [match.group(1) for match in re.finditer(pattern, code)]
 
 
+class AssetReferenceParser(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.urls: list[str] = []
+
+    def handle_starttag(self, tag, attrs):
+        for key, value in attrs:
+            if key.lower() in {"href", "poster", "src"} and value:
+                self.urls.append(value)
+
+
+def normalize_local_url(value: str, label: str, base_dir: PurePosixPath) -> str | None:
+    raw = value.strip()
+    # A script completes ${...} later; the renderer sees which file it asks for.
+    if not raw or raw.startswith("#") or "${" in raw:
+        return None
+    parts = urlsplit(raw)
+    if parts.scheme or parts.netloc:
+        return None
+    decoded = unquote(parts.path)
+    if not decoded:
+        return None
+    if decoded.startswith("/") or "\\" in decoded or "\x00" in decoded:
+        raise ValueError(f"{label} contains root-relative or unsafe asset URL {raw}")
+    combined = posixpath.normpath(posixpath.join(base_dir.as_posix(), decoded))
+    if combined == ".":
+        return None
+    try:
+        return safe_relative(combined)
+    except ValueError:
+        raise ValueError(f"{label} contains unsafe asset URL {raw}") from None
+
+
+def referenced_local_assets(text: str, label: str, base_dir: PurePosixPath) -> list[str]:
+    parser = AssetReferenceParser()
+    parser.feed(text)
+    urls = parser.urls + [match.group(2) for match in CSS_URL_RE.finditer(text)]
+    urls.extend(css_imports(text))
+    urls.extend(js_imports(text))
+    refs = {normalize_local_url(url, label, base_dir) for url in urls}
+    return sorted(ref for ref in refs if ref and ref not in {"deck.html", "deck.pdf"})
+
+
+def input_file(root: Path, name: str, reader: str = "the review") -> Path:
+    path = root / name
+    if not path.is_file() or not path.resolve().is_relative_to(root.resolve()):
+        raise ValueError(f"{reader} needs {name}, which is missing or lies outside the deck folder")
+    return path
+
+
+def local_assets(root: Path, deck: str = "deck.html", *, exported: bool = True) -> set[str]:
+    """Follow authored links even when neither capture visited them. Before the export a deck may already
+    link to the PDF and PowerPoint it will be delivered with."""
+    pending = [(deck, "the check")]
+    seen: set[str] = set()
+    while pending:
+        name, reader = pending.pop()
+        if name in seen or (not exported and name.lower().endswith((".pdf", ".pptx"))):
+            continue
+        path = input_file(root, name, reader)
+        seen.add(name)
+        if path.suffix.lower() in TEXT_EVIDENCE_SUFFIXES:
+            text = path.read_text(encoding="utf-8")
+            pending.extend((asset, name) for asset in referenced_local_assets(text, name, PurePosixPath(name).parent))
+    return seen
+
+
 def validate_document(path: Path, expect_slides: int | None = None) -> dict[str, object]:
     """Pure validation entry point shared by standalone release admission."""
     path = path.resolve()
@@ -193,7 +263,9 @@ def main() -> None:
     parser.add_argument("--expect-slides", type=int)
     args = parser.parse_args()
     try:
-        print(json.dumps(validate_document(args.deck, args.expect_slides), indent=2))
+        result = validate_document(args.deck, args.expect_slides)
+        local_assets(args.deck.resolve().parent, args.deck.name, exported=False)
+        print(json.dumps(result, indent=2))
     except (OSError, UnicodeError, ValueError) as exc:
         print(json.dumps({"ok": False, "error": str(exc)}, indent=2))
         raise SystemExit(1)

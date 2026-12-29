@@ -528,7 +528,7 @@ class ReleaseAdmissionTests(unittest.TestCase):
         self.rehash("deck.html")
         for report in ("proof/report.json", "proof/pdf-report.json"):
             self.modify_json(report, lambda value: value["source"].update(files=[row(self.root, "deck.html")]))
-        with self.assertRaisesRegex(admission.AdmissionError, "missing local asset deck.pptx"):
+        with self.assertRaisesRegex(ValueError, "deck.html needs deck.pptx"):
             admission.validate_manifest(self.root, self.manifest, allow_historical=True)
         with self.assertRaisesRegex(admission.AdmissionError, "new publication requires HTML, PDF and native editable PPTX"):
             admission.admit_release(self.root)

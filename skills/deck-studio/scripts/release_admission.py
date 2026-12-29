@@ -11,15 +11,12 @@ import hashlib
 import io
 import json
 import os
-import posixpath
 import re
 import stat
 import sys
 from collections.abc import Mapping
-from html.parser import HTMLParser
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from typing import NamedTuple
-from urllib.parse import unquote, urlsplit
 import xml.etree.ElementTree as ET
 import zipfile
 
@@ -27,7 +24,7 @@ sys.dont_write_bytecode = True  # Keep the installed package identical to its so
 try:
     from proof_identity import (TEXT_EVIDENCE_SUFFIXES, digest, forbidden_text, load_object, safe_relative,
                                 verify_evidence_file, verify_files, verify_pdf, verify_source)
-    from validate_deck import css_imports, js_imports, validate_document
+    from validate_deck import input_file, local_assets, validate_document
 except (ImportError, OSError, SyntaxError):
     if __name__ != "__main__":
         raise
@@ -36,7 +33,6 @@ except (ImportError, OSError, SyntaxError):
 
 PASS_FIELDS = ("content_fidelity", "render_mechanics", "de_visu_inspection", "taste_judgment", "metadata_leak")
 REQUIRED_TEXT_FIELDS = ("visual_thesis", "template_fit", "density_fit", "weakness", "residual_risk")
-CSS_URL_RE = re.compile(r"url\(\s*(['\"]?)(.*?)\1\s*\)", re.IGNORECASE)
 ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,127}")
 GIT_COMMIT_RE = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})")
 REVIEW = "proof/visual-review.json"
@@ -140,13 +136,6 @@ def local_review_evidence(source_dir: Path, review: dict) -> set[str]:
             fail(f"missing local visual-review evidence: {value}")
         paths.add(name)
     return paths
-
-
-def input_file(root: Path, name: str) -> Path:
-    path = root / name
-    if not path.is_file() or not path.resolve().is_relative_to(root.resolve()):
-        fail(f"missing local asset {name} or file escapes deck folder")
-    return path
 
 
 def bound_object(path: Path) -> tuple[dict, str]:
@@ -379,63 +368,6 @@ def historical_native_review(source_dir: Path, expect_slides: int) -> None:
         fail("native PPTX visual review must accept every rendered slide with reviewer and notes")
     if verify_files(source_dir, [review.get("report")]) != {NATIVE_PPTX["report"]}:
         fail("native PPTX review must bind its exact render report")
-
-
-class AssetReferenceParser(HTMLParser):
-    def __init__(self):
-        super().__init__()
-        self.urls: list[str] = []
-
-    def handle_starttag(self, tag, attrs):
-        for key, value in attrs:
-            if key.lower() in {"href", "poster", "src"} and value:
-                self.urls.append(value)
-
-
-def normalize_local_url(value: str, label: str, base_dir: PurePosixPath) -> str | None:
-    raw = value.strip()
-    if not raw or raw.startswith("#"):
-        return None
-    parts = urlsplit(raw)
-    if parts.scheme or parts.netloc:
-        return None
-    decoded = unquote(parts.path)
-    if not decoded:
-        return None
-    if decoded.startswith("/") or "\\" in decoded or "\x00" in decoded:
-        fail(f"{label} contains root-relative or unsafe asset URL {raw}")
-    combined = posixpath.normpath(posixpath.join(base_dir.as_posix(), decoded))
-    if combined == ".":
-        return None
-    try:
-        return safe_relative(combined)
-    except ValueError:
-        fail(f"{label} contains unsafe asset URL {raw}")
-
-
-def referenced_local_assets(text: str, label: str, base_dir: PurePosixPath) -> list[str]:
-    parser = AssetReferenceParser()
-    parser.feed(text)
-    urls = parser.urls + [match.group(2) for match in CSS_URL_RE.finditer(text)]
-    urls.extend(css_imports(text))
-    urls.extend(js_imports(text))
-    refs = {normalize_local_url(url, label, base_dir) for url in urls}
-    return sorted(ref for ref in refs if ref and ref not in {"deck.html", "deck.pdf"})
-
-
-def local_assets(root: Path) -> set[str]:
-    """Follow authored links even when neither capture visited them."""
-    pending = ["deck.html"]
-    seen: set[str] = set()
-    while pending:
-        name = pending.pop()
-        if name in seen:
-            continue
-        path = input_file(root, name)
-        seen.add(name)
-        if path.suffix.lower() in TEXT_EVIDENCE_SUFFIXES:
-            pending.extend(referenced_local_assets(path.read_text(encoding="utf-8"), name, PurePosixPath(name).parent))
-    return seen
 
 
 def library_delivery_profile() -> dict:

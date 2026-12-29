@@ -9,7 +9,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "skills/deck-studio/scripts"))
-from validate_deck import validate_document
+from validate_deck import local_assets, validate_document
 
 CSS = ".deck-stage {width:1920px;height:1080px}"
 JS = "window . WebSlidesStudio = {};"
@@ -123,6 +123,26 @@ class DeckStructureTests(unittest.TestCase):
 
 
 class PythonCompatibilityTests(unittest.TestCase):
+    def test_every_linked_file_must_exist_and_scripts_are_not_read_as_css(self):
+        script = """const near = new URL("images/", document.currentScript.src), made = URL.createObjectURL(blob);
+            box.innerHTML = `<img src="${name}">`; box.style.background = `url(${near}a.png) url(images/bed.webp)`;"""
+        page = deck().replace("</main>", '</main><a href="deck.pdf">PDF</a> <a href="talk.pptx">Slides</a>')
+        page = page.replace(CSS, CSS + "@font-face{font-family:Unused;src:url(fonts/face.woff2)}").replace("</body>", '<script src="bed.js"></script></body>')
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder).resolve()
+            files = {"deck.html": page, "bed.js": script, "images/bed.webp": "", "fonts/face.woff2": ""}
+            for name, content in files.items():
+                (root / name).parent.mkdir(exist_ok=True)
+                (root / name).write_text(content)
+            self.assertEqual(local_assets(root, exported=False), set(files))
+            with self.assertRaisesRegex(ValueError, "deck.html needs talk.pptx"):
+                local_assets(root)
+            (root / "fonts/face.woff2").unlink()
+            command = [sys.executable, "-EsB", str(ROOT / "skills/deck-studio/scripts/validate_deck.py"), str(root / "deck.html")]
+            result = subprocess.run(command, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("deck.html needs fonts/face.woff2", result.stdout)
+
     def test_packager_imports_and_runs_help_with_system_python_when_available(self):
         python = Path("/usr/bin/python3")
         if not python.exists():
