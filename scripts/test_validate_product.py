@@ -140,7 +140,7 @@ class SourceTests(unittest.TestCase):
             ("an entry twice", lambda: self.write(PAGE, "[plain](../styles/plain/style.md) " * 2), "repeats: plain"),
             ("a slide short", lambda: self.write(f"{STYLE}/deck.html", (self.root / STYLE / "deck.html").read_text().replace('<section class="slide">', "<section>", 1)), "slide count 7"),
             ("its own runtime", lambda: self.write(f"{STYLE}/runtime/deck-stage.js", ""), "carries a runtime"),
-            ("a private path in a script", lambda: self.write(f"{STYLE}/source/make.py", "open('/Users/somebody/x')"), "source/make.py contains a private"),
+            ("a private path in a script", lambda: self.write(f"{STYLE}/source/make.py", "open('/Users/somebody/x')"), "source/make.py contains /Users/, which looks like a private path"),
             ("no licence at all", lambda: (self.root / STYLE / "fonts/OFL.txt").unlink(), "plain.ttf has no licence"),
             ("a second family without its licence", lambda: font.write_bytes("Copyright 2020 Bo Type".encode("utf-16-be")), "other.ttf has no licence"),
             ("too heavy", lambda: self.write(f"{STYLE}/sheet.jpg", "x" * validator.STYLE_MAX_BYTES), "over 2000000"),
