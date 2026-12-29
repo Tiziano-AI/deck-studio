@@ -4,7 +4,7 @@ The band and its record maker have to approve a running order and a credit. All 
 
 ## Edit and rebuild
 
-Work in a copy of the deck folder. Run these commands from its root, **not** from `source/`. The finished [deck](../deck.html) already works offline with its local fonts, images and Deck Studio runtime. No drawing runs in the browser.
+Work in a copy of the deck folder. Run these commands from its root, **not** from `source/`. The finished [deck](../deck.html) works offline once the package's `runtime/` folder is beside it. No drawing runs in the browser.
 
 - [build.py](build.py) owns the story, times in seconds, layouts, inline diagrams and tables. [jacket.css](jacket.css) owns the type, colour and stock. `python3 -B source/build.py` overwrites `deck.html` using only the Python standard library.
 - The example moves the last of five matinee tracks to the end of three evening tracks. `check_story()` protects the claim that the encore fits exactly. When changing the premise, update the claim, check and groupings together. Refit the spine scale, leaders, cut pitch and label clearance to the new range. Never edit the JPEG to change a time.

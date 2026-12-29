@@ -29,7 +29,7 @@ It is funny without blaming whoever packed.
 | Tags | `--w` on each bar. Three letters for where or when it lands. |
 
 ## Objects
-In `images/`: case, anvil, flask, umbrella, pan, books, clock, robot, duck, each transparent. Turn them, resize them, overlap them; use no blend mode.
+In `images/`: case, anvil, thermos, umbrella, pan, books, clock, robot, duck, each transparent. Turn them, resize them, overlap them; use no blend mode.
 `anvil-close.webp` fills a slide and carries a title. In the deck as SVG: lock, key, paper clip, envelope, tag, small case, belt.
 - **With Python:** `source/README.md` shows how to make a new object in about ten lines. No 3D program.
 - **Without:** draw it in SVG from the side or from above, never at an angle, and always with something inside it, because an outline alone isn't an X-ray.

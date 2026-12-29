@@ -109,6 +109,7 @@ command isn't proof that anybody can see the deck.
 | You see | Do |
 | --- | --- |
 | Packaging says proof is stale or missing | Render, look, record and export again from the current files. |
+| `release_not_admitted` | The gallery refused the release you selected, and shows the same one as before. `python3 <skill>/scripts/release_admission.py` with the release's folder, where the library is, names the reason. |
 | `delivery_profile_mismatch` | The deck was checked with another version of Deck Studio than the gallery runs. Check and export it again with a matching one, look, and store a new release. |
 | `immutable_conflict` | That release id already holds other files. Use a new id. |
 | `missing_deliverable` | A new selection needs all three formats. Decks already selected without a PowerPoint keep working. |

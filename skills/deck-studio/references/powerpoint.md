@@ -76,8 +76,9 @@ series, each category's heading cell. Write numbers as the deck's `lang` does, `
 in English and `4,8` in Italian, with the same unit throughout. In PowerPoint, the
 settings of the computer decide between point and comma, so an Italian chart shows
 `4.8` on an English one. Keep negative values out of pies and doughnuts. In the
-drawing, show only the table's names and, with a single series, its values; with
-several, PowerPoint draws a scale instead of a number on each bar. Everything else,
+drawing, show only the table's names and, in a pie, a doughnut or a plain column or
+bar chart with one series and room for the numbers, its values; every other chart
+gets a scale from PowerPoint instead. Everything else,
 such as the numbers along an axis, its title or a remark, goes into a caption above
 or below. Otherwise the drawing stays a drawing, and the report names the word or
 number in the way. A panel drawn inside the `<svg>` goes with the drawing: give the

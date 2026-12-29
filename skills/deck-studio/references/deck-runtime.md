@@ -59,8 +59,9 @@ same without a connection, and next year.
 
 - Link files by relative path, inside the deck's folder. No symbolic links, no
   names starting with a dot, no absolute paths.
-- Use HTML, CSS, JS, SVG, PNG, JPEG, WebP, GIF, AVIF, WOFF, WOFF2, TTF, OTF, MP4,
-  WebM, MP3 or WAV. Other types are refused.
+- Use HTML, CSS, JS, MJS, SVG, PNG, JPEG, WebP, GIF, AVIF, WOFF, WOFF2, TTF, OTF,
+  MP4, WebM, MP3, WAV or PDF. Other types are refused, and so is any PowerPoint
+  but the deck's own `deck.pptx`.
 - Put data in the page or in an ordinary script. `fetch` is blocked, and a
   module script (`type="module"`, `import`) doesn't run when somebody opens the
   file from disk. The first check only warns about it.
@@ -88,8 +89,8 @@ same without a connection, and next year.
   PowerPoint. Don't hold back a drawing for PowerPoint's sake, but give each
   thing somebody may want to move an `<svg>` of its own: one very intricate
   `<svg>` becomes one picture.
-- Give each slide a heading. Its `h1`, or else its first heading, becomes the
-  slide's title in PowerPoint; a slide without one names itself in the section's
+- Give each slide a heading. Its `h1`, or else its first `h2`, `h3` or
+  `role="heading"`, becomes the slide's title in PowerPoint; a slide without one names itself in the section's
   `data-title`. Set `lang` on the page and on any passage in another language,
   and give images an `alt`, meaningful SVG a `role="img"` with an `aria-label`.
 

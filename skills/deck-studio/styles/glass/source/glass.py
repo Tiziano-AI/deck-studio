@@ -1,7 +1,7 @@
 """One still life behind patterned glass, always the same cup, light and camera.
 
 Blender 5.2:
-  Blender -b --factory-startup --python-exit-code 1 -P glass.py -- SHOT OUT.png WIDTH HEIGHT SAMPLES [GLASS] [CM]
+  blender -b --factory-startup --python-exit-code 1 -P glass.py -- SHOT OUT.png WIDTH HEIGHT SAMPLES [GLASS] [CM]
 
 SHOT   row     six panes side by side on a shelf (slide 1)
        macro   the cup half behind one low pane (slide 4)

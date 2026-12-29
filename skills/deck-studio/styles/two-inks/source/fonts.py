@@ -1,6 +1,8 @@
 """Nightstall: every letter starts as a block of paper; the knife takes away as little as it can.
 
-Source of the four Nightstall fonts beside this file. Small is the cut for 100 px and under: wider openings, looser fit, a steadier hand. Needs fonttools and shapely. SIL Open Font License 1.1."""
+Writes the four Nightstall fonts into ../fonts. Small is the cut for 100 px and under: wider openings, looser fit, a steadier hand. SIL Open Font License 1.1.
+
+    uv run --with fonttools --with shapely python3 fonts.py"""
 import math, random, sys
 from shapely.geometry import Polygon, MultiPolygon
 from shapely.ops import unary_union
@@ -222,8 +224,8 @@ def build(name, k, gap, out, seed, side, ease=0, hand=6.5):
     fb.save(out); print(out, len(order))
 
 if __name__ == '__main__':
-    import os; HERE = os.path.dirname(os.path.abspath(__file__))
-    build('Nightstall', 1.0, 62, HERE+'/Nightstall-Regular.ttf', 'r', 15)
-    build('Nightstall Wide', 1.42, 74, HERE+'/Nightstall-Wide.ttf', 'w', 17)
-    build('Nightstall Narrow', .70, 48, HERE+'/Nightstall-Narrow.ttf', 'n', 13)
-    build('Nightstall Small', 1.12, 92, HERE+'/Nightstall-Small.ttf', 's', 36, ease=17, hand=4)
+    import os; FONTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'fonts')
+    build('Nightstall', 1.0, 62, FONTS+'/Nightstall-Regular.ttf', 'r', 15)
+    build('Nightstall Wide', 1.42, 74, FONTS+'/Nightstall-Wide.ttf', 'w', 17)
+    build('Nightstall Narrow', .70, 48, FONTS+'/Nightstall-Narrow.ttf', 'n', 13)
+    build('Nightstall Small', 1.12, 92, FONTS+'/Nightstall-Small.ttf', 's', 36, ease=17, hand=4)

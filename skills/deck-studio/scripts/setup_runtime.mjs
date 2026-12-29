@@ -32,7 +32,7 @@ const help = `Usage: node setup_runtime.mjs --check | --install | --rebuild
            create an in-memory PDF and ZIP file, and load the libraries
            that prepare fonts for PowerPoint. Changes nothing.
            Native render QA separately needs LibreOffice and Poppler; check those
-           with python3 scripts/render_pptx.py --check.
+           with python3 <skill>/scripts/render_pptx.py --check.
 --install  If that check says runtime_missing or runtime_outdated, install the
            runtime; return any other result unchanged. npm ci (lifecycle scripts
            off) and the Chrome download prepare it in .runtime-setup; then it is

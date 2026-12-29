@@ -1,7 +1,7 @@
 # Redrawing Cutline
 
-Open [the eight slides](../deck.html) with the adjacent fonts and runtime intact. The drawing code lives in the page, just after the slides. There are no illustration files or build steps.
-[The losing quarter](loss.html) is an alternative opening, results page and profit bridge, not pages 9–11. Like the deck, it needs the package's `runtime/` folder copied into this style's folder. Both quarters are fictional.
+Open [the eight slides](../deck.html) with their fonts and the package's `runtime/` folder beside them. The drawing code lives in the page, just after the slides. There are no illustration files or build steps.
+[The losing quarter](loss.html) is an alternative opening, results page and profit bridge, not pages 9–11. It needs `runtime/` in the same place. Both quarters are fictional.
 
 ## What redraws from the text
 

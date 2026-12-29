@@ -13,7 +13,7 @@ New words or numbers: change `build.py`, run it. No picture has a word or a numb
 
 The renders, one at a time, a few seconds each:
 
-    B="Blender -b --factory-startup --python-exit-code 1 -P glass.py --"
+    B="blender -b --factory-startup --python-exit-code 1 -P glass.py --"
     $B row row.png 2560 1440 260
     $B macro macro.png 2560 1440 260
     $B night night.png 2560 1440 320

@@ -14,7 +14,7 @@ A choice is a snooker shot: what counts is where it leaves you for the next one.
 ## One shot, one slide
 The trail replaces lines and arrows: the same ball pictured at equal moments, crowding together as it slows. The only line is the thin sight line from where the white stops. It ends at whatever is in the way, or runs through the next ball to the pocket. For the other option use the next slide with the same table, never two shots on one.
 
-**With Python:** type positions in `source/shots.json`, run `python3 shot.py shots.json ../deck.html`. It refuses a shot that can't be played and says why. It fills the space between `<!-- shot:easy -->` and `<!-- /shot -->`.
+**With Python:** type positions in `source/shots.json`, then run `python3 shot.py shots.json ../deck.html` in `source/`. It refuses a shot that can't be played and says why. It fills the space between `<!-- shot:easy -->` and `<!-- /shot -->`.
 **By hand**, in millimetres from the top left cushion corner (screen x = 71 + x, y = 88 + y; a ball picture is 120 px square, centred on the ball, which is 52.5 across):
 1. Aim point of the pocket: (12.5, 12.5) at the left, (1765.5, 12.5) at the right. `u` = direction from ball to aim point, length 1.
 2. The white strikes at `ghost = ball - 52.5 u`. `a` = direction from white to ghost. `c = a·u`; below 0.26 the cut is too thin.
@@ -35,7 +35,7 @@ Trail: 9 to 20 whites, opacity .30 to .62, gaps shrinking to nothing at the stop
 - **Chalk** (reading): two questions as headings, 33 px text up to 890 wide. The hollow holds one sentence of up to nine words, or nothing.
 
 ## Pictures and what else they can say
-`white` a beginning, somebody waiting; `hidden` something in the way; `open` the way is clear; `table`, `cloth`, `chalk` are grounds; `ball-*.png` are all eight colours. None contains a word or number. You need no 3D: every new shot, chart and board comes from these. If `hidden` or `open` don't fit your shot, draw the moment from above on `cloth`, closer (`"scale": 1.6` in `shots.json`, or multiply every number of the recipe by 1.6), or leave the picture out.
+`white` a beginning, somebody waiting; `hidden` something in the way; `open` the way is clear; `table`, `cloth`, `chalk` are grounds; `ball-*.png` are all eight colours. None contains a word or number. You need no 3D: every new shot, chart and board comes from these. If `hidden` or `open` don't fit your shot, draw the moment from above on `cloth`, closer (`"scale": 1.6` inside `"view"` in `shots.json`, or multiply every number of the recipe by 1.6), or leave the picture out.
 
 ## Slides you'll need that aren't here
 - **A year's plan**: one table, balls in the order they'll be played, a number set beside each. No trails.

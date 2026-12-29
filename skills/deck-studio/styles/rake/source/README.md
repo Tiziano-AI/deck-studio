@@ -1,6 +1,6 @@
 # Drawing a room
 
-Open [the deck](../deck.html) directly in a browser. Keep `card.js` and `room.js` here beside it: the page runs them on load. No build, network or 3D tools. Both venues, the production, the people and the waiting lists are fictional.
+Copy the package's `runtime/` folder beside [the deck](../deck.html) and open it in a browser. Keep `card.js` and `room.js` here beside it: the page runs them on load. No build, network or 3D tools. Both venues, the production, the people and the waiting lists are fictional.
 
 ## Start with a floor
 

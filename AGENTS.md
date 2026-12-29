@@ -79,8 +79,9 @@ At every release:
 - **Node.js.** The minimum versions are security floors. Read Node's
   vulnerability posts as well as its release index, which has missed one. A new
   major version is refused until its floor has been reviewed. The floors stand in
-  the two `package.json` files, setup's `runtime_check.mjs` and
-  `setup_runtime.mjs`, the gallery's `node-floor.mjs` and `cli.mjs`, `plugin.json`, README and the install guide.
+  the two `package.json` files and the lock file, setup's `runtime_check.mjs`,
+  the gallery's `node-floor.mjs` and `cli.mjs`, `plugin.json`, README and the
+  install and hosting guides.
 - **npm packages.** Latest stable. `npm audit` sees neither the browser nor what
   Playwright bundles inside `playwright-core`; compare the packages in its
   license files with the published advisories.
@@ -94,8 +95,8 @@ and don't repeat one already done. Read the whole outgoing history, not only the
 final tree, and leave private recovery refs and bundles out of it.
 
 Anything changed under `skills/` needs a new plugin version. The version stands
-in `plugin.json`, `.claude-plugin/plugin.json` and the packages' `package.json`
-and lock files. A pushed commit, an installed plugin, a deployed gallery and a
+in `plugin.json`, `.claude-plugin/plugin.json`, the two `package.json` files and
+the lock file. A pushed commit, an installed plugin, a deployed gallery and a
 published deck are four different things: say which of them happened.
 
 The shared catalog links to `docs/DISTRIBUTION.md#prepare-the-selected-package`.
