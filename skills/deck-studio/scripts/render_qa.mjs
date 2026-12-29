@@ -445,6 +445,30 @@ async function borrowedLetters(cdp, declared) {
   return loans;
 }
 
+// Letters no font on this computer has. Each looks like a character that doesn't exist: a box, or nothing.
+const boxedLetters = (page) => page.evaluate(() => {
+  const pen = Object.assign(document.createElement("canvas"), { width: 64, height: 64 }).getContext("2d");
+  const drawn = (letter) => {
+    pen.clearRect(0, 0, 64, 64);
+    pen.fillText(letter, 8, 48);
+    return pen.canvas.toDataURL();
+  };
+  const texts = document.createTreeWalker(document.querySelector(".slide.active, .slide.visible"), NodeFilter.SHOW_TEXT);
+  const boxed = [];
+  while (texts.nextNode()) {
+    const { data, parentElement } = texts.currentNode;
+    // Not the characters that are meant to be invisible, nor marks, which need a letter
+    const letters = new Set(data.replace(/[\s\p{M}\p{Cc}\p{Cf}\p{Co}\p{Default_Ignorable_Code_Point}]/gu, ""));
+    if (!letters.size || !parentElement.checkVisibility({ visibilityProperty: true })) continue;
+    const { fontStyle, fontWeight, fontFamily } = getComputedStyle(parentElement);
+    pen.font = `${fontStyle} ${fontWeight} 40px ${fontFamily}`;
+    const nothing = drawn("\u0378");
+    const missing = [...letters].filter((letter) => drawn(letter) === nothing);
+    if (missing.length) boxed.push({ text: data.trim().replace(/\s+/g, " "), letters: missing });
+  }
+  return boxed;
+});
+
 // What the command prints: somebody who reads only the summary must know what to repair, and must not take
 // a collision for silence.
 const place = ({ within }) => (within ? ` in ${within}` : "");
@@ -476,11 +500,13 @@ function sayFailures({ index, probe }) {
 }
 
 function sayWarnings({ index, probe }) {
+  const lettersIn = (texts) => `${[...new Set(texts.flatMap(({ letters }) => letters))].join(" ")} in ${quote(texts[0])}${texts.length > 1 ? `, and ${texts.length - 1} more` : ""}`;
   const [small, ...others] = probe.smallFontWarnings.toSorted((a, b) => a.fontSizePx - b.fontSizePx);
   return [
     ...(small ? [`type under 24 px, the smallest ${small.fontSizePx} px: ${quote(small)}${others.length ? `, and ${others.length} more` : ""}`] : []),
+    ...(probe.boxedLetters.length ? [`Letters that no font on this computer has, so that a box or a gap stands there: ${lettersIn(probe.boxedLetters)}`] : []),
     ...[...Map.groupBy(probe.borrowedLetters, ({ family, drawnIn }) => `${family}, drawn here in ${drawnIn}`)]
-      .map(([where, loans]) => `Letters missing from the font ${where}: ${[...new Set(loans.flatMap(({ letters }) => letters))].join(" ")} in ${quote(loans[0])}${loans.length > 1 ? `, and ${loans.length - 1} more` : ""}`),
+      .map(([where, loans]) => `Letters missing from the font ${where}: ${lettersIn(loans)}`),
     ...probe.overlapWarnings.map(({ a, b }) => `${quote(a)} and ${quote(b)} overlap`),
     ...probe.coveredTextWarnings.map(({ element, coveredBy }) => `${quote(element)} is covered by ${quote(coveredBy)}`),
     ...probe.densityWarnings.map(({ textWords, textChars, reason }) => `${textWords} words, ${textChars} characters: ${reason}`),
@@ -490,7 +516,7 @@ function sayWarnings({ index, probe }) {
 function buildContactSheet(slides) {
   const cards = slides.map(({ ok, index, screenshot, probe }) => {
     const failures = probe.hardFailures.join(", ") || "none";
-    const warnings = probe.smallFontWarnings.length + probe.borrowedLetters.length + probe.overlapWarnings.length + probe.coveredTextWarnings.length +
+    const warnings = probe.smallFontWarnings.length + probe.borrowedLetters.length + probe.boxedLetters.length + probe.overlapWarnings.length + probe.coveredTextWarnings.length +
       probe.densityWarnings.length;
     const bleeds = probe.bleedElements.length ? ` · <strong>declared bleeds:</strong> ${probe.bleedElements.length}` : "";
     return `<article class="card ${ok ? "pass" : "fail"}">
@@ -566,6 +592,7 @@ async function run() {
         const frame = await screenshotAt(index);
         const probe = await inspectPage(page, index, slideCount);
         probe.borrowedLetters = await borrowedLetters(cdp, declared);
+        probe.boxedLetters = await boxedLetters(page);
         const screenshot = `screenshots/desktop-slide-${String(index + 1).padStart(2, "0")}.png`;
         const screenshotBytes = await record(screenshot, frame);
         if (!screenshotBytes) probe.hardFailures.push("empty_screenshot");

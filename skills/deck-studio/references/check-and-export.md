@@ -34,9 +34,11 @@ what, on which slide.
 | `source_changed_during_rendering`, `empty_screenshot` | Save, then render again. |
 
 Its `warnings` don't fail the check: type under 24 px, text that overlaps or is
-covered, letters a font lacks (every computer draws them in another one), slides
-with more than 180 words or 1,200 characters, and fonts that nothing uses. Look at
-each one and decide: repair it, or know why it is right for this audience.
+covered, letters a font lacks (every computer draws them in another one), letters
+that no font here has (a box stands in the pictures and the PDF: bring a font that
+has them), slides with more than 180 words or 1,200 characters, and fonts that
+nothing uses. Look at each one and decide: repair it, or know why it is right for
+this audience.
 
 ## Look
 
