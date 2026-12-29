@@ -98,12 +98,10 @@ def synthetic_workbook(overrides: dict | None = None) -> bytes:
     return office_zip(parts)
 
 
-def add_native_pptx(root, manifest):
-    """Synthetic evidence, not a render or review."""
+def native_evidence(root, count):
+    """The PowerPoint, its pictures and its report. Synthetic, not a render."""
     PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==")
-    count = manifest["slide_count"]
     fixture(root / "deck.pptx", count=count)
-    contract = admission.HISTORICAL_PPTX
     (root / "proof/pptx").mkdir(parents=True, exist_ok=True)
     slides = []
     for i in range(1, count + 1):
@@ -115,24 +113,23 @@ def add_native_pptx(root, manifest):
               "source": {"files": [artifact], "external_resources": []}, "artifact": artifact,
               "slideCount": count, "native": pptx_inspection.inspect_pptx(root / "deck.pptx", count),
               "renderer": {"name": "LibreOffice", "version": "synthetic fixture, not executed", "dpi": 1}, "slides": slides}
-    write_json(root / contract["report"], report)
-    write_json(root / contract["review"], {"schema_version": 1, "kind": "native-pptx-review", "synthetic": True,
-              "report": row(root, contract["report"]), "verdict": "accepted", "reviewer": "Synthetic fixture",
-              "reviewedSlides": list(range(1, count + 1)), "notes": DRAFT["look"]})
+    write_json(root / admission.NATIVE_PPTX["report"], report)
+
+
+def add_native_pptx(root, manifest, *, historical=False):
+    """Complete a release with its PowerPoint: reviewed apart from HTML and PDF in a historical one, together today."""
+    count = manifest["slide_count"]
+    native_evidence(root, count)
+    contract = admission.HISTORICAL_PPTX if historical else admission.NATIVE_PPTX
+    if historical:
+        write_json(root / contract["review"], {"schema_version": 1, "kind": "native-pptx-review", "synthetic": True,
+                  "report": row(root, contract["report"]), "verdict": "accepted", "reviewer": "Synthetic fixture",
+                  "reviewedSlides": list(range(1, count + 1)), "notes": DRAFT["look"]})
+    else:
+        synthetic_review(root)
     manifest["pptx"] = dict(contract)
     manifest["artifacts"] = [row(root, path.relative_to(root).as_posix()) for path in sorted(root.rglob("*"))
                              if path.is_file() and path.name != "deck-manifest.json"]
-    write_json(root / "deck-manifest.json", manifest)
-    return manifest
-
-
-def current_native(root, manifest):
-    add_native_pptx(root, manifest)
-    (root / admission.HISTORICAL_PPTX["review"]).unlink()
-    synthetic_review(root)
-    manifest["pptx"] = dict(admission.NATIVE_PPTX)
-    manifest["artifacts"] = [row(root, item["path"]) for item in manifest["artifacts"]
-                             if item["path"] != admission.HISTORICAL_PPTX["review"]]
     write_json(root / "deck-manifest.json", manifest)
     return manifest
 
@@ -160,12 +157,13 @@ def make_release(root: Path, *, native: bool = True, historical: bool = False) -
     report["delivery_profile"] = pdf["delivery_profile"] = admission.library_delivery_profile()
     write_json(proof / "report.json", report)
     write_json(proof / "pdf-report.json", pdf)
-    review = {"schema_version": 2, "render_report_sha256": admission.digest(proof / "report.json"),
-              "artifact": "deck.html", "status": "pass", "inspected_by": "agent", "slides_inspected": "all",
-              "inspected_viewports": ["desktop"], "evidence": ["proof/screenshots/desktop-slide-01.png"], "failures": []}
-    review.update({key: "pass" for key in admission.PASS_FIELDS})
-    review.update({key: "Synthetic mechanics fixture; no visual acceptance claimed." for key in admission.REQUIRED_TEXT_FIELDS})
-    write_json(proof / "visual-review.json", review)
+    if historical or not native:
+        review = {"schema_version": 2, "render_report_sha256": admission.digest(proof / "report.json"),
+                  "artifact": "deck.html", "status": "pass", "inspected_by": "agent", "slides_inspected": "all",
+                  "inspected_viewports": ["desktop"], "evidence": ["proof/screenshots/desktop-slide-01.png"], "failures": []}
+        review.update({key: "pass" for key in admission.PASS_FIELDS})
+        review.update({key: "Synthetic mechanics fixture; no visual acceptance claimed." for key in admission.REQUIRED_TEXT_FIELDS})
+        write_json(proof / "visual-review.json", review)
     manifest = {"schema_version": 3, "deck_id": "fixture", "release_id": "r1", "slide_count": 1,
                 "title": "Synthetic admission", "audience": "test", "desired_action": "test", "visibility": "unassigned",
                 "source": {"generator": "deck-studio", "decks_commit": "0" * 40},
@@ -173,9 +171,7 @@ def make_release(root: Path, *, native: bool = True, historical: bool = False) -
     manifest["source"]["brief_sha256"] = hashlib.sha256(b"Synthetic admission\ntest\ntest\n").hexdigest()
     manifest["artifacts"] = [row(root, path.relative_to(root).as_posix()) for path in sorted(root.rglob("*")) if path.is_file()]
     write_json(root / "deck-manifest.json", manifest)
-    if not native:
-        return manifest
-    return add_native_pptx(root, manifest) if historical else current_native(root, manifest)
+    return add_native_pptx(root, manifest, historical=historical) if native else manifest
 
 
 class ReviewCommandTests(unittest.TestCase):
@@ -533,7 +529,7 @@ class ReleaseAdmissionTests(unittest.TestCase):
             admission.validate_manifest(self.root, self.manifest, allow_historical=True)
         with self.assertRaisesRegex(admission.AdmissionError, "new publication requires HTML, PDF and native editable PPTX"):
             admission.admit_release(self.root)
-        current_native(self.root, self.manifest)
+        add_native_pptx(self.root, self.manifest)
         self.assertTrue(admission.admit_release(self.root)["ok"])
 
     def test_arbitrary_pptx_asset_and_false_empty_declaration_are_rejected(self):
@@ -830,8 +826,8 @@ class ReleaseAdmissionTests(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) == 3 and sys.argv[1] == "--gateway-fixture":
+    if len(sys.argv) >= 3 and sys.argv[1] == "--gateway-fixture":
         directory = Path(sys.argv[2])
-        add_native_pptx(directory, json.loads((directory / "deck-manifest.json").read_text()))
+        add_native_pptx(directory, json.loads((directory / "deck-manifest.json").read_text()), historical=sys.argv[3:] == ["--historical"])
     else:
         unittest.main()

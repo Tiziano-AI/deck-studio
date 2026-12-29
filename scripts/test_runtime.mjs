@@ -280,7 +280,7 @@ test("duplicate history notifications preserve new number entry; real navigation
 
 test("library capture uses nested audience MIME, CSP and backstage exclusions", async (t) => {
   const { url, root } = await serve(t, { local: true, assets: {
-    "chart.json": "{}", "untyped.bin": "private", "proof/page.html": "backstage", "deck-manifest.json": "{}", "clip.mp4": "media", "font.ttf": "font",
+    "chart.json": "{}", "untyped.bin": "private", "proof/page.html": "backstage", "deck-manifest.json": "{}", "clip.mp4": "media", "font.ttf": "font", ".hidden.png": "hidden",
   } });
   assert.equal(new URL(url).pathname, "/decks/qa/candidate/");
   const html = await fetch(url);
@@ -313,9 +313,9 @@ test("library capture binds nested modules and lazy slide resources and observes
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
   await capture.observe(page, new URL(url).origin);
   const check = observeErrors(page);
-  await prepareDeck(page, url, check);
-  await captureSlide(page, 0, "qa", check);
-  await captureSlide(page, 1, "qa", check);
+  const slides = await prepareDeck(page, url, check);
+  await captureSlide(page, 0, "qa", check, slides);
+  await captureSlide(page, 1, "qa", check, slides);
   assert.equal(await page.locator("body").getAttribute("data-chart"), "42");
   const source = await capture.finish();
   assert.deepEqual(source.files.map(row => row.path), ["assets/chart.mjs", "assets/data.mjs", "deck.html", "image.svg", "runtime.css", "runtime.js"]);
@@ -383,11 +383,11 @@ test("shared capture waits for slow images and final transition frames; binds in
     await using page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
     await capture.observe(page, new URL(url).origin);
     const check = observeErrors(page);
-    await prepareDeck(page, url, check);
-    const frame = await captureSlide(page, 0, "qa", check);
+    const slides = await prepareDeck(page, url, check);
+    const frame = await captureSlide(page, 0, "qa", check, slides);
     assert.ok(frame.length > 0);
     assert.equal(await page.locator("img").evaluate((image) => image.naturalWidth), 100);
-    await captureSlide(page, 1, "pdf", check);
+    await captureSlide(page, 1, "pdf", check, slides);
     assert.equal(await page.locator(".slide.active").evaluate((el) => getComputedStyle(el).opacity), "1");
     const proof = await capture.finish();
     assert.deepEqual(proof.files.map((row) => row.path), local ? ["deck.html", "image.svg", "runtime.css", "runtime.js"] : ["deck.html", "image.svg"]);

@@ -162,7 +162,6 @@ a.cover:hover img { transform: scale(1.025); }
   .tools { margin-bottom: 25px; }
   .layouts { display: none; } /* One column looks the same either way. */
   .cards { grid-template-columns: 1fr; gap: 34px; }
-  .deck h2 { font-size: 1.25rem; }
   .cover-title { font-size: clamp(1.6875rem, 7vw, 2.6875rem); }
   .cards[data-layout='editorial'] .deck:first-child article { display: block; background: transparent; border: 0; padding: 0; }
   .cards[data-layout='editorial'] .deck:first-child h2 { font-size: 1.25rem; }

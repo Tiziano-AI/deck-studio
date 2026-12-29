@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { once } from "node:events";
@@ -89,17 +89,9 @@ export function writeRelease(root, deckId, releaseId = "r1", { schema = 3, title
     // The shared stdlib fixture creates real native XML structures and explicit
     // synthetic receipts, not a claim that LibreOffice ran or a reviewer looked.
     const helper = fileURLToPath(new URL("../../../scripts/test_release_admission.py", import.meta.url));
-    const made = spawnSync(process.env.DECKS_TEST_PYTHON ?? "python3", ["-B", helper, "--gateway-fixture", directory], { encoding: "utf8" });
+    const made = spawnSync(process.env.DECKS_TEST_PYTHON ?? "python3", ["-B", helper, "--gateway-fixture", directory, ...(historical ? ["--historical"] : [])], { encoding: "utf8" });
     if (made.status !== 0) throw new Error(`Native fixture failed: ${made.stdout}${made.stderr}`);
-    const release = { directory, manifest: JSON.parse(readFileSync(join(directory, "deck-manifest.json"), "utf8")) };
-    if (!historical) {
-      const { pptx } = release.manifest;
-      unlinkSync(join(directory, pptx.review));
-      release.manifest.artifacts = release.manifest.artifacts.filter(row => row.path !== pptx.review);
-      pptx.review = "proof/visual-review.json";
-      rebindReview(release);
-    }
-    return release;
+    return { directory, manifest: JSON.parse(readFileSync(join(directory, "deck-manifest.json"), "utf8")) };
   }
   return { directory, manifest };
 }

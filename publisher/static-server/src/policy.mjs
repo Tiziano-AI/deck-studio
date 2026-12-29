@@ -36,7 +36,7 @@ function projectedRealPath(path) {
   return resolve(projectedRealPath(dirname(path)), basename(path));
 }
 
-export function policyLocation(path, libraryRoot) {
+function policyLocation(path, libraryRoot) {
   if (!path || !libraryRoot || path === ":memory:" || !isAbsolute(path) || !isAbsolute(libraryRoot)) {
     throw new GatewayError("configuration", "Absolute policy and library paths are required.", 503);
   }

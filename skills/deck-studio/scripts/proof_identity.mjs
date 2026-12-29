@@ -1,7 +1,20 @@
 // Record bytes actually served to the renderer, not a later locator snapshot.
 import { createHash, randomUUID } from "node:crypto";
-import { open, readFile, realpath, rename, unlink } from "node:fs/promises";
+import { lstat, open, readFile, realpath, rename, unlink } from "node:fs/promises";
 import { dirname, join, relative, resolve, sep } from "node:path";
+
+// What stands where an export will be written: nothing, or one regular file. Ask again before replacing it.
+export async function destination(path) {
+  const file = await lstat(path, { bigint: true }).catch((error) => {
+    if (error.code !== "ENOENT") throw error;
+  });
+  if (file && (!file.isFile() || file.nlink !== 1n)) throw new Error("Choose a regular output file, not a symlink, hard link or directory.");
+  return file;
+}
+
+export function unchanged(before, now) {
+  return now?.ino === before?.ino && now?.dev === before?.dev && now?.ctimeNs === before?.ctimeNs;
+}
 
 // Publish only complete bytes. Never truncate a prior output (or write through a link).
 export async function replaceFile(path, bytes) {

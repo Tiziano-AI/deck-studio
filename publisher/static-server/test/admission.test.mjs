@@ -73,7 +73,7 @@ test("gateway fixture independently passes the standalone canonical admission CL
   assert.equal(admitted.ok, true);
   assert.equal(admitted.manifest_sha256, fileIdentity("deck-manifest.json", readFileSync(join(release.directory, "deck-manifest.json"))).sha256);
   assert.deepEqual(admitted.delivery_profile, LIBRARY_DELIVERY);
-  assert.equal(readJson(release, "proof/visual-review.json").reviewer, "Synthetic fixture");
+  assert.equal(readJson(release, "proof/visual-review.json").reviewer, "Synthetic test fixture");
 });
 
 test("a current-profile two-review release still serves and can be reselected without rewriting it", async t => {

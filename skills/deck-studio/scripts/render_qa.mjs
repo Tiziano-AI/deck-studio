@@ -532,7 +532,7 @@ function buildContactSheet(slides) {
   <title>Deck Studio QA Contact Sheet</title>
   <style>
     body{margin:0;padding:32px;background:#111;color:#eee;font:14px/1.45 system-ui,sans-serif}
-    h1,h2{margin:0 0 18px} h2{margin-top:36px}
+    h1{margin:0 0 18px}
     .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:18px}
     .card{border:1px solid #333;background:#1b1b1b;padding:12px}
     .card.fail{border-color:#ff6b6b}.card.pass{border-color:#3a6}

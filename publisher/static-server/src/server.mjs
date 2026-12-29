@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { ArtifactLibrary } from "./library.mjs";
 import { artifactPath, DECK_CSP, presentationBase } from "../../../skills/deck-studio/scripts/delivery_profile.mjs";
-import { requireSupportedNode } from "./node-floor.mjs";
+import { invokedDirectly, requireSupportedNode } from "./node-floor.mjs";
 import { GatewayError, PolicyStore, verifier } from "./policy.mjs";
 import { renderFile, renderGallery, renderLogin, renderProblem } from "./gallery.mjs";
 import { renderViewer } from "./viewer.mjs";
@@ -47,12 +47,13 @@ function visitCookie(value, production) {
   return [`decks_visit=${value}`, "Path=/", "SameSite=Lax", "Max-Age=43200", ...(production ? ["Secure"] : [])].join("; ");
 }
 
-function returnPath(path, fallback = "/collection") {
-  if (typeof path !== "string" || path.length > 1500 || path.includes("?") || path.includes("#") || path.includes("\\") || /[\x00-\x20\x7f]/.test(path)) return fallback;
+/** Where a sign-in may lead: the public page, the collection, a deck or a file of one. Anything else is no destination. */
+function returnPath(path) {
+  if (typeof path !== "string" || path.length > 1500 || path.includes("?") || path.includes("#") || path.includes("\\") || /[\x00-\x20\x7f]/.test(path)) return "";
   if (path === "/" || path === "/collection") return path;
   if (/^\/decks\/[^/]+\/[^/]+$/.test(path)) path += "/";
   const normalized = path.endsWith("/") ? path.slice(0, -1) : path;
-  return normalized.startsWith("/decks/") && artifactPath(normalized.slice(1)) ? path : fallback;
+  return normalized.startsWith("/decks/") && artifactPath(normalized.slice(1)) ? path : "";
 }
 
 async function body(request, type) {
@@ -102,8 +103,8 @@ function send(response, status, value, headers = {}) {
   response.end(JSON.stringify(value));
 }
 
-function html(response, status, value, headers = {}) {
-  response.writeHead(status, { "content-type": "text/html; charset=utf-8", "content-security-policy": GALLERY_CSP, ...headers });
+function html(response, status, value) {
+  response.writeHead(status, { "content-type": "text/html; charset=utf-8", "content-security-policy": GALLERY_CSP });
   response.end(value);
 }
 
@@ -147,7 +148,7 @@ function keysOf(input, allowed) {
 }
 
 /** One instance owns one SQLite store. Artifacts never imply access policy. */
-export function createGateway({ libraryRoot, policyPath, managementToken, origin, production = false, site = {}, now = () => Date.now(), loginLimit = 150, admissionPython = "python3", admissionTimeoutMs = 30000 } = {}) {
+export function createGateway({ libraryRoot, policyPath, managementToken, origin, production = false, site = {}, now = () => Date.now(), loginLimit = 150, admissionPython, admissionTimeoutMs } = {}) {
   if (typeof managementToken !== "string" || managementToken.length < 32 || /[\s\x00-\x1f]/.test(managementToken) || managementToken.startsWith("dv_")) {
     throw new GatewayError("configuration", "A separate DECKS_MANAGEMENT_TOKEN of at least 32 non-whitespace characters is required.", 503);
   }
@@ -218,7 +219,7 @@ export function createGateway({ libraryRoot, policyPath, managementToken, origin
     else loginForm(request, response, status, target, { error: message });
   }
   function loginForm(request, response, status, target, { error = "", refused = false } = {}) {
-    html(response, status, renderLogin({ ...readerOf(viewer(request)), error, refused, returnTo: returnPath(target, "") }));
+    html(response, status, renderLogin({ ...readerOf(viewer(request)), error, refused, returnTo: returnPath(target) }));
   }
 
   /** Whether this session already opens what someone is asking for: their collection, or a deck's page or file. */
@@ -310,7 +311,7 @@ export function createGateway({ libraryRoot, policyPath, managementToken, origin
     if (pathname === "/login") {
       if (request.method === "GET") {
         const query = new URL(request.url, actualOrigin()).searchParams;
-        const target = returnPath(query.get("return_to"), "");
+        const target = returnPath(query.get("return_to"));
         const state = viewer(request);
         if (!opens(target, state.session)) { loginForm(request, response, 200, target); return; }
         if (isFile(target)) { html(response, 200, renderFile({ ...readerOf(state), href: target })); return; }
@@ -337,7 +338,7 @@ export function createGateway({ libraryRoot, policyPath, managementToken, origin
         if (!key) {
           refuseKey(request, response, 401, input.return_to, "That key doesn't work. Check that you copied all of it, or ask the person who sent it for the current one."); return;
         }
-        let target = returnPath(input.return_to, "");
+        let target = returnPath(input.return_to);
         if (!target) {
           const decks = policy.collection(key);
           target = decks.length === 1 ? presentationBase(decks[0].deck_id, decks[0].release_id) : "/collection";
@@ -427,16 +428,7 @@ export function createGateway({ libraryRoot, policyPath, managementToken, origin
   return server;
 }
 
-// An importer's argv[1] need not be a file, so a failed lookup means "imported".
-function invokedDirectly() {
-  try {
-    return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
-  } catch {
-    return false;
-  }
-}
-
-if (invokedDirectly()) {
+if (invokedDirectly(import.meta.url)) {
   try {
     requireSupportedNode();
     const port = Number(process.env.PORT ?? "3000");

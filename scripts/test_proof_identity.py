@@ -21,7 +21,7 @@ sys.path.insert(0, str(ROOT / "skills/deck-studio/scripts"))
 sys.path.insert(0, str(ROOT / "scripts"))
 import package_deck_release as packager
 from proof_identity import verify_pdf
-from test_release_admission import DRAFT, add_native_pptx, synthetic_review, write_json
+from test_release_admission import DRAFT, native_evidence, synthetic_review, write_json
 
 # The same suite can exercise an explicitly selected installed producer while
 # source admission remains the consumer. Default is the source package.
@@ -61,9 +61,7 @@ class ProofIdentityTests(unittest.TestCase):
                 raise AssertionError(result.stdout + result.stderr)
         # HTML and PDF are real; the native fixture and the reviewer's words
         # test binding, not that LibreOffice ran or anyone inspected quality.
-        add_native_pptx(cls.base, {"slide_count": 1})
-        (cls.base / "deck-manifest.json").unlink()
-        (cls.base / "proof/pptx-visual-review.json").unlink()
+        native_evidence(cls.base, 1)
         write_json(cls.base / "proof/visual-review.json", DRAFT)
         result = run(sys.executable, SCRIPTS / "review_deck.py", cls.base, "--bind", "--expect-slides", 1)
         if result.returncode:

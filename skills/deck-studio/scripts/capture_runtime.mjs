@@ -141,7 +141,7 @@ export async function captureSlide(page, index, reason, checkErrors, slideCount)
       const valid = await page.evaluate(({ index, slideCount }) => {
         const slides = document.querySelectorAll(".slide");
         const active = document.querySelectorAll(".slide.active, .slide.visible");
-        return (slideCount === undefined || slides.length === slideCount) && slides.length === window.WebSlidesStudio.total() &&
+        return slides.length === slideCount && slides.length === window.WebSlidesStudio.total() &&
           window.WebSlidesStudio.current() === index && active.length === 1 && active[0] === slides[index] &&
           active[0].checkVisibility({ visibilityProperty: true, opacityProperty: true }) && Number(getComputedStyle(active[0]).opacity) === 1;
       }, { index, slideCount });

@@ -232,7 +232,7 @@ def colors_in(deck):
 
 @unittest.skipUnless(os.environ.get("DECKS_TEST_NATIVE_PPTX") == "1", "enable the installed producer with DECKS_TEST_NATIVE_PPTX=1")
 class NativeProducerIntegrationTests(unittest.TestCase):
-    """Run the actual command, including Chrome, once for the successful cases."""
+    """Run the actual command, including Chrome."""
 
     @classmethod
     def setUpClass(cls):

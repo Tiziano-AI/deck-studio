@@ -2,11 +2,11 @@
 // Measure the finished HTML deck, then check the actual Office file before replacing an earlier export.
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { lstat, mkdir, mkdtemp, readFile, rename, rmdir, unlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rename, rmdir, unlink, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import { parseArgs, promisify } from "node:util";
 import { captureDeck, DESKTOP, safeError } from "./capture_runtime.mjs";
-import { isSealed, replaceFile, seal } from "./proof_identity.mjs";
+import { destination, isSealed, replaceFile, seal, unchanged } from "./proof_identity.mjs";
 import { compare, record, view } from "./pptx/compare.mjs";
 import { embedFont, officeName, openFont, restyled } from "./pptx/fonts.mjs";
 import { snapshot } from "./pptx/paint.mjs";
@@ -20,14 +20,6 @@ for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"])
     stop.abort();
     process.exitCode = 1;
   });
-
-async function destination(path) {
-  const file = await lstat(path, { bigint: true }).catch((error) => {
-    if (error.code !== "ENOENT") throw error;
-  });
-  if (file && (!file.isFile() || file.nlink !== 1n)) throw new Error("Choose a regular output file, not a link or directory.");
-  return file;
-}
 
 async function run() {
   const { positionals, values } = parseArgs({
@@ -77,8 +69,7 @@ async function run() {
       for (const { notes } of report.slides) for (const { elements } of notes)
         if (elements.length > 10) elements.splice(8, Infinity, `and ${elements.length - 8} more`);
       if (!report.errors.length) {
-        const current = await destination(target);
-        if (current?.ino !== prior?.ino || current?.dev !== prior?.dev || current?.ctimeNs !== prior?.ctimeNs)
+        if (!unchanged(prior, await destination(target)))
           throw new Error("The PowerPoint changed during export. Choose a new name.");
         stop.signal.throwIfAborted();
         await rename(candidate, target);

@@ -35,9 +35,6 @@ async function refreshManifest(release) {
 
 async function actualRelease(f, deckId) {
   const release = writeRelease(f.libraryRoot, deckId);
-  for (const ext of ["js", "css"]) {
-    await writeFile(join(release.directory, `assets/deck.${ext}`), await readFile(join(producer, `runtime/deck-stage.${ext}`)));
-  }
   await writeFile(join(release.directory, "deck.html"), `<!doctype html><html><head><meta charset="utf-8">
     <title>Delivery contract fixture</title><link rel="icon" href="data:,"><link rel="stylesheet" href="assets/deck.css">
     <style>.slide{padding:140px;font:48px system-ui}button{font-size:32px}</style></head>
@@ -60,16 +57,15 @@ async function actualRelease(f, deckId) {
     const report = JSON.parse(await readFile(join(proof, name)));
     assert.equal(report.ok, true);
     assert.deepEqual(report.delivery_profile, LIBRARY_DELIVERY);
+    assert.ok(report.source.files.some(row => row.path === "assets/data.mjs"), `${name} names a module only another module loads`);
     if (name === "report.json") assert.match(report.warnings.join(), /from disk/);
   }
   await writeFile(join(release.directory, "cover.png"), await readFile(join(proof, "screenshots/desktop-slide-01.png")));
   rebindReview(release);
   await refreshManifest(release);
-  return release;
 }
 
-// Historical reports can have a second viewport and no profile. Use the
-// checkout fixture runtime for this synthetic old release only.
+// Historical reports can have a second viewport and no profile.
 async function historicalRelease(f) {
   const release = writeRelease(f.libraryRoot, "localfetch", "r1", { historical: true });
   const path = join(release.directory, "deck.html");
@@ -106,7 +102,7 @@ async function historicalRelease(f) {
 
 test("ordinary proof qualifies for the gateway; legacy proof still reads but cannot be selected anew", async t => {
   const f = await fixture(t);
-  const good = await actualRelease(f, "relative");
+  await actualRelease(f, "relative");
   const local = await historicalRelease(f);
   // The missing profile is the distinction: the stored proof itself is consistent.
   await execute("python3", ["-B", "-E", "-s", "-c", `
@@ -134,9 +130,9 @@ validate_manifest(root, load_object(root / "deck-manifest.json"), allow_historic
   const authorizations = [];
   page.on("request", request => { if (request.headers().authorization) authorizations.push(request.url()); });
   const check = observeErrors(page);
-  await prepareDeck(page, `${f.base}/decks/relative/r1/deck.html`, check);
+  const slides = await prepareDeck(page, `${f.base}/decks/relative/r1/deck.html`, check);
   assert.equal(await page.locator("#result").textContent(), "42");
-  assert.ok((await captureSlide(page, 0, "qa", check)).length > 0);
+  assert.ok((await captureSlide(page, 0, "qa", check, slides)).length > 0);
   await page.getByRole("button", { name: "Show details" }).click();
   assert.equal(await page.getByRole("button", { name: "Details shown" }).count(), 1);
   await page.locator(".deck-stage").focus();
@@ -144,7 +140,7 @@ validate_manifest(root, load_object(root / "deck-manifest.json"), allow_historic
   await page.waitForFunction(() => WebSlidesStudio.current() === 1);
   await page.getByRole("link", { name: "Open conclusion" }).click();
   await page.waitForFunction(() => WebSlidesStudio.current() === 2);
-  await captureSlide(page, 2, "qa", check);
+  await captureSlide(page, 2, "qa", check, slides);
   assert.deepEqual(authorizations, [], "browser must use the audience path, never the management bypass");
   await page.close();
 
@@ -177,8 +173,8 @@ validate_manifest(root, load_object(root / "deck-manifest.json"), allow_historic
   negative.on("request", request => { if (request.headers().authorization) negativeAuth.push(request.url()); });
   const negativeCheck = observeErrors(negative);
   await assert.rejects(async () => {
-    await prepareDeck(negative, `${f.base}/decks/localfetch/r1/deck.html`, negativeCheck);
-    await captureSlide(negative, 0, "qa", negativeCheck);
+    const count = await prepareDeck(negative, `${f.base}/decks/localfetch/r1/deck.html`, negativeCheck);
+    await captureSlide(negative, 0, "qa", negativeCheck, count);
   });
   await negative.waitForFunction(() => document.body.dataset.result === "BLOCKED");
   assert.throws(negativeCheck, /csp_connect-src/);
@@ -190,5 +186,4 @@ validate_manifest(root, load_object(root / "deck-manifest.json"), allow_historic
   assert.equal((await f.request("/decks/relative/r1/assets/chart.mjs")).status, 401, "fresh policy also governs dependent resources");
   assert.equal((await f.api("decks/relative/public", { public: true })).status, 200);
   assert.equal((await f.request("/decks/relative/r1/")).status, 200);
-  assert.ok(good.manifest.artifacts.some(row => row.path === "assets/data.mjs"));
 });

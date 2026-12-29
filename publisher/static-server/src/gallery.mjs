@@ -101,7 +101,7 @@ function deckCard(deck, index, keyed) {
     pdf ? `<a href="${escapeHtml(pdf)}" aria-label="${escapeHtml(`PDF: ${deck.title || 'Untitled deck'}`)}">PDF ${icon('arrow')}</a>` : '',
     pptx ? `<a href="${escapeHtml(pptx)}" aria-label="${escapeHtml(`PowerPoint: ${deck.title || 'Untitled deck'}`)}">PPTX ${icon('download')}</a>` : '',
   ].filter(Boolean).join('');
-  return `<li class="deck"><article>${visual}<div class="deck-copy"><div class="deck-meta">${slides ? `<span>${slides}</span>` : '<span></span>'}<span class="deck-downloads">${downloads}</span></div><h2>${html ? `<a href="${escapeHtml(html)}">${title}</a>` : title}</h2></div></article></li>`;
+  return `<li class="deck"><article>${visual}<div><div class="deck-meta">${slides ? `<span>${slides}</span>` : '<span></span>'}<span class="deck-downloads">${downloads}</span></div><h2>${html ? `<a href="${escapeHtml(html)}">${title}</a>` : title}</h2></div></article></li>`;
 }
 
 /** Names the collection, so that whoever holds two keys sees which one is in use. */

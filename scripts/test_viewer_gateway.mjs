@@ -13,22 +13,19 @@ const { launchBrowser } = await import(pathToFileURL(join(producer, "scripts/bro
 
 async function selected(f, id, { legacyReset = false } = {}) {
   const release = writeRelease(f.libraryRoot, id);
-  // Exercise the selected package, with just the old literal-R button in one fixture.
-  const runtime = {};
-  for (const ext of ["css", "js"]) runtime[`assets/deck.${ext}`] = readFileSync(join(producer, `runtime/deck-stage.${ext}`), "utf8");
-  if (legacyReset) {
-    const current = runtime["assets/deck.js"];
-    runtime["assets/deck.js"] = current.replace(/<button\b[^>]*\bdata-action="reset"[^>]*>.*?<\/button>/s,
+  if (legacyReset) { // the old literal-R button
+    const name = "assets/deck.js", current = readFileSync(join(release.directory, name), "utf8");
+    const old = current.replace(/<button\b[^>]*\bdata-action="reset"[^>]*>.*?<\/button>/s,
       '<button class="deck-button" type="button" data-action="reset" aria-label="Reset to first slide">R</button>');
-    assert.notEqual(runtime["assets/deck.js"], current);
+    assert.notEqual(old, current);
+    rewriteArtifact(release, name, old);
+    for (const path of ["proof/report.json", "proof/pdf-report.json"]) {
+      const report = JSON.parse(readFileSync(join(release.directory, path), "utf8"));
+      report.source.files = report.source.files.map(row => row.path === name ? fileIdentity(name, old) : row);
+      rewriteArtifact(release, path, JSON.stringify(report));
+    }
+    rebindReview(release);
   }
-  for (const [path, bytes] of Object.entries(runtime)) rewriteArtifact(release, path, bytes);
-  for (const path of ["proof/report.json", "proof/pdf-report.json"]) {
-    const report = JSON.parse(readFileSync(join(release.directory, path), "utf8"));
-    report.source.files = report.source.files.map(row => runtime[row.path] ? fileIdentity(row.path, runtime[row.path]) : row);
-    rewriteArtifact(release, path, JSON.stringify(report));
-  }
-  rebindReview(release);
   const response = await f.api(`decks/${id}/publish`, { release_id: "r1" });
   assert.equal(response.status, 200, response.text);
   return release;

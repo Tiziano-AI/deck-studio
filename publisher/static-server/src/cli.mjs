@@ -1,7 +1,6 @@
 #!/usr/bin/env node
-import { readFileSync, realpathSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-import { requireSupportedNode } from "./node-floor.mjs";
+import { readFileSync } from "node:fs";
+import { invokedDirectly, requireSupportedNode } from "./node-floor.mjs";
 import { GatewayError, identifier, initializePolicy } from "./policy.mjs";
 
 const HELP = `Decks access CLI — publish existing admitted releases and manage viewing access.
@@ -76,7 +75,7 @@ function requireWords(words, count) {
   if (words.length !== count) throw new GatewayError("usage", "Command has missing or unexpected positional arguments; use --help.");
 }
 
-export function commandRequest(words, options) {
+function commandRequest(words, options) {
   const [noun, action, id] = words;
   const command = `${noun} ${action}`;
   let path;
@@ -159,16 +158,7 @@ export async function runCli(argv, { env = process.env, stdin = () => readFileSy
   return { schema_version: 1, ...result, command: request.command, target: { origin: endpoint.origin }, http_status: response.status };
 }
 
-// An importer's argv[1] need not be a file, so a failed lookup means "imported".
-function invokedDirectly() {
-  try {
-    return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
-  } catch {
-    return false;
-  }
-}
-
-if (invokedDirectly()) {
+if (invokedDirectly(import.meta.url)) {
   try {
     requireSupportedNode();
     const result = await runCli(process.argv.slice(2));

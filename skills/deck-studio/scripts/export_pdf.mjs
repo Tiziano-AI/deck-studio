@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // Independent screenshot PDF: never promote a partial capture.
-import { lstat, mkdir, readFile, stat } from "node:fs/promises";
+import { mkdir, readFile, stat } from "node:fs/promises";
 import { basename, dirname, extname, resolve } from "node:path";
 import { PDFDocument } from "pdf-lib";
-import { identity, isSealed, replaceFile, seal, unsealed } from "./proof_identity.mjs";
+import { destination, identity, isSealed, replaceFile, seal, unchanged, unsealed } from "./proof_identity.mjs";
 import { captureDeck, DESKTOP, safeError } from "./capture_runtime.mjs";
 import { LIBRARY_DELIVERY } from "./delivery_profile.mjs";
 
@@ -48,14 +48,6 @@ function isExportReport(value) {
     Object.entries(REPORT_FIELDS).every(([field, valid]) => Object.hasOwn(value, field) && valid(value[field])) &&
     Object.entries(value).every(([field, entry]) => Object.hasOwn(REPORT_FIELDS, field) || (OPTIONAL_FIELDS.includes(field) && object(entry)))
   );
-}
-
-async function destination(path) {
-  const file = await lstat(path, { bigint: true }).catch(error => {
-    if (error.code !== "ENOENT") throw error;
-  });
-  if (file && (!file.isFile() || file.nlink !== 1n)) throw new Error("Choose a regular output file, not a symlink, hard link or directory.");
-  return file;
 }
 
 // Replace only an export nobody has changed since: by its seal or, for versions that wrote none, by its report,
@@ -109,9 +101,7 @@ async function run() {
     });
     await mkdir(dirname(pdf), { recursive: true });
     const current = await destination(pdf);
-    if (current?.ino !== target?.ino || current?.dev !== target?.dev || current?.ctimeNs !== target?.ctimeNs) {
-      throw new Error("pdf_target_changed_during_export");
-    }
+    if (!unchanged(target, current)) throw new Error("pdf_target_changed_during_export");
     if (current) {
       for (const { path } of report.source.files) {
         const file = await stat(resolve(dirname(deck), path), { bigint: true });

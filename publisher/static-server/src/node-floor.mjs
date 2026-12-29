@@ -1,4 +1,15 @@
+import { realpathSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { GatewayError } from "./policy.mjs";
+
+/** Whether a module is the program itself. An importer's argv[1] need not be a file, so a failed lookup means "imported". */
+export function invokedDirectly(moduleUrl) {
+  try {
+    return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(moduleUrl));
+  } catch {
+    return false;
+  }
+}
 
 /**
  * Refuse a Node.js the gateway must not run on: the 26.x line only, from the
