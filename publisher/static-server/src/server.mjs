@@ -197,12 +197,14 @@ export function createGateway({ libraryRoot, policyPath, managementToken, origin
     html(response, status, renderLogin({ ...readerOf(viewer(request)), error, refused, returnTo: returnPath(target, "") }));
   }
 
-  /** Whether this is a deck's PDF or PowerPoint and the key opens it. */
-  function opensFile(target, session) {
-    const [, deckId, releaseId] = /^\/decks\/([A-Za-z0-9][A-Za-z0-9_-]{0,127})\/([^/]+)\/deck\.(?:pdf|pptx)$/.exec(target) ?? [];
-    const deck = deckId && session ? policy.deck(deckId) : null;
+  /** Whether this session already opens what someone is asking for: their collection, or a deck's page or file. */
+  function opens(target, session) {
+    if (!session || target === "/collection") return Boolean(session && target);
+    const [, deckId, releaseId] = /^\/decks\/([A-Za-z0-9][A-Za-z0-9_-]{0,127})\/([^/]+)\//.exec(target) ?? [];
+    const deck = deckId ? policy.deck(deckId) : null;
     return deck !== null && deck.release_id === releaseId && policy.canRead(deck, session);
   }
+  const isFile = target => /^\/decks\/[^/]+\/[^/]+\/deck\.(?:pdf|pptx)$/.test(target);
 
   async function publish(request, deckId) {
     // Reserve the deck before reading the body. A lost connection does not
@@ -282,8 +284,10 @@ export function createGateway({ libraryRoot, policyPath, managementToken, origin
         const query = new URL(request.url, actualOrigin()).searchParams;
         const target = returnPath(query.get("return_to"), "");
         const state = viewer(request);
-        if (opensFile(target, state.session)) { html(response, 200, renderFile({ ...readerOf(state), href: target })); return; }
-        loginForm(request, response, 200, target); return;
+        if (!opens(target, state.session)) { loginForm(request, response, 200, target); return; }
+        if (isFile(target)) { html(response, 200, renderFile({ ...readerOf(state), href: target })); return; }
+        // Another tab has entered the key meanwhile.
+        response.writeHead(303, { location: target }); response.end(); return;
       }
       if (request.method === "POST") {
         sameOrigin(request);
@@ -310,7 +314,7 @@ export function createGateway({ libraryRoot, policyPath, managementToken, origin
           const decks = policy.collection(key);
           target = decks.length === 1 ? presentationBase(decks[0].deck_id, decks[0].release_id) : "/collection";
         }
-        if (opensFile(target, key)) target = `/login?return_to=${encodeURIComponent(target)}`;
+        if (isFile(target) && opens(target, key)) target = `/login?return_to=${encodeURIComponent(target)}`;
         response.writeHead(303, { location: target, "set-cookie": [cookie(value, production), visitCookie(randomBytes(6).toString("hex"), production)] });
         response.end(); return;
       }

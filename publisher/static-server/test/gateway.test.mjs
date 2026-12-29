@@ -124,7 +124,8 @@ test("a broken selection leaves authorized neighbors visible and a working key u
 
 test("native PPTX downloads preserve exact bytes and the selected deck's audience policy", async t => {
   const f = await fixture(t);
-  const native = writeRelease(f.libraryRoot, "native", "r1", { native: true });
+  const native = writeRelease(f.libraryRoot, "native", "r1", { native: true, title: 'Köln\'s "first" 50 % / plan.' });
+  const saved = "K%C3%B6ln%27s%20first%2050%20%25%20plan"; // Its title, without what a file name can't hold.
   writeRelease(f.libraryRoot, "unselected-native", "r1", { native: true });
   writeRelease(f.libraryRoot, "without-native", "r1", { native: false });
   assert.equal((await f.api("decks/native/publish", { release_id: "r1" })).status, 200);
@@ -142,9 +143,9 @@ test("native PPTX downloads preserve exact bytes and the selected deck's audienc
   const download = await fetch(`${f.base}${path}`, { headers: { cookie: member.cookie }, redirect: "manual" });
   assert.equal(download.status, 200);
   assert.equal(download.headers.get("content-type"), "application/vnd.openxmlformats-officedocument.presentationml.presentation");
-  assert.equal(download.headers.get("content-disposition"), 'attachment; filename="native.pptx"');
+  assert.equal(download.headers.get("content-disposition"), `attachment; filename="native.pptx"; filename*=UTF-8''${saved}.pptx`);
   const pdf = await f.request("/decks/native/r1/deck.pdf", { cookie: member.cookie });
-  assert.equal(pdf.headers.get("content-disposition"), 'inline; filename="native.pdf"');
+  assert.equal(pdf.headers.get("content-disposition"), `inline; filename="native.pdf"; filename*=UTF-8''${saved}.pdf`);
   assert.deepEqual(Buffer.from(await download.arrayBuffer()), readFileSync(join(native.directory, "deck.pptx")));
   const gallery = await f.request("/collection", { cookie: member.cookie });
   assert.match(gallery.text, /href="\/decks\/native\/r1\/deck.pptx" aria-label=/);
@@ -346,7 +347,20 @@ test("a visitor's browser gets a page and a way on where a program gets JSON", a
     assert.doesNotMatch(refused.text, /Title-beta/);
     assert.equal(await program(path, { cookie }), "forbidden");
   }
-  assert.equal((await f.login(north.secret, { returnTo: "/decks/beta/r1/" })).headers.get("location"), "/decks/beta/r1/");
+  const member = await f.login(north.secret, { returnTo: "/decks/beta/r1/" });
+  assert.equal(member.headers.get("location"), "/decks/beta/r1/");
+
+  // The key page passes on whoever can already read what they ask for, and nobody else.
+  const asks = async (target, reader) => {
+    const answer = await visit(`/login?return_to=${encodeURIComponent(target)}`, { cookie: reader });
+    return answer.status === 303 ? answer.headers.get("location") : answer.status;
+  };
+  for (const target of ["/decks/beta/r1/", "/collection"]) {
+    assert.equal(await asks(target, member.cookie), target);
+    assert.equal(await asks(target), 200, target);
+  }
+  assert.equal(await asks("/decks/beta/r1/", cookie), 200, "the key of another collection");
+  for (const target of ["", "/decks/beta/r2/", "/decks/unknown/r1/", "https://evil.invalid/", "//evil.invalid/decks/beta/r1/"]) assert.equal(await asks(target, member.cookie), 200, target);
 
   for (const path of ["/nowhere", "/decks/beta/gone/", "/decks/beta", "/decks/"]) {
     const missing = await visit(path, { cookie });

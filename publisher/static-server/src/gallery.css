@@ -110,7 +110,9 @@ a.cover:hover img { transform: scale(1.025); }
 .reveal { margin-right: 5px; border-radius: 6px; }
 .key-form .primary { width: 100%; margin-top: 14px; }
 .public-link { margin-top: 26px; font-size: .75rem; color: var(--muted); display: inline-flex; align-items: center; gap: 9px; }
-.error { font-size: .8125rem; line-height: 1.65; color: light-dark(#a02749, #ef819a); margin: 12px 0 0; }
+.error { font-size: .8125rem; line-height: 1.65; margin: 12px 0 0; }
+[role='alert'] { color: light-dark(#a02749, #ef819a); scroll-margin: 20px; }
+.notice[role='alert'] { border-color: currentColor; }
 .art { position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; border-left: 1px solid var(--line); background: radial-gradient(ellipse at 70% 15%, #a6305326, transparent 65%), radial-gradient(ellipse at 10% 85%, #96c7cd19, transparent 60%), var(--soft); }
 .art::after { content: ''; position: absolute; inset: 0; background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px); background-size: 32px 32px; opacity: .3; mask-image: linear-gradient(transparent, #000, transparent); }
 .stack { width: 70%; aspect-ratio: 1.12; position: relative; z-index: 1; }

@@ -292,7 +292,7 @@ test("a visitor gets from the empty public gallery into a private deck by typing
 
     // A key for several opens the collection to choose from.
     await page.getByRole("link", { name: "Change key", exact: true }).click();
-    await page.getByText("You’re in One deck. A new key takes its place and closes any open deck it doesn’t open.", { exact: true }).waitFor();
+    await page.getByText("You’re in One deck. A new key replaces the old one in every tab and closes any presentation it doesn’t open.", { exact: true }).waitFor();
     await enter(team.secret, "Use this key");
     await page.waitForURL(`${f.base}/collection`);
     assert.equal(await page.getByRole("heading", { name: "Two decks", exact: true }).count(), 1);
@@ -310,11 +310,11 @@ test("a visitor gets from the empty public gallery into a private deck by typing
     await page.goto(`${f.base}/decks/other/r1#slide-2`);
     await enter(single.secret, "Open deck");
     await page.getByText("The key you used opens One deck, but not this deck.").waitFor();
-    await enter(` ${team.secret} `, "Open deck");
+    await enter(` ${team.secret} `, "Change key and open deck");
     await currentSlide(page, 2);
     assert.equal(page.url(), `${f.base}/decks/other/r1/#slide-2`);
     assert.equal((await page.goto(`${f.base}/decks/other`)).status(), 404);
-    await page.getByRole("link", { name: "Open your collection", exact: true }).click();
+    await page.getByRole("link", { name: "Open Two decks", exact: true }).click();
     await page.waitForURL(`${f.base}/collection`);
     assert.deepEqual(errors, []);
     await context.close();
@@ -404,9 +404,9 @@ test("a visitor's tabs agree after a sign-out, a new key and a download, and Bac
   await shows(list, "Your PowerPoint file is ready.");
   assert.equal(await list.evaluate(() => document.documentElement.scrollWidth), 160, "a small phone at 200% shows the whole page");
   await list.setViewportSize({ width: 1280, height: 800 });
-  await list.getByRole("link", { name: "Open your collection", exact: true }).click();
+  await list.getByRole("link", { name: "Open Team", exact: true }).click();
   await shows(list, "Team");
-  assert.deepEqual(files, ["talk.pptx"], "neither a reload nor leaving fetches the file again");
+  assert.deepEqual(files, ["Title-talk.pptx"], "neither a reload nor leaving fetches the file again");
 
   // A new key closes the open deck it doesn't open and leaves the other one on its slide. A check that fails closes nothing.
   const other = await tab("/decks/other/r1/#slide-3");
@@ -443,6 +443,64 @@ test("a visitor's tabs agree after a sign-out, a new key and a download, and Bac
   await shows(other, "There's nothing at this address.");
   await currentSlide(open, 2);
   assert.equal(await open.evaluate(() => window.sameTalk), true, "a public deck stays open throughout");
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test("the key page follows its address and the other tabs, and says when nothing was checked", async t => {
+  const f = await fixture(t);
+  await selected(f, "talk");
+  await selected(f, "other");
+  const team = (await f.api("keys", { label: "Team", scope: "collection" })).json.data;
+  for (const deck of ["talk", "other"]) await f.api(`decks/${deck}/grant`, { key_id: team.key_id });
+  const browser = await launchBrowser();
+  t.after(() => browser.close());
+  // A phone on its side, zoomed in to 200%, with the browser's own bars.
+  const height = 130;
+  const context = await browser.newContext({ viewport: { width: 426, height } });
+  const [first, second] = [await context.newPage(), await context.newPage()];
+  const errors = [];
+  for (const page of [first, second]) page.on("pageerror", error => errors.push(error.message));
+  const enter = async (page, key) => {
+    await page.getByLabel("Your access key", { exact: true }).fill(key);
+    await page.keyboard.press("Enter");
+  };
+  const alert = async (page, words) => {
+    const message = page.getByRole("alert").getByText(words);
+    await message.waitFor();
+    const { top, bottom } = await message.evaluate(element => element.getBoundingClientRect().toJSON());
+    assert.ok(top >= 0 && bottom <= height, `"${words}" stands at ${top} to ${bottom}`);
+    assert.equal(await page.getByRole("alert").count(), 1);
+  };
+
+  await first.goto(`${f.base}/decks/talk/r1/#slide-3`);
+  await context.setOffline(true);
+  await enter(first, team.secret);
+  await alert(first, "This site can’t be reached, so your key wasn’t checked.");
+  assert.equal(await first.getByLabel("Your access key", { exact: true }).inputValue(), team.secret, "the key is still there for the next try");
+  await context.setOffline(false);
+  await enter(first, "half a key");
+  await first.waitForURL(`${f.base}/login#slide-3`);
+  await alert(first, "That key doesn't work.");
+  assert.equal(await first.title(), "Error: Open this deck · Decks");
+
+  // The key opens the slide in the address, not the one the page was loaded with. The tab that failed then follows.
+  await second.goto(`${f.base}/decks/talk/r1/#slide-3`);
+  await second.goto(`${f.base}/decks/talk/r1/#slide-2`);
+  await enter(second, team.secret);
+  await currentSlide(second, 2);
+  await first.waitForURL(`${f.base}/decks/talk/r1/#slide-3`);
+  await currentSlide(first, 3);
+
+  await second.goto(`${f.base}/collection`);
+  await context.setOffline(true);
+  await second.getByRole("button", { name: "Sign out", exact: true }).click();
+  await alert(second, "You’re still signed in: this site can’t be reached.");
+  await context.setOffline(false);
+  assert.equal((await context.request.get(`${f.base}/collection`)).status(), 200);
+  await second.getByRole("button", { name: "Sign out", exact: true }).click();
+  await second.waitForURL(`${f.base}/?signed_out`);
+  assert.equal((await context.request.get(`${f.base}/collection`)).status(), 401);
   assert.deepEqual(errors, []);
   await context.close();
 });

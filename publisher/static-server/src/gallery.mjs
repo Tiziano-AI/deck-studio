@@ -103,14 +103,15 @@ function deckCard(deck, index, keyed) {
   return `<li class="deck"><article>${visual}<div class="deck-copy"><div class="deck-meta">${slides ? `<span>${slides}</span>` : '<span></span>'}<span class="deck-downloads">${downloads}</span></div><h2>${html ? `<a href="${escapeHtml(html)}">${title}</a>` : title}</h2></div></article></li>`;
 }
 
-function homeLink(className, authenticated) {
-  return authenticated ? `<a class="${className}" href="/collection">Open your collection <span aria-hidden="true">→</span></a>`
+/** Names the collection, so that whoever holds two keys sees which one is in use. */
+function homeLink(className, { authenticated, label }) {
+  return authenticated ? `<a class="${className}" href="/collection">Open ${escapeHtml(label || 'your collection')} <span aria-hidden="true">→</span></a>`
     : `<a class="${className}" href="/">Back to the public gallery <span aria-hidden="true">→</span></a>`;
 }
 
 /** A page for whoever followed a link that can't be shown. */
 export function renderProblem({ title, text, ...reader }) {
-  const body = `<section class="empty-state message"><h1>${escapeHtml(title)}</h1><p>${escapeHtml(text)}</p>${homeLink('text-link', reader.authenticated)}</section>`;
+  const body = `<section class="empty-state message"><h1>${escapeHtml(title)}</h1><p>${escapeHtml(text)}</p>${homeLink('text-link', reader)}</section>`;
   return shell({ ...reader, page: 'problem', title: title.replace(/\.$/, ''), body });
 }
 
@@ -118,11 +119,11 @@ export function renderProblem({ title, text, ...reader }) {
 export function renderFile({ href, ...reader }) {
   const pdf = href.endsWith('.pdf');
   const title = pdf ? 'Your PDF is ready' : 'Your PowerPoint file is ready';
-  const body = `<section class="empty-state message"><h1>${title}.</h1><p>${pdf ? 'It opens' : 'The download starts'} by itself. If it doesn’t, use the button.</p><div class="empty-actions"><a class="button primary" href="${escapeHtml(href)}" data-start>${pdf ? 'Open the PDF' : 'Download the file'} ${icon(pdf ? 'arrow' : 'download')}</a>${homeLink('text-link', true)}</div></section>`;
+  const body = `<section class="empty-state message"><h1>${title}.</h1><p>${pdf ? 'It opens' : 'The download starts'} by itself. If it doesn’t, use the button.</p><div class="empty-actions"><a class="button primary" href="${escapeHtml(href)}" data-start>${pdf ? 'Open the PDF' : 'Download the file'} ${icon(pdf ? 'arrow' : 'download')}</a>${homeLink('text-link', reader)}</div></section>`;
   return shell({ ...reader, page: 'file', title, body });
 }
 
-export function renderGallery({ decks = [], collection = null, authenticated = false, site = {}, unavailable = false, signedOut = false } = {}) {
+export function renderGallery({ decks = [], collection = null, authenticated = false, label = '', site = {}, unavailable = false, signedOut = false } = {}) {
   const keyed = collection !== null;
   const name = typeof collection === 'string' ? collection.trim() : '';
   const title = keyed ? name || 'Your collection' : 'Public decks';
@@ -135,7 +136,7 @@ export function renderGallery({ decks = [], collection = null, authenticated = f
     ? '<h2>Decks temporarily unavailable.</h2><p>Try again later or contact the person who shared them.</p>'
     : keyed
     ? '<h2>No decks in this collection.</h2><p>You can try another key or browse the public gallery.</p><div class="empty-actions"><a class="button primary" href="/login">Change key</a><a class="text-link" href="/">Public decks <span aria-hidden="true">→</span></a></div>'
-    : `<h2>No public decks yet.</h2>${authenticated ? homeLink('text-link', true)
+    : `<h2>No public decks yet.</h2>${authenticated ? homeLink('text-link', { authenticated, label })
       : '<a class="text-link" href="/login">Enter an access key <span aria-hidden="true">→</span></a>'}`;
   const body = `<section class="gallery" aria-labelledby="gallery-title">
     ${signedOut ? '<p class="notice" role="status">You’re signed out. This browser no longer opens your collection. On a shared computer, also close any PDF that is still open and delete the files you downloaded.</p>' : ''}
@@ -151,8 +152,9 @@ export function renderLogin({ authenticated = false, label = '', site = {}, erro
   const hasTarget = Boolean(resourcePath(returnTo));
   const title = hasTarget ? 'Open this deck.' : authenticated ? 'Change your key.' : 'Your collection.';
   const current = label || 'your collection';
-  const note = refused ? `The key you used opens ${current}, but not this deck. Enter the key that came with it.`
-    : authenticated ? `You’re in ${current}. A new key takes its place and closes any open deck it doesn’t open.`
+  const replaces = 'replaces the old one in every tab and closes any presentation it doesn’t open.';
+  const note = refused ? `The key you used opens ${current}, but not this deck. Enter the key that came with it. It ${replaces}`
+    : authenticated ? `You’re in ${current}. A new key ${replaces}`
     : hasTarget ? 'The person who shared this deck has the key.' : '';
   const body = `<section class="login" aria-labelledby="login-title">
     <div class="entry">
@@ -163,11 +165,12 @@ export function renderLogin({ authenticated = false, label = '', site = {}, erro
         <label class="key-label" for="access-key">Your access key</label>
         <div class="keybox"><input id="access-key" name="key" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" required maxlength="256"${error ? ' aria-invalid="true" aria-describedby="key-error" autofocus' : note ? ' aria-describedby="key-note"' : ''}><button class="reveal icon-button" type="button" aria-label="Show key" aria-controls="access-key" aria-pressed="false" data-reveal-key data-enhance hidden>${icon('eye')}</button></div>
         ${error ? `<p class="error" id="key-error" role="alert">${escapeHtml(error)}</p>` : ''}
-        <button class="button primary" type="submit">${hasTarget ? 'Open deck' : authenticated ? 'Use this key' : 'Open your collection'} ${icon('arrow')}</button>
+        <button class="button primary" type="submit">${authenticated ? hasTarget ? 'Change key and open deck' : 'Use this key' : hasTarget ? 'Open deck' : 'Open your collection'} ${icon('arrow')}</button>
       </form>
-      ${homeLink('public-link', authenticated)}
+      ${homeLink('public-link', { authenticated, label })}
     </div>
     <div class="art" aria-hidden="true"><div class="stack"><div class="sheet one"></div><div class="sheet two"></div><div class="sheet three"><span class="abstract">decks<span>.</span></span><span class="rule"></span></div></div></div>
   </section>`;
-  return shell({ site, authenticated, page: 'login', title: title.slice(0, -1), body });
+  // A screen reader starts with the title.
+  return shell({ site, authenticated, page: 'login', title: `${error ? 'Error: ' : ''}${title.slice(0, -1)}`, body });
 }

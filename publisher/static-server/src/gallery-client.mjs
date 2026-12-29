@@ -46,9 +46,40 @@ for (const button of layoutButtons) {
   });
 }
 
-// A link to one slide still opens it after the key: a browser carries the form's fragment through the redirect.
+// A form leaves only once the server answers. Without a connection a browser shows a page of its own, or nothing at all.
 const keyForm = document.querySelector('.key-form');
-if (keyForm && /^#slide-[1-9]\d*$/.test(location.hash)) keyForm.action = `/login${location.hash}`;
+let asking = false;
+async function submit(event) {
+  event.preventDefault();
+  if (asking) return;
+  asking = true;
+  const form = event.currentTarget;
+  document.querySelector('[role="alert"]')?.remove();
+  try {
+    await fetch('/healthz', { method: 'HEAD', signal: AbortSignal.timeout(8000) });
+    // The key opens the slide this address names now: a browser carries the form's fragment through the redirect.
+    if (form === keyForm) form.action = `/login${/^#slide-[1-9]\d*$/.test(location.hash) ? location.hash : ''}`;
+    form.submit();
+  } catch {
+    const message = document.createElement('p');
+    message.setAttribute('role', 'alert');
+    if (form === keyForm) {
+      message.className = 'error';
+      message.textContent = 'This site can’t be reached, so your key wasn’t checked. Look at your connection and try again.';
+      form.querySelector('.keybox').after(message);
+    } else {
+      message.className = 'notice';
+      message.textContent = 'You’re still signed in: this site can’t be reached. Don’t hand back this device yet. Look at your connection and sign out again.';
+      (document.querySelector('.entry') ?? document.querySelector('main > section')).prepend(message);
+    }
+    message.scrollIntoView({ block: 'nearest' });
+  } finally {
+    asking = false;
+  }
+}
+for (const form of document.querySelectorAll('form')) form.addEventListener('submit', submit);
+// In a page zoomed in on a phone, the reason a key failed lies below the screen.
+document.querySelector('.error')?.scrollIntoView({ block: 'nearest' });
 
 const reveal = document.querySelector('[data-reveal-key]');
 const key = document.getElementById('access-key');

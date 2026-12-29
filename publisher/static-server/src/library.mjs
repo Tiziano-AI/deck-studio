@@ -26,6 +26,14 @@ function matchesBytes(file, row) {
   return position === row.bytes && hash.digest("hex") === row.sha256;
 }
 
+/** A saved file carries the deck's title. The plain name is for programs that can't read the other. */
+function savedAs(title, deckId, kind) {
+  const plain = title.replace(/[\\/:*?"<>|\s\p{C}]+/gu, " ").replace(/^[. ]+/, "");
+  const name = [...plain].slice(0, 80).join("").replace(/[. ]+$/, "") || deckId;
+  const encoded = encodeURIComponent(`${name}.${kind}`).replace(/['()*]/g, character => `%${character.charCodeAt(0).toString(16).toUpperCase()}`);
+  return `filename="${deckId}.${kind}"; filename*=UTF-8''${encoded}`;
+}
+
 export class ArtifactLibrary {
   constructor(root, { admissionPython = "python3", admissionTimeoutMs = 30000 } = {}) {
     if (!root || !isAbsolute(root)) throw new GatewayError("configuration", "DECKS_LIBRARY_ROOT must be an absolute artifact-library path.", 503);
@@ -181,10 +189,10 @@ export class ArtifactLibrary {
     if (path === "deck-manifest.json" && management) return { ...this.containedFile(`${release.prefix}/${path}`), contentType: "application/json; charset=utf-8" };
     if (!release.artifacts.has(path) || (!management && !audienceArtifact(path))) throw new GatewayError("not_found", "Artifact not found.", 404);
     const file = this.#verifiedFile(release, path);
-    // Saved, a file is called after its deck. A browser may show the PDF; the PowerPoint is only for saving.
+    // A browser may show the PDF; the PowerPoint is only for saving.
     const [, kind] = /^deck\.(pdf|pptx)$/.exec(path) ?? [];
     return { ...file, contentType: presentationType(path) ?? "application/octet-stream",
-      disposition: kind ? `${kind === "pdf" ? "inline" : "attachment"}; filename="${deckId}.${kind}"` : null };
+      disposition: kind ? `${kind === "pdf" ? "inline" : "attachment"}; ${savedAs(release.manifest.title, deckId, kind)}` : null };
   }
 
   listReleases() {

@@ -22,7 +22,8 @@ test("keyed collection headings and document titles use only the authenticated k
     const publicPage = await f.request("/", { cookie: login.cookie });
     assert.match(publicPage.text, /<h1 id="gallery-title">Public decks\.<\/h1>/);
     assert.match(publicPage.text, /<title>Public decks · Library &amp; Co<\/title>/);
-    assert.ok(!publicPage.text.includes(escaped), "private collection labels do not name the public gallery");
+    assert.ok(publicPage.text.includes(`href="/collection">Open ${escaped} <`));
+    assert.equal(publicPage.text.split(escaped).length, 2, "a private collection's name stands on the link to it and nowhere else");
   }
   const denied = await f.request("/collection?label=North");
   assert.equal(denied.status, 401);

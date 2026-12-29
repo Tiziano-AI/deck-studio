@@ -20,7 +20,7 @@ export function renderViewer({ deck, authenticated = false, returnTo = '', site 
   <main class="viewer-content">
     <iframe data-deck-frame data-deck-src="${source}" data-return-to="${destination}" data-return-label="${label}" data-pdf="${escapeHtml(deck.pdf)}" title="${title}" allow="fullscreen"></iframe>
   </main>
-  <p class="print-note">This page doesn’t print. Close this window and choose the printer button below the slide: it opens a PDF with ${all}, one to a page.</p>
+  <p class="print-note">This page doesn’t print. Cancel, then choose the printer button in the slide controls: it opens a PDF with ${all}, one to a page.</p>
 </body>
 </html>`;
 }
