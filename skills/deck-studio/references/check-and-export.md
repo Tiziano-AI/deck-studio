@@ -31,10 +31,10 @@ writes `proof/report.json`, one screenshot a slide in `proof/screenshots/` and
 | `stage_not_fitted`, `viewport_scrollbars`, `capture_slide_state_mismatch` | The deck's own CSS or script changes the stage or which slide shows. |
 | `source_changed_during_rendering` | Save, then render again. |
 
-It also warns, without failing, about type under 24 px, text that overlaps or is
+Its `warnings` don't fail the check: type under 24 px, text that overlaps or is
 covered, slides with more than 180 words or 1,200 characters, and fonts that
-didn't load. Look at each warning and decide: repair it, or know why it is right
-for this audience.
+didn't load. Look at each one and decide: repair it, or know why it is right for
+this audience.
 
 ## Look
 
@@ -45,7 +45,8 @@ text over a gradient or a photograph, list markers, text made by `::before` and
 
 Open every screenshot at full size; the contact sheet is only for rhythm. Then
 use the deck: arrow keys, every link and control it has, one slide opened by its
-address. It is ready when all of this is true:
+address (`#slide-3`). If you can't open a browser, say in the review that nobody
+has. The deck is ready when all of this is true:
 
 - It says what the source says. Nothing was dropped, strengthened or turned
   around, and what the person locked is intact.
@@ -81,8 +82,9 @@ Each page is a picture of the slide, so its text can't be searched, selected or
 read by assistive technology. `--compact` makes a smaller file that isn't meant
 for printing. A deck for a library needs the name `deck.pdf`; for local use,
 choose any name now rather than renaming the file later, because the report
-records it. It replaces its own earlier PDF but refuses any other file. Check
-that the page count matches, and look at a page.
+records it. It replaces its own earlier PDF, but not one that somebody has
+written notes in or changed since: give the new one another name. Check that the
+page count matches, and look at a page.
 
 Send this PDF, not one printed from a browser: that one keeps its text, but a
 Mac's Preview draws its shadows and blended colors wrong.

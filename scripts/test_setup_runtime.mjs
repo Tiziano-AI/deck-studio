@@ -51,7 +51,8 @@ export const chromium = { async launch({ executablePath, chromiumSandbox }) {
   const run = spawnSync(executablePath, args, { encoding: "utf8" });
   if (run.status !== 0) throw new Error("browserType.launch: " + run.stderr);
   const page = { async setContent() {}, async screenshot() {}, async goto() {}, locator: () => ({ textContent: async () => [executablePath, ...args].join(" ") }) };
-  return { newPage: async () => page, async close() {} };
+  const newPage = async () => { if (run.stdout) throw new Error("browser.newPage: " + run.stdout); return page; };
+  return { newPage, async close() {} };
 } };\n` }],
   "playwright-core": [{ main: "index.js" }, { "index.js": 'require("./lib/core.js");\n', "lib/core.js": "" }],
   "pdf-lib": [{ main: "index.js" }, {
@@ -90,12 +91,12 @@ const lines = (path) => (existsSync(path) ? readFileSync(path, "utf8") : "").spl
 const chromeStarts = (root) => lines(`${chromePath(root)}.log`);
 const oneStart = ["--version", "--headless"];
 const oldFile = "node_modules/cliui/old.js"; // tells the fixture's runtime from a new one
-/** `wait`: once started, run until the file "go" appears. */
-const chromeScript = ({ version = `Google Chrome for Testing ${browserVersion}`, versionError = "", versionExit = versionError ? 127 : 0, launchError = "", wait = false } = {}) => `#!/bin/sh
+/** `pageError`: it starts, but can't open a page. `wait`: once started, run until the file "go" appears. */
+const chromeScript = ({ version = `Google Chrome for Testing ${browserVersion}`, versionError = "", versionExit = versionError ? 127 : 0, launchError = "", pageError = "", wait = false } = {}) => `#!/bin/sh
 echo "$1" >> "$0.log"
 if [ "$1" = "--version" ]; then echo "${version}"; echo "${versionError}" >&2; exit ${versionExit}; fi
 ${wait ? 'while [ -d "$DECKS_TEST_PARENT" ] && [ ! -e "$DECKS_TEST_PARENT/go" ]; do /bin/sleep 0.05; done' : ""}
-echo "${launchError}" >&2; exit ${launchError ? 1 : 0}
+printf %s "${pageError}"; echo "${launchError}" >&2; exit ${launchError ? 1 : 0}
 `;
 
 /**
@@ -325,7 +326,7 @@ describe("--check", { concurrency: 4 }, () => {
   });
 
   test("repeats a refusal, but neither its crash dump nor the advice to switch the sandbox off", async (t) => {
-    for (const chrome of [{ launchError: ubuntuRefusal }, { versionError: ubuntuRefusal }]) {
+    for (const chrome of [{ launchError: ubuntuRefusal }, { versionError: ubuntuRefusal }, { pageError: ubuntuRefusal }]) {
       const result = await check(fixture(t, { chrome }));
       assert.equal(result.reason, "sandbox_refused");
       assert.match(result.error, /administrator.*FATAL:.*No usable sandbox!$/);

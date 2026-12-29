@@ -29,6 +29,9 @@ const failure = (reason, message) => Object.assign(new Error(message), { reason 
 const refusal = (text) => failure("sandbox_refused", `The operating system refused the browser's sandbox, and only this computer's administrator can change that. ${
   text.split("\n").filter(sandboxRefused).map((line) => line.trim()).join(" ")}`);
 
+/** The same error, or the refusal it reports. Also for what fails later: a page needs a sandboxed process of its own. */
+export const namedRefusal = (error) => sandboxRefused(String(error?.message)) ? refusal(error.message) : error;
+
 /** The path of the browser, once it is a file in this package that this user can run. Starts nothing. */
 export function requireBrowserFile() {
   let real;
@@ -61,5 +64,5 @@ export async function launchBrowser() {
   requireBrowserVersion();
   try {
     return await chromium.launch({ executablePath: browserPath, headless: true, chromiumSandbox: true });
-  } catch (error) { throw sandboxRefused(error.message) ? refusal(error.message) : error; }
+  } catch (error) { throw namedRefusal(error); }
 }
