@@ -7,9 +7,11 @@ export function announce() {
 }
 
 /** Tell this tab when another one signs in or out. `act` receives "out" after a sign-out.
-    Each change is told once, and again when someone returns to the tab if `act` answers false. */
-export function onSessionChange(act) {
+    Each change is told once, and again when someone returns to the tab if `act` answers false.
+    A page `made` for somebody signed in is also told of a sign-out that came while it was loading. */
+export function onSessionChange(act, made = false) {
   let seen = visit();
+  if (made && seen === 'out') seen = '';
   // Not at once: Safari drops a reload asked for while it is still bringing back a page it kept.
   const check = () => setTimeout(async () => {
     const now = visit();
@@ -20,5 +22,6 @@ export function onSessionChange(act) {
   });
   for (const type of ['focus', 'pageshow', 'storage']) window.addEventListener(type, check);
   document.addEventListener('visibilitychange', check);
+  check();
   announce();
 }

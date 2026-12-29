@@ -2,6 +2,7 @@
   const DESIGN_WIDTH = 1920;
   const DESIGN_HEIGHT = 1080;
   const CONTROL_HIDE_MS = 1600;
+  const CONTROL_TAP_MS = 4000; // No pointer moves on the way to a button that a finger is looking for.
 
   const clampIndex = (value, total) => Math.max(0, Math.min(total - 1, value));
   const pad2 = (value) => String(value).padStart(2, "0");
@@ -50,12 +51,12 @@
     stage.dataset.offsetTop = String(top);
   };
 
-  const showControls = () => {
+  const showControls = (ms = CONTROL_HIDE_MS) => {
     controls.dataset.visible = "true";
     window.clearTimeout(state.controlsTimer);
     state.controlsTimer = window.setTimeout(() => {
       controls.dataset.visible = "false";
-    }, CONTROL_HIDE_MS);
+    }, ms);
   };
 
   const dispatchSlideChange = (previousIndex, reason) => {
@@ -228,8 +229,8 @@
   // Tabbing to a button still focuses it, and activating it there keeps it.
   controls.addEventListener("pointerdown", () => stage.focus({ preventScroll: true }));
   controls.addEventListener("mousedown", (event) => event.preventDefault());
-  controls.addEventListener("focusin", showControls);
-  controls.addEventListener("focusout", showControls);
+  controls.addEventListener("focusin", () => showControls());
+  controls.addEventListener("focusout", () => showControls());
   // In a page that is zoomed in, a finger moves the slide and never turns it.
   const zoomedIn = () => {
     try { return window.top.visualViewport.scale > 1.01; } catch { return false; }
@@ -246,10 +247,10 @@
     touchStart = null;
     if (!start || start.id !== event.pointerId || event.defaultPrevented || isInteractive(event.target) ||
         Math.hypot(event.clientX - start.x, event.clientY - start.y) > 12) return;
-    if (zoomedIn()) showControls();
+    if (zoomedIn()) showControls(CONTROL_TAP_MS);
     else if (event.clientX < window.innerWidth / 3) prev("tap");
     else if (event.clientX > window.innerWidth * 2 / 3) next("tap");
-    else showControls();
+    else showControls(CONTROL_TAP_MS);
   });
   // A sideways swipe turns the page too, unless it scrolls what it touches.
   // Touch events, because a browser may cancel the pointer once a finger moves.
@@ -276,7 +277,7 @@
     if (across < 0) next("swipe");
     else prev("swipe");
   }, { passive: true });
-  document.addEventListener("pointermove", showControls);
+  document.addEventListener("pointermove", () => showControls());
 
   window.WebSlidesStudio = {
     current: () => state.index,

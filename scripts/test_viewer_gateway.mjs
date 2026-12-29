@@ -82,7 +82,8 @@ async function clickReturn(page, name) {
   await page.mouse.move(viewport.width / 2, viewport.height / 2);
   const frame = deckFrame(page);
   await pillShown(frame, true);
-  await frame.getByRole("link", { name, exact: true }).click();
+  // As a hand does it: the way to the button keeps the controls on the screen, however slow the computer is.
+  await frame.getByRole("link", { name, exact: true }).click({ force: true });
 }
 
 async function unchangedAfterKey(page, key, expectedUrl) {
@@ -200,6 +201,8 @@ test("hosted viewers enhance the existing pill without reducing the viewport or 
   await pillShown(touchFrame, true);
   const edges = await touchFrame.locator(".deck-controls > *").evaluateAll(all => all.map(one => one.getBoundingClientRect().toJSON()));
   assert.ok(edges.length > 4 && edges.every(box => box.left >= 0 && box.right <= 195 && box.top >= 0 && box.bottom <= 422), JSON.stringify(edges));
+  await touchPage.waitForTimeout(2500);
+  await pillShown(touchFrame, true); // A finger needs longer to find a button than a pointer that is already moving.
   await touchHome.tap();
   await touchPage.waitForURL(`${f.base}/`);
   assert.equal(await touchPage.evaluate(() => document.documentElement.scrollWidth), 195, "the gallery fits it too");
@@ -476,6 +479,8 @@ test("the key page follows its address and the other tabs, and says when nothing
   await selected(f, "other");
   const team = (await f.api("keys", { label: "Team", scope: "collection" })).json.data;
   for (const deck of ["talk", "other"]) await f.api(`decks/${deck}/grant`, { key_id: team.key_id });
+  const one = (await f.api("keys", { label: "One", scope: "collection" })).json.data;
+  await f.api("decks/other/grant", { key_id: one.key_id });
   const browser = await launchBrowser();
   t.after(() => browser.close());
   // A phone on its side, zoomed in to 200%, with the browser's own bars.
@@ -514,7 +519,13 @@ test("the key page follows its address and the other tabs, and says when nothing
   for (const [reply, words] of [
     [{ status: 502, contentType: "text/html", body: '<p role="alert">Bad gateway</p>' }, "This site isn’t answering."],
     [{ status: 401, contentType: "text/html", body: '<p role="alert"></p>' }, "This site isn’t answering."],
-    [{ status: 429, json: { ok: false, error: { code: "key_refused", message: "Wait a minute." } } }, "Wait a minute."],
+    [{ status: 401, json: { message: "Unauthorized" } }, "This site isn’t answering."],
+    [{ status: 401, json: { ok: false, error: { code: "proxy", message: "Proxy login required" } } }, "This site isn’t answering."],
+    [{ status: 429, json: [] }, "This site isn’t answering."],
+    [{ status: 200, json: { ok: true } }, "This site isn’t answering."],
+    [{ status: 302, headers: { location: "/healthz" } }, "This site isn’t answering."],
+    [{ status: 429, json: { ok: false, error: { code: "busy", message: "Wait a minute." } } }, "Wait a minute."],
+    [{ status: 200, json: { ok: true, data: { location: "/collection" } } }, "Your browser didn’t keep this site’s cookie"],
   ]) {
     await first.route("**/login", route => route.fulfill(reply));
     await enter(first, team.secret);
@@ -523,6 +534,17 @@ test("the key page follows its address and the other tabs, and says when nothing
   }
   await enter(first, "half a key");
   await alert(first, "That key doesn't work.");
+  // The answer about a mistyped key comes after the right one has taken its place.
+  let release;
+  const held = new Promise(resolve => { release = resolve; });
+  await first.route("**/login", async route => { await held; await route.continue(); });
+  await enter(first, "wrong");
+  await field.fill(team.secret);
+  release();
+  await first.locator("form:not([data-asking])").waitFor();
+  assert.deepEqual([await field.inputValue(), await first.getByRole("alert").count()], [team.secret, 0]);
+  await field.fill("");
+  await first.unrouteAll();
 
   // The key opens the slide in the address, not the one the page was loaded with. The tab that failed then follows.
   await second.goto(`${f.base}/decks/talk/r1/#slide-3`);
@@ -540,7 +562,8 @@ test("the key page follows its address and the other tabs, and says when nothing
   await context.setOffline(false);
   const signOut = second.getByRole("button", { name: "Sign out", exact: true });
   const status = async () => (await context.request.get(`${f.base}/collection`)).status();
-  for (const reply of [{ status: 503, contentType: "text/html", body: "" }, { status: 302, headers: { location: "/?signed_out" } }]) {
+  for (const reply of [{ status: 503, contentType: "text/html", body: "" }, { status: 302, headers: { location: "/healthz" } },
+    { status: 200, json: { ok: true, data: { location: "https://elsewhere.invalid/signed-out" } } }]) {
     await second.route("**/logout", route => route.fulfill(reply));
     await signOut.click();
     await alert(second, unsure);
@@ -550,8 +573,14 @@ test("the key page follows its address and the other tabs, and says when nothing
 
   // Whatever part of an answer is lost, nobody is told what the page can't know.
   let lost;
+  let broken;
   f.server.prependListener("request", (request, response) => {
     if (request.url === lost) response.end = () => request.socket.destroy();
+    // The cookies arrive, the rest doesn't.
+    if (request.url === broken && request.method === "POST") response.end = () => {
+      response.write("{");
+      setTimeout(() => request.socket.destroy(), 50);
+    };
   });
   lost = "/logout";
   await signOut.click();
@@ -582,6 +611,43 @@ test("the key page follows its address and the other tabs, and says when nothing
   await second.goto(`${f.base}/?signed_out`);
   await second.getByRole("status").getByText("You’re signed out").waitFor();
 
+  // An answer that breaks off after its cookies has signed somebody in or out all the same, and every window shows that.
+  await second.goto(`${f.base}/login`);
+  broken = "/login";
+  await enter(second, one.secret);
+  await second.getByText("You’re in").waitFor();
+  await first.getByText("The key you used opens One, but not this deck.").waitFor();
+  await enter(second, team.secret);
+  await currentSlide(first, 3);
+  broken = "/logout";
+  await second.goto(`${f.base}/collection`);
+  await signOut.click();
+  await first.getByRole("heading", { name: "Open this deck.", exact: true }).waitFor();
+  await second.getByRole("heading", { name: "Your collection.", exact: true }).waitFor();
+  broken = "";
+
+  // Somebody signs out while two other windows are still loading.
+  const third = await context.newPage();
+  await second.goto(`${f.base}/login`);
+  await enter(second, team.secret);
+  await second.getByRole("heading", { name: "Team", exact: true }).waitFor();
+  await currentSlide(first, 3);
+  let go;
+  const waiting = new Promise(resolve => { go = resolve; });
+  for (const [page, script, path] of [[first, "viewer-client", "/decks/talk/r1/"], [third, "gallery-client", "/collection"]]) {
+    await page.route(`**/ui/${script}.mjs`, async route => { await waiting; await route.continue(); });
+    const asked = page.waitForRequest(`**/ui/${script}.mjs`);
+    page.goto(`${f.base}${path}`).catch(() => {});
+    await asked;
+  }
+  await signOut.click();
+  await second.waitForURL(`${f.base}/?signed_out`);
+  go();
+  await first.getByRole("heading", { name: "Open this deck.", exact: true }).waitFor();
+  await third.getByRole("heading", { name: "Your collection.", exact: true }).waitFor();
+  await first.unrouteAll();
+  await third.close();
+
   // Coming back to the tab while it is still leaving doesn't stop it on the way.
   await second.goto(`${f.base}/login`);
   await second.route("**/collection", async route => { await new Promise(resolve => setTimeout(resolve, 400)); await route.continue(); });
@@ -595,15 +661,23 @@ test("the key page follows its address and the other tabs, and says when nothing
   // An address can name something on a slide. And a key somebody made readable isn't left standing on the page behind.
   await first.unrouteAll();
   await first.goto(`${f.base}/decks/talk/r1/#end`);
-  await first.evaluate(() => addEventListener("pagehide", () => {
+  const watch = page => page.evaluate(() => addEventListener("pagehide", () => {
     const { type, value } = document.getElementById("access-key");
     sessionStorage.setItem("left", `${type}:${value}`);
   }));
+  await watch(first);
   await field.fill(team.secret);
   await first.getByRole("button", { name: "Show key", exact: true }).click();
   await field.press("Enter");
   await currentSlide(first, 3);
   assert.equal(await first.evaluate(() => sessionStorage.getItem("left")), "password:");
+  await second.goto(`${f.base}/login`);
+  await watch(second);
+  await second.getByLabel("Your access key", { exact: true }).fill(one.secret);
+  await second.getByRole("button", { name: "Show key", exact: true }).click();
+  await second.getByRole("link", { name: "Open Team", exact: true }).click();
+  await second.getByRole("heading", { name: "Team", exact: true }).waitFor();
+  assert.equal(await second.evaluate(() => sessionStorage.getItem("left")), "password:");
   assert.deepEqual(errors, []);
   await context.close();
 });

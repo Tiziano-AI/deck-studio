@@ -203,7 +203,7 @@ export function createGateway({ libraryRoot, policyPath, managementToken, origin
     response.writeHead(303, { location, "set-cookie": cookies }); response.end();
   }
   function refuseKey(request, response, status, target, message) {
-    if (request.headers.accept === "application/json") send(response, status, { ok: false, error: { code: "key_refused", message } });
+    if (request.headers.accept === "application/json") send(response, status, { ok: false, error: { code: status === 401 ? "key_refused" : "busy", message } });
     else loginForm(request, response, status, target, { error: message });
   }
   function loginForm(request, response, status, target, { error = "", refused = false } = {}) {

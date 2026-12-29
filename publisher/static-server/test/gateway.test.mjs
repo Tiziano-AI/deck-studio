@@ -446,14 +446,15 @@ test("only an implicit login opens the sole assigned deck; explicit destinations
 test("tries at a key are limited, whatever a proxy header claims, and the way back stays open", async t => {
   const f = await fixture(t, { loginLimit: 3 });
   const { north } = await seed(f);
-  const attempt = (key, forwarded) => f.request("/login", { method: "POST", headers: { origin: f.base, "content-type": "application/x-www-form-urlencoded",
-    "x-forwarded-for": forwarded }, body: new URLSearchParams({ key, return_to: "/decks/beta/r1/" }).toString() });
+  const attempt = (key, forwarded, accept = "text/html") => f.request("/login", { method: "POST", headers: { origin: f.base, "content-type": "application/x-www-form-urlencoded",
+    "x-forwarded-for": forwarded, accept }, body: new URLSearchParams({ key, return_to: "/decks/beta/r1/" }).toString() });
   for (const address of ["1.1.1.1", "2.2.2.2", "3.3.3.3"]) assert.equal((await attempt("wrong", address)).status, 401);
   const limited = await attempt(north.secret, "4.4.4.4");
   assert.equal(limited.status, 429);
   assert.equal(limited.headers.get("retry-after"), "60");
   assert.equal(limited.headers.get("set-cookie"), null);
   assert.match(limited.text, /name="return_to" value="\/decks\/beta\/r1\/".*Many people are signing in right now\./s);
+  assert.equal(JSON.parse((await attempt(north.secret, "5.5.5.5", "application/json")).text).error.code, "busy", "it says nothing about the key");
   // Reading a key form is free: it leaves nothing behind, here or in the visitor's browser.
   for (const path of ["/login", "/collection", "/decks/beta/r1/", "/login"]) {
     const form = await f.request(path);

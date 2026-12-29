@@ -1,4 +1,4 @@
-import { announce, onSessionChange } from './session.mjs';
+import { announce, onSessionChange, visit } from './session.mjs';
 
 // Only display preferences live here. Access keys and sessions belong to the server.
 const root = document.documentElement;
@@ -59,39 +59,39 @@ async function submit(event) {
   event.preventDefault();
   if (asking) return;
   const form = event.currentTarget;
+  const body = new URLSearchParams(new FormData(form));
+  const before = visit();
   wait(form);
   document.querySelector('[role="alert"]')?.remove();
-  let status;
-  let answer;
-  try {
-    const response = await fetch(form.action, { method: 'POST', headers: { accept: 'application/json' }, body: new URLSearchParams(new FormData(form)), signal: AbortSignal.timeout(15000) });
-    status = response.status;
-    answer = await response.json();
-  } catch { /* No answer, or none of this server's. */ }
-  if (answer?.ok) {
+  const answer = await fetch(form.action, { method: 'POST', headers: { accept: 'application/json' }, body, redirect: 'error', signal: AbortSignal.timeout(15000) })
+    .then(response => response.json()).catch(() => null);
+  // Anything on the way can answer, and an answer can break off. What the server did shows in its cookie.
+  const now = visit();
+  if (form === keyForm ? ![before, 'out'].includes(now) : now === 'out') {
     // The other windows close what they show even if the way on is lost from here.
     announce();
+    if (form === keyForm) forgetKey();
+    if (!answer?.data?.location) { showSession(); return; }
     const next = new URL(answer.data.location, location.href);
-    if (form === keyForm) {
-      next.hash = location.hash; // The key opens the slide this address names now.
-      showKey(false);
-      key.value = '';
-    }
+    if (form === keyForm) next.hash = location.hash; // The key opens the slide this address names now.
     if (next.href === location.href) location.reload();
     else location.assign(next);
     return;
   }
   wait(null);
+  const refusal = ['key_refused', 'busy'].includes(answer?.error?.code) ? answer.error : null;
+  const wrong = refusal?.code === 'key_refused';
+  if (wrong && key.value !== body.get('key')) return; // Another key stands there by now, and nobody has checked that one.
   const message = document.createElement('p');
   message.setAttribute('role', 'alert');
   if (form === keyForm) {
     message.className = 'error';
     message.id = 'key-error';
-    const refusal = [401, 429].includes(status) ? answer?.error.message : undefined;
-    message.textContent = refusal ?? 'This site isn’t answering. Look at your connection and try again.';
+    message.textContent = refusal?.message ?? (answer?.data?.location
+      ? 'Your browser didn’t keep this site’s cookie, so your key can’t open anything. Allow cookies here and try again.'
+      : 'This site isn’t answering. Look at your connection and try again.');
     form.querySelector('.keybox').after(message);
     key.setAttribute('aria-describedby', message.id);
-    const wrong = Boolean(refusal) && status === 401;
     key.ariaInvalid = wrong ? 'true' : null;
     if (wrong) {
       key.value = '';
@@ -119,13 +119,14 @@ function showKey(show) {
   reveal.setAttribute('aria-label', show ? 'Hide key' : 'Show key');
   reveal.setAttribute('aria-pressed', String(show));
 }
+function forgetKey() {
+  key.value = '';
+  showKey(false);
+}
 if (key) {
   reveal.addEventListener('click', () => showKey(key.type === 'password'));
-  // A restored browser page must not bring back a key, least of all a readable one.
-  window.addEventListener('pageshow', event => {
-    if (event.persisted) key.value = '';
-    showKey(false);
-  });
+  // A page that someone comes back to must not bring back a key, least of all a readable one.
+  window.addEventListener('pagehide', forgetKey);
 }
 for (const control of document.querySelectorAll('[data-enhance]')) control.hidden = false;
 
@@ -146,4 +147,4 @@ function showSession() {
 onSessionChange(() => {
   if (asking || key?.value) return false; // This page is about to leave, or someone is typing and the form still works.
   showSession();
-});
+}, Boolean(document.querySelector('form[action="/logout"]')));

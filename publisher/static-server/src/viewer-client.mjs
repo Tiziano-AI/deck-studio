@@ -139,4 +139,4 @@ onSessionChange(async visit => {
   // 404: a newer release has taken this one's place, so nobody can say whether the key would open it.
   if ([401, 403].includes(status) || (status === 404 && !isPublic)) { location.reload(); return; }
   return false;
-});
+}, !isPublic);
