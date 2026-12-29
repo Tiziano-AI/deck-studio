@@ -239,6 +239,23 @@ def local_assets(root: Path, deck: str = "deck.html", *, unexported: list[str] |
     return seen
 
 
+def css_rules(css: str) -> list[list[str]]:
+    """Every rule as its selector and the declarations of its own, without those of the rules nested in it."""
+    rules: list[list[str]] = []
+    around = [["", ""]]
+    for text, brace in re.findall(r"([^{}]*)([{}]|\Z)", css):
+        if brace == "{":
+            own, _, selector = text.rpartition(";")
+            around[-1][1] += own + ";"
+            around.append([selector, ""])
+            rules.append(around[-1])
+        else:
+            around[-1][1] += text
+            if len(around) > 1:
+                around.pop()
+    return rules
+
+
 def validate_document(path: Path, expect_slides: int | None = None) -> dict[str, object]:
     """Pure validation entry point shared by standalone release admission."""
     path = path.resolve()
@@ -246,7 +263,8 @@ def validate_document(path: Path, expect_slides: int | None = None) -> dict[str,
     parser = DeckParser()
     parser.feed(html)
     errors = parser.errors
-    clean_text(html, "deck", errors)
+    # Once as written and once as read, where letters may be spelled as entities and words split by tags.
+    clean_text(html if forbidden_text(html) else "".join(parser.text), "deck", errors)
     if parser.viewports != 1:
         errors.append("expected exactly one .deck-viewport")
     if parser.stages != 1:
@@ -276,12 +294,12 @@ def validate_document(path: Path, expect_slides: int | None = None) -> dict[str,
 
     css = re.sub(rf"{CSS_STRING}|/\*.*?(?:\*/|\Z)", "", "\n".join(parser.css), flags=re.DOTALL)
     fixed_stage = False
-    for selectors, body in re.findall(r"([^{};]+)\{(?=([^{}]*))", css):  # rules inside another rule too
+    for selectors, body in css_rules(css):
         selectors = selectors.split(",")
         if any(re.search(r"\.deck-stage(?:\.[\w-]+|#[\w-]+)*$", selector.strip()) for selector in selectors):
             if re.search(r"\bwidth\s*:\s*1920px\b", body, re.IGNORECASE) and re.search(r"\bheight\s*:\s*1080px\b", body, re.IGNORECASE):
                 fixed_stage = True
-        if any(re.fullmatch(r"\.slide(?:\.[\w-]+|:[\w()-]+)*", selector.strip()) for selector in selectors) and re.search(r"\bdisplay\s*:\s*none\b", body, re.IGNORECASE):
+        if any(re.fullmatch(r"\.slide(?:\.[\w-]+|:[\w().-]+)*", selector.strip()) for selector in selectors) and re.search(r"\bdisplay\s*:\s*none\b", body, re.IGNORECASE):
             errors.append(".slide CSS uses display:none")
     if not fixed_stage:
         errors.append("missing 1920x1080 fixed-stage CSS rule")

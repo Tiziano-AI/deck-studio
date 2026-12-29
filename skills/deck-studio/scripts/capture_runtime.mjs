@@ -61,9 +61,10 @@ export function observeErrors(page) {
   });
   page.on("response", (response) => {
     if (response.status() >= 400 && !favicon(response.url())) {
+      const error = `http_${response.status()}_${response.request().resourceType()}`;
       // The name in the deck folder, without a query, which may hold a secret.
       const folder = URL.parse(".", page.url())?.pathname ?? "/", path = URL.parse(response.url())?.pathname ?? "";
-      errors.add(`http_${response.status()}_${response.request().resourceType()} ${path.startsWith(folder) ? path.slice(folder.length) : path}`);
+      errors.add(response.status() === 404 ? `${error} ${path.startsWith(folder) ? path.slice(folder.length) : path}` : error);
     }
   });
   const check = () => {
@@ -183,7 +184,7 @@ export function safeError(error) {
   if (message.includes("csp_frame-src")) return "csp_frame-src: Replace the blocked frame with local content.";
   const blocked = message.match(/\bcsp_[a-z-]+/)?.[0];
   if (blocked || message === "external_resource") return `${blocked ?? message}: Inline resources or use allowed files relative to the deck.`;
-  const [, missing, name] = message.match(/\b(http_404_[a-z]+) ([^,]*)/) ?? [];
+  const [, missing, name] = message.match(/\b(http_404_[a-z]+) (\S*?)(?:, |$)/) ?? [];
   if (missing) return `${missing}: ${name} is not there. Check relative filenames, supported types and symlinks.`;
   if (message === "pdf_target_is_a_source_file") return "pdf_target_is_a_source_file: Export to a different PDF; the deck loads this one.";
   if (message === "slide_count_mismatch" || message === "capture_slide_state_mismatch") return `${message}: Keep the same .slide elements in order and activate only the requested one.`;

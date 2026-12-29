@@ -121,11 +121,15 @@
   const prev = (reason = "api") => goTo(state.index - 1, reason);
   const reset = (reason = "api") => goTo(0, reason);
 
+  // The slide an address names, or the one that holds what it names, such as a footnote.
   const parseHashIndex = () => {
-    const match = window.location.hash.match(/^#slide-([1-9]\d*)$/);
-    if (!match) return 0;
-    const value = Number(match[1]);
-    return Number.isSafeInteger(value) ? clampIndex(value - 1, slides.length) : 0;
+    const [, number] = /^#slide-([1-9]\d*)$/.exec(window.location.hash) ?? [];
+    if (number) return clampIndex(Number(number) - 1, slides.length);
+    let name = window.location.hash.slice(1);
+    try { name = decodeURIComponent(name); } catch { /* A stray % stands for itself. */ }
+    const named = document.getElementById(name);
+    const index = slides.findIndex((slide) => slide.contains(named));
+    return index < 0 ? state.index : index;
   };
 
   const flushNumberBuffer = () => {
@@ -135,8 +139,8 @@
   };
 
   const handleKeydown = (event) => {
-    // On a slide control only Space and Enter are the button's own keys.
-    const taken = controls.contains(event.target) ? event.key === " " || event.key === "Enter"
+    // On a slide control only Space and Enter are the button's own keys, and Enter also ends a slide number.
+    const taken = controls.contains(event.target) ? event.key === " " || (event.key === "Enter" && state.numberBuffer === null)
       : isInteractive(event.target) || scrolls(event.target, "Width") || scrolls(event.target, "Height");
     if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
         event.isComposing || taken) return;
@@ -168,7 +172,6 @@
       Home: () => goTo(0, "keyboard"),
       End: () => goTo(slides.length - 1, "keyboard"),
       r: () => reset("keyboard"),
-      R: () => reset("keyboard"),
     };
 
     const action = actions[event.key];
@@ -179,7 +182,7 @@
   };
 
   const isInteractive = (target) => target instanceof Element && Boolean(target.closest(
-    'a, button, label, input, textarea, select, summary, video, audio, [contenteditable]:not([contenteditable="false"]), [tabindex]:not([tabindex="-1"]), [role="button"], [role="link"], [role="textbox"], [role="slider"], [role="menu"], [role="tablist"]',
+    'a, button, label, input, textarea, select, summary, video, audio, [contenteditable]:not([contenteditable="false"]), [tabindex]:not(.deck-stage), .deck-controls, [role="button"], [role="link"], [role="textbox"], [role="slider"], [role="menu"], [role="tablist"]',
   ));
 
   // Whether the target lies in a box that scrolls that way, such as a wide table.

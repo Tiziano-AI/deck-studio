@@ -118,8 +118,9 @@ test("public navigation: numeric timers, native controls, hash and history stay 
   await page.waitForFunction(() => WebSlidesStudio.current() === 5);
   await page.goForward();
   await page.waitForFunction(() => WebSlidesStudio.current() === 6);
-  await page.evaluate(() => { location.hash = "invalid"; });
-  await page.waitForFunction(() => WebSlidesStudio.current() === 0 && location.hash === "#slide-1");
+  await page.evaluate(() => { location.hash = "nothing-by-this-name"; });
+  await page.waitForFunction(() => WebSlidesStudio.current() === 6 && location.hash === "#slide-7");
+  await page.keyboard.press("Home");
   await page.locator('.deck-button[data-action="next"]').focus();
   await page.waitForTimeout(1800);
   assert.equal(await page.locator(".deck-controls").evaluate((el) => getComputedStyle(el).opacity), "1");
@@ -161,6 +162,32 @@ test("a mouse click on the pill leaves the keyboard and a presenter's clicker wo
   await page.keyboard.press("End");
   assert.deepEqual(await ends(), ["next"]);
   assert.equal(await page.evaluate(() => document.activeElement.dataset.action), "prev", "the pressed button keeps its focus");
+  await page.keyboard.type("3");
+  await page.keyboard.press("Enter");
+  assert.equal(await current(), 2, "Enter ends a slide number before it presses the button");
+});
+
+test("what an author puts on a slide keeps its own keys and taps, and a link finds the slide that holds its target", async (t) => {
+  const { browser, url } = await fixture(t, { slides: [
+    '<a href="#note" style="position:absolute;top:0;left:900px;font-size:90px">Note</a>'
+      + '<div role="checkbox" aria-checked="false" tabindex="-1" style="position:absolute;top:300px;left:1500px;width:400px;height:300px">On</div>',
+    "<h1>Two</h1>", '<h1>Three</h1><p id="note" style="position:absolute;top:1000px">Where it comes from</p>'] });
+  const page = await browser.newPage({ viewport: { width: 195, height: 422 }, hasTouch: true, isMobile: true });
+  await page.goto(url);
+  const current = () => page.evaluate(() => WebSlidesStudio.current());
+  await page.getByRole("checkbox").tap();
+  await page.getByRole("checkbox").focus();
+  await page.keyboard.press("Space");
+  assert.equal(await current(), 0);
+  const pill = await page.locator(".deck-controls").boundingBox();
+  assert.ok(pill.x < 195 / 3 && pill.x + pill.width > 195 * 2 / 3, "on a narrow screen the pill reaches into both sides");
+  await page.touchscreen.tap(pill.x + pill.width - 3, pill.y + pill.height / 2);
+  assert.equal(await current(), 0, "a tap beside its buttons turns nothing");
+  const place = () => page.locator(".deck-stage").evaluate(stage => stage.getBoundingClientRect().toJSON());
+  const before = await place();
+  await page.getByRole("link", { name: "Note" }).tap();
+  await page.waitForFunction(() => WebSlidesStudio.current() === 2 && location.hash === "#slide-3");
+  assert.deepEqual(await place(), before, "the browser's own jump moves no slide");
 });
 
 test("a sideways swipe turns the page; a short, steep, two-finger or zoomed-in one doesn't, nor one that scrolls a table", async (t) => {
@@ -299,7 +326,7 @@ test("blocked and broken slides name the cause without retaining browser logs or
     [{ extra: '<script src="/runtime.js"></script>' }, /http_404_script: \/runtime\.js is not there/],
     [{ extra: '<img src="https://example.invalid/a.png?private=no-echo">' }, /csp_img-src/],
     [{ extra: '<iframe src="https://example.invalid/private"></iframe>' }, /csp_frame-src/],
-    [{ extra: '<img src="missing.png">' }, /http_404_image: missing\.png is not there/],
+    [{ extra: '<img src="no,_missing.png"><img src="other.png">' }, /http_404_image: (?:no,_missing|other)\.png is not there/],
     [{ script: 'setTimeout(() => { throw new Error("no-echo"); }, 100)' }, /page_javascript_error/],
     [{ script: 'document.querySelector(".deck-stage").addEventListener("webslides:slidechange", e => {if(e.detail.index===1)fetch("chart.json?private=no-echo").catch(()=>{})})' }, /csp_connect-src/],
     [{ count: 0 }, /no_slides/],
@@ -448,10 +475,11 @@ test("QA's warnings name what covers a text, which letters a font lacks and whic
       + '<p style="position:absolute;margin:0;left:100px;top:500px;font-size:40px">Behind a drawing</p><svg aria-label="Cover art" width="900" height="100" style="position:absolute;left:0;top:480px"><rect width="900" height="100" fill="#eee"/></svg>'
       + '<p style="margin:600px 0 0;font-size:18px">Small</p><p style="font-size:20px">Less small</p>',
     `<p style="font-size:24px">${"word ".repeat(181)}</p>`,
-    '<p style="font:40px Shown,Arial">April → May</p><p style="font:40px Shown">Up ↗</p><p style="font:40px Shown">平</p><p style="font:40px Arial">April → May</p><p style="font:40px sans-serif">June → 七月</p>',
+    '<p style="font:40px Shown,Arial">April → May</p><p style="font:40px Shown">Up ↗</p><svg width="200" height="60"><text y="50" style="font:40px Shown">Up 平</text></svg><p style="font:40px Arial">April → May</p><p style="font:40px sans-serif">June → 七月</p>',
   ], { "face.ttf": font });
   const loans = said.warnings.filter(warning => warning.startsWith("Slide 4: "));
-  assert.match(loans.join("\n"), /^Slide 4: Letters missing from the font Shown, drawn here in [^:]+: [↗ 平]+ in “(?:Up ↗|平)”/);
+  for (const loan of loans) assert.match(loan, /^Slide 4: Letters missing from the font Shown, drawn here in [^:]+: [↗ 平]+ in “Up [↗平]”/);
+  for (const letter of ["↗", "平"]) assert.ok(loans.some(loan => loan.includes(`${letter} in “`) || loan.includes(`${letter} 平 in “`)), letter);
   assert.doesNotMatch(loans.join("\n"), /April|June/);
   assert.deepEqual(said.warnings.filter(warning => !loans.includes(warning)), [
     "Slide 2: type under 24 px, the smallest 18 px: “Small”, and 1 more",

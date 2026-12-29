@@ -415,7 +415,8 @@ async function borrowedLetters(cdp, declared) {
   const lettersIn = async (nodeId, familyName) => {
     const { object } = await cdp.send("DOM.resolveNode", { nodeId });
     const { result: { objectId } } = await cdp.send("Runtime.callFunctionOn", { objectId: object.objectId, functionDeclaration: `function () {
-      const alone = document.createElement("span");
+      const drawing = this.parentElement.namespaceURI === "http://www.w3.org/2000/svg";
+      const alone = document.createElementNS(this.parentElement.namespaceURI, drawing ? "tspan" : "span");
       alone.style.cssText = "position:absolute;visibility:hidden";
       for (const letter of new Set(this.data.replace(/\\s/g, ""))) alone.append(document.createTextNode(letter));
       this.after(alone);

@@ -7,15 +7,19 @@ import re
 from pathlib import Path, PurePosixPath
 
 
-TEXT_EVIDENCE_SUFFIXES = {".css", ".html", ".js", ".mjs", ".json", ".md", ".svg", ".txt", ".xml", ".log", ".csv", ".jsonl", ".tsv"}
+TEXT_EVIDENCE_SUFFIXES = {".css", ".htm", ".html", ".js", ".mjs", ".json", ".md", ".svg", ".txt", ".xml", ".log", ".csv", ".jsonl", ".tsv"}
 IMAGE_EVIDENCE_SUFFIXES = {".png", ".jpg", ".jpeg", ".gif", ".webp"}
 SECRET_WORDS = ("DECKS_SITE_PASSWORD", "DECKS_SESSION_SECRET", "DECKS_MANAGEMENT_TOKEN",
                 "RAILWAY_TOKEN", "DATABASE_URL", "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "XAI_API_KEY")
 
 
+# A folder in somebody's home on macOS, Linux or Windows, but no web address such as github.com/users; a file URL; a secret.
+FORBIDDEN = re.compile(r"(?<![\w)\]}])/Users/|(?<![\w)\]}])/home/[\w.-]+/|\b[A-Za-z]:\\+Users\\|"
+                       rf"(?i:(?<![\w+.-])file:/|{'|'.join(SECRET_WORDS)})")
+
+
 def forbidden_text(text: str) -> str | None:
-    """A path into somebody's home or a file URL, but no address such as github.com/users; or a secret's name."""
-    found = re.search(rf"(?<![\w.-])/Users/|(?i:file://|{'|'.join(SECRET_WORDS)})", text)
+    found = FORBIDDEN.search(text)
     return found and found[0]
 
 
