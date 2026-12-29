@@ -59,7 +59,9 @@ export const chromium = { async launch({ executablePath, chromiumSandbox }) {
     "cjs/api.js": "exports.PDFDocument = { create: async () => ({ addPage() {}, async save() {} }) };\n",
   }],
   jszip: [{ main: "index.js" }, { "index.js": "module.exports = class { file() { return this; } async generateAsync() {} };\n" }],
-  pptxgenjs: [{ main: "index.js" }, { "index.js": "module.exports = class { addSlide() { return { addText() {} }; } async write() {} };\n" }],
+  fontverter: [{ main: "index.js" }, { "index.js": "exports.convert = async () => {};\n" }],
+  harfbuzzjs: [{ type: "module", main: "index.mjs" }, { "index.mjs": "await null;\nexport class Font {}\n" }], // no require can load it
+  "subset-font": [{ main: "index.js" }, { "index.js": "module.exports = async () => {};\n" }],
 };
 
 /** What npm ci writes for this lockfile. */

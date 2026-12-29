@@ -29,7 +29,8 @@ const help = `Usage: node setup_runtime.mjs --check | --install | --rebuild
 --check    Verify every lockfile package in this package's node_modules at its
            locked version and no other, start its Chrome for Testing
            ${browserVersion} with the sandbox on, render an in-memory screenshot,
-           and create in-memory PDF and PPTX files. Changes nothing.
+           create an in-memory PDF and ZIP file, and load the libraries
+           that prepare fonts for PowerPoint. Changes nothing.
            Native render QA separately needs LibreOffice and Poppler; check those
            with python3 scripts/render_pptx.py --check.
 --install  If that check says runtime_missing or runtime_outdated, install the

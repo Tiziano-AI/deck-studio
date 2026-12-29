@@ -21,11 +21,14 @@ const failure = (reason, message) => Object.assign(new Error(message), { reason 
 /** An unclassified error is the host's: stop for diagnosis, never "missing". */
 export const asResult = ({ reason = "package_invalid", message, next, signal }) => ({ ready: false, package: packageRoot, reason, error: message, next, signal });
 
-// Each library that writes a deliverable makes a small one in memory. One line per library.
+// Each library that writes a deliverable makes a small one in memory. The three that prepare a
+// deck's fonts for PowerPoint would need a font for that: they are only loaded.
 const libraryProbes = {
   "pdf-lib": async ({ PDFDocument }) => { const pdf = await PDFDocument.create(); pdf.addPage([1920, 1080]); await pdf.save(); },
   jszip: (JSZip) => new JSZip().file("probe.txt", "ready").generateAsync({ type: "nodebuffer" }),
-  pptxgenjs: (PptxGenJS) => { const deck = new PptxGenJS(); deck.addSlide().addText("Ready", { x: 1, y: 1, w: 8, h: 1 }); return deck.write({ outputType: "nodebuffer" }); },
+  fontverter: null,
+  harfbuzzjs: null,
+  "subset-font": null,
 };
 
 export function requireSupportedNode(version = process.versions.node) {
@@ -185,10 +188,13 @@ async function inspectRuntime({ manifest, lock }, prepared) {
   const chromium = await probeBrowser(prepared);
   const probes = prepared ? { chromium: "present, not started" } : { chromium: "rendered", sandbox: "on" };
   for (const [name, probe] of Object.entries(libraryProbes)) {
-    try { await probe(require(name)); } catch (error) {
+    try {
+      const library = await import(name);
+      await probe?.(library.default ?? library);
+    } catch (error) {
       throw failure(missingModuleReason(error) ?? "probe_failed", `${name} probe failed: ${error.message}`);
     }
-    probes[name] = "created";
+    probes[name] = probe ? "created" : "loaded";
   }
   return { package: packageRoot, versions, chromium, probes };
 }
