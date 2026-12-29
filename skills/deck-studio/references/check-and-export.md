@@ -53,7 +53,7 @@ resolves to a Playwright browser. If you can't, say in the review that nobody ha
 used the deck. It is ready when all of this is true:
 
 - It says what the source says. Nothing was dropped, strengthened or turned
-  around, and what the person locked is intact.
+  around, no slide contradicts another, and what the person locked is intact.
 - Read in order, the headlines carry the argument to someone who has only the
   slides.
 - Every slide shows its point first. Nothing is cut, covered or colliding, and

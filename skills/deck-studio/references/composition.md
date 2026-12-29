@@ -27,7 +27,8 @@ and lettering, and let the slide be plainer.
 ## Density and type size
 
 A speaker-led slide can reveal one idea at a time and leave explanation to
-speech. A reading slide needs the claim and its evidence together, and the
+speech. The moment a talk turns on gets a slide to itself, with the one thing the
+speaker needs to tell it. A reading slide needs the claim and its evidence together, and the
 implication when the reader would not draw it. High density can be excellent if
 the hierarchy and reading order stay clear; a sparse slide fails a costly
 decision when the evidence is missing.

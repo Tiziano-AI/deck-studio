@@ -122,8 +122,9 @@ traction.
 
 Decide what would satisfy this audience's real skepticism. An enterprise buyer
 may need implementation risk and references; an investor, growth economics; a
-board, variance, causes and a decision. More citations do not replace the
-evidence they need. Check facts that change at their own source before treating
+board, variance, causes and a decision. When the recommended option costs more,
+show both totals side by side and complete, with everything only that choice
+adds. More citations do not replace the evidence they need. Check facts that change at their own source before treating
 them as current. When proof is missing, say so in the working source and weaken
 the claim; don't invent data to fill a layout.
 
