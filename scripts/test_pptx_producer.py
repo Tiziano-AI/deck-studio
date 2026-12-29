@@ -562,7 +562,8 @@ class NativeProducerIntegrationTests(unittest.TestCase):
             self.assertEqual([words(title), words(item), words(number)], [["Ł", "ód", "ź"], ["\u200b", "ód"], ["12.1"]])
             self.assertEqual({face for _, face, _ in title}, {f["typeface"] for f in report["fonts"]["embedded"]})
             self.assertEqual([face for _, face, _ in item], [face for _, face, _ in title[:2]])
-            self.assertEqual({c for f in report["fonts"]["embedded"] for c in f.get("missingGlyphs") or ()}, {"\u2713"})
+            lacking = {c for f in report["fonts"]["embedded"] for c in f.get("missingGlyphs") or ()}
+            self.assertEqual(lacking - set("简体"), {"\u2713"})  # A computer without a Chinese font lacks those too.
             self.assertNotIn("lacks", json.dumps(report["slides"][0]))
         with self.subTest("letters from a font of the computer name it, and lone symbols stay with their text"):
             title, mark, mixed, chinese = lines[1]
