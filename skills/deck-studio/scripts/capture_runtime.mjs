@@ -94,7 +94,9 @@ export async function prepareDeck(page, url, checkErrors) {
     return api.total() === slides ? slides : "slide_count_mismatch";
   });
   if (typeof count !== "number") throw new Error(count);
-  await page.addStyleTag({ content: ".deck-controls { display: none !important; }" });
+  // Playwright's own caret hiding restyles every form field at each screenshot, and the repaint keeps changing a
+  // few pixels, so a slide with a form would never settle.
+  await page.addStyleTag({ content: ".deck-controls { display: none !important; } * { caret-color: transparent !important; }" });
   return count;
 }
 
@@ -129,7 +131,7 @@ export async function captureSlide(page, index, reason, checkErrors, slideCount)
   while (Date.now() < deadline) {
     checkErrors();
     await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-    const frame = await page.screenshot({ type: "png", fullPage: false, caret: "hide" });
+    const frame = await page.screenshot({ type: "png", fullPage: false, caret: "initial" });
     matches = previous?.equals(frame) ? matches + 1 : 0;
     if (matches >= 2) {
       checkErrors();

@@ -344,6 +344,16 @@ test("shared capture waits for slow images and final transition frames; binds in
   }
 });
 
+test("a slide with form fields settles like any other", async (t) => {
+  // The faults show on a later slide only, where a checkbox repaints next to a rounded field.
+  const { report } = await renderQa(t, ["<h1>Cover</h1>", `<style>.slide{padding:64px 80px;font:24px/1.4 Arial}
+    input[type=text],textarea{width:100%;font:24px Arial;padding:11px 14px;border:1.5px solid #cbd5e1;border-radius:10px;background:#f8fafc}
+    .row{margin:18px 0}.row input{width:20px;height:20px}</style><h2>Tenant</h2><div style="width:1080px;padding:32px 38px">
+    <input type="text" value="Nordic Freight"><div class="row"><label><input type="checkbox" checked> Enforce sign-on</label></div>
+    <textarea rows="2">198.51.100.0/24</textarea></div>`]);
+  assert.deepEqual([report.ok, report.errors], [true, []]);
+});
+
 test("one capture contract binds QA and PDF; caught fetch invalidates both without exposing URLs", async t => {
   const root = await files(t, { local: true, count: 2 });
   const proof = join(root, "proof");
