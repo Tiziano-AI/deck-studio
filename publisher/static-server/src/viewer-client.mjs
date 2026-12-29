@@ -43,7 +43,7 @@ function integrateControls(child) {
   // Existing releases predate icon links. Keep the shared pill's geometry,
   // focus reveal and touch access without changing its auto-hide mechanism.
   const style = child.document.createElement('style');
-  style.textContent = '.deck-controls .deck-button{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;text-decoration:none;vertical-align:middle}.deck-controls svg{flex:none}.deck-controls{bottom:calc(22px + env(safe-area-inset-bottom))}@media(pointer:coarse){.deck-controls .deck-button{min-width:44px;height:44px}}';
+  style.textContent = '.deck-controls .deck-button{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;text-decoration:none;vertical-align:middle}.deck-controls svg{flex:none}.deck-controls{bottom:calc(22px + env(safe-area-inset-bottom));flex-wrap:wrap;justify-content:center;width:max-content;max-width:calc(100vw - 16px);border-radius:26px}@media(pointer:coarse){.deck-controls .deck-button{min-width:44px;height:44px}}';
   child.document.head.append(style);
   child.addEventListener('keydown', event => {
     if (event.defaultPrevented || event.repeat || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.key.toLowerCase() !== 'b') return;
@@ -129,5 +129,10 @@ if (frame) {
   window.addEventListener('popstate', restoreSlide);
 }
 
-// Signing out closes a private deck in every tab. A new key or an expired session leaves a talk alone.
-onSessionChange(visit => { if (visit === 'out') location.reload(); });
+// Signing out closes a private deck in every tab, and so does a new key that doesn't open it.
+// An expired session, or a server that can't be reached, leaves a talk alone.
+onSessionChange(async visit => {
+  if (!visit) return;
+  const answer = visit === 'out' ? null : await fetch(location.pathname, { method: 'HEAD' }).catch(() => ({}));
+  if (!answer || [401, 403].includes(answer.status)) location.reload();
+});

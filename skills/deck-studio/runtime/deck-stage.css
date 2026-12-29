@@ -79,10 +79,14 @@ body[data-web-slides-studio] {
   bottom: calc(22px + env(safe-area-inset-bottom));
   z-index: 1000;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: center;
   gap: 4px;
+  width: max-content;
+  max-width: calc(100vw - 16px);
   padding: 4px;
-  border-radius: 999px;
+  border-radius: 26px;
   background: rgba(0, 0, 0, 0.72);
   color: #fff;
   font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;

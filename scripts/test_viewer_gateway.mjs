@@ -218,6 +218,12 @@ test("hosted viewers enhance the existing pill without reducing the viewport or 
   const touchHome = touchFrame.getByRole("link", { name: "Back to public decks (B)", exact: true });
   const hitTarget = await touchHome.boundingBox();
   assert.ok(hitTarget.width >= 44 && hitTarget.height >= 44, "the home icon has a usable touch target");
+  // A phone zoomed to 200% has half the width.
+  await touchPage.setViewportSize({ width: 195, height: 422 });
+  await touchPage.touchscreen.tap(97, 100);
+  await pillShown(touchFrame, true);
+  const edges = await touchFrame.locator(".deck-controls > *").evaluateAll(all => all.map(one => one.getBoundingClientRect().toJSON()));
+  assert.ok(edges.length > 4 && edges.every(box => box.left >= 0 && box.right <= 195 && box.top >= 0 && box.bottom <= 422), JSON.stringify(edges));
   await touchHome.tap();
   await touchPage.waitForURL(`${f.base}/`);
   await touchContext.close();
@@ -313,7 +319,7 @@ test("a visitor gets from the empty public gallery into a private deck by typing
 
     // A key for several opens the collection to choose from.
     await page.getByRole("link", { name: "Change key", exact: true }).click();
-    await page.getByText("You’re in One deck. A new key takes its place.", { exact: true }).waitFor();
+    await page.getByText("You’re in One deck. A new key takes its place and closes any open deck it doesn’t open.", { exact: true }).waitFor();
     await enter(team.secret, "Use this key");
     await page.waitForURL(`${f.base}/collection`);
     assert.equal(await page.getByRole("heading", { name: "Two decks", exact: true }).count(), 1);
@@ -347,7 +353,9 @@ test("a visitor's tabs agree after a sign-out, a new key and a download, and Bac
   await selected(f, "talk");
   await selected(f, "other");
   const team = (await f.api("keys", { label: "Team", scope: "collection" })).json.data;
+  const one = (await f.api("keys", { label: "One", scope: "collection" })).json.data;
   for (const deck of ["talk", "other"]) await f.api(`decks/${deck}/grant`, { key_id: team.key_id });
+  await f.api("decks/other/grant", { key_id: one.key_id });
   const browser = await launchBrowser();
   t.after(() => browser.close());
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, acceptDownloads: true });
@@ -359,8 +367,8 @@ test("a visitor's tabs agree after a sign-out, a new key and a download, and Bac
     return page;
   };
   const shows = (page, heading) => page.getByRole("heading", { name: heading, exact: true, level: 1 }).waitFor();
-  const enter = async (page, button) => {
-    await page.getByLabel("Your access key", { exact: true }).fill(team.secret);
+  const enter = async (page, button, secret = team.secret) => {
+    await page.getByLabel("Your access key", { exact: true }).fill(secret);
     await page.getByRole("button", { name: button, exact: true }).click();
   };
 
@@ -417,6 +425,24 @@ test("a visitor's tabs agree after a sign-out, a new key and a download, and Bac
   await list.getByRole("link", { name: "Open your collection", exact: true }).click();
   await shows(list, "Team");
   assert.deepEqual(files, ["talk.pptx"], "neither a reload nor leaving fetches the file again");
+
+  // A new key closes the open deck it doesn't open and leaves the other one on its slide. A check that fails closes nothing.
+  const other = await tab("/decks/other/r1/#slide-3");
+  await currentSlide(other, 3);
+  await other.evaluate(() => { window.sameTalk = true; });
+  const checked = request => request.method() === "HEAD";
+  await talk.route("**/decks/talk/r1/", route => checked(route.request()) ? route.abort() : route.continue());
+  const answers = [talk.waitForEvent("requestfailed", checked), other.waitForEvent("response", answer => checked(answer.request()))];
+  await list.goto(`${f.base}/login`);
+  await enter(list, "Use this key", one.secret);
+  assert.equal((await Promise.all(answers))[1].status(), 200);
+  await currentSlide(talk, 2);
+  await talk.unrouteAll();
+  await talk.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await shows(talk, "Open this deck.");
+  await talk.getByText("The key you used opens One, but not this deck.").waitFor();
+  await currentSlide(other, 3);
+  assert.equal(await other.evaluate(() => window.sameTalk), true, "a talk the new key opens is never interrupted");
   assert.deepEqual(errors, []);
   await context.close();
 });

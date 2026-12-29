@@ -90,7 +90,7 @@ test('the key page says which key is in use and why another is needed', () => {
   const refused = renderLogin({ returnTo: '/decks/a/r1/', authenticated: true, label, refused: true });
   assert.match(refused, /The key you used opens Mill &lt;Road&gt;, but not this deck\./);
   assert.match(refused, /class="public-link" href="\/collection">Open your collection/);
-  assert.match(renderLogin({ authenticated: true, label }), /You’re in Mill &lt;Road&gt;\. A new key takes its place\..*Use this key/s);
+  assert.match(renderLogin({ authenticated: true, label }), /You’re in Mill &lt;Road&gt;\. A new key takes its place and closes any open deck it doesn’t open\..*Use this key/s);
   assert.match(renderLogin({ returnTo: '/decks/a/r1/' }), /The person who shared this deck has the key\./);
 });
 
