@@ -102,19 +102,25 @@ typeface, a table or label that broke, something in front that belongs behind. A
 word can move to the next line, because PowerPoint spaces letters a little
 differently; that matters only where the slide suffers from it. A good picture
 doesn't prove the file is editable, so also check that text is text and tables are
-tables: `native.slides` in the command's report counts both. Repair the HTML, not the PowerPoint, so the three files keep saying the
-same thing.
+tables: `objects` under each slide of the export's report counts both. Repair the HTML,
+not the PowerPoint, so the three files keep saying the same thing.
 
 LibreOffice is only a stand-in, and it draws some things worse than PowerPoint
 does. If you can open the file in PowerPoint, look at every slide there too. If the
 person will work in it, also change a sentence in a copy, save it and reopen it. If
 you can't, say that nobody has opened it in PowerPoint.
 
-Two things behave differently from slides made by hand; tell whoever will edit them.
-A highlight within a line, and a colored or thick line through words, are shapes of
-their own: they stay where they are when the words around them change. And words that
-only just fitted keep their line breaks, so a longer sentence there runs on until
-somebody makes the box wider and turns on wrapping.
+Some things behave differently from slides made by hand; tell whoever will edit them:
+
+- A highlight within a line, and a colored or thick line through words, are shapes of
+  their own: they stay where they are when the words around them change.
+- Words that only just fitted keep their line breaks, so a longer sentence there runs on
+  until somebody makes the box wider and turns on wrapping.
+- A date, logo or page number that repeats is an object of its own on every slide, not
+  part of a master, so it is changed on each.
+- The box, words and icons of a card can be separate objects: select them all before
+  moving one. If somebody will move cards often, give each `role="group"` and
+  `isolation: isolate` in the HTML, and it becomes one group.
 
 ## Typefaces
 

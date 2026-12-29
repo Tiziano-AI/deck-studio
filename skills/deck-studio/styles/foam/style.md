@@ -5,7 +5,7 @@ A lesson is a sheet of foam with something cut out of it, and the hole asks the 
 **Wonderful for** lessons, training, budgets, rotas, schedules, fractions, grammar, rules with exceptions: anything where something is missing, left over, too long or exactly right. **Wrong for** grief, lay-offs and any subject where the missing piece is a person; for photographs, maps and brand films; for a talk that has no question in it.
 
 ## Start
-In `deck.html` keep the styles above `/* 1 */` and both scripts, and replace the slides. Nothing is a picture except the grain of the foam: a script at the end of the page cuts every hole and piece from its own width, height and words. For each slide, decide first what is missing. If nothing is, set plain type on a sheet. Text with the class `at` never wraps: break it with `<br>`.
+In `deck.html` keep the styles above `/* 1 */` and both scripts, and replace the slides. In the HTML nothing is a picture except the grain of the foam: a script at the end of the page cuts every hole and piece from its own width, height and words. For each slide, decide first what is missing. If nothing is, set plain type on a sheet. Text with the class `at` never wraps: break it with `<br>`.
 
 ```html
 <section class="slide sky" id="s1" data-title="Which bottle fits?">

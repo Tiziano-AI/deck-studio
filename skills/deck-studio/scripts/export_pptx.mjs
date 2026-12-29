@@ -342,6 +342,10 @@ async function fontsDrawn(cdp, page, drawn, notes) {
     selector: ".slide.active[data-ds-pptx-type], .slide.active [data-ds-pptx-type]",
   });
   for (const [i, nodeId] of nodeIds.entries()) {
+    const key = JSON.stringify(wanted[i].font);
+    // Nobody has typed into an empty table cell yet. Which font Chrome would use there is asked for later.
+    if (wanted[i].blank && !drawn.has(key))
+      drawn.set(key, { glyphCount: 0, isCustomFont: false, chars: new Set(), strings: new Set(), lacking: [] });
     // Parent counts can include a longer run in a different typeface.
     let ids = [nodeId];
     if (wanted[i].mixed && wanted[i].chars.trim()) {
@@ -351,7 +355,6 @@ async function fontsDrawn(cdp, page, drawn, notes) {
     }
     const fonts = [];
     for (const id of ids) fonts.push(...(await cdp.send("CSS.getPlatformFontsForNode", { nodeId: id })).fonts);
-    const key = JSON.stringify(wanted[i].font);
     const [main, ...others] = fonts.sort((a, b) => b.isCustomFont - a.isCustomFont || b.glyphCount - a.glyphCount);
     if (!main || !wanted[i].chars.trim()) continue;
     const previous = drawn.get(key);
@@ -396,7 +399,8 @@ async function sortCharacters(cdp, page, drawn) {
         await ask(codes.slice(half));
       } else for (const code of codes) used.by.set(code, [...sources][0]);
     };
-    await ask([...used.chars].sort((a, b) => a - b));
+    await ask(used.chars.size ? [...used.chars].sort((a, b) => a - b) : [48]);
+    if (!used.familyName) Object.assign(used, { familyName: used.by.get(48), isCustomFont: !used.by.get(48) });
   }
 }
 

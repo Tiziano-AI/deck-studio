@@ -1017,10 +1017,7 @@
       };
       const full = lines.filter((line) => line.chars.length);
       const one = full.length === 1;
-      let align =
-        { center: "ctr", "-webkit-center": "ctr", left: "l", right: "r", end: rtl ? "l" : "r", justify: "just" }[
-          s.textAlign
-        ] ?? (rtl ? "r" : "l");
+      let align = alignOf(s);
       if (svg) align = { middle: "ctr", end: "r" }[s.textAnchor] ?? "l";
       else if (one && /flex|grid/.test(s.display)) {
         // centered by its container rather than by text-align
@@ -1122,6 +1119,33 @@
         ...bars,
       ];
     }
+  }
+
+  const alignOf = ({ textAlign, direction }) => {
+    const [start, end] = direction === "rtl" ? ["r", "l"] : ["l", "r"];
+    return { center: "ctr", "-webkit-center": "ctr", left: "l", right: "r", end, justify: "just" }[textAlign] ?? start;
+  };
+
+  // What somebody will type into an empty table cell should look like the rest of the table.
+  function blankText(cell, s) {
+    const { run, leading, height, descent } = runOf(cell, 1);
+    const r = box(cell);
+    const [top, right, bottom, left] = ["Top", "Right", "Bottom", "Left"].map((side) =>
+      px(s[`border${side}Width`]) + px(s[`padding${side}`]));
+    // PowerPoint would make a thin row taller. Beside other text a line fits as it does there.
+    const beside = [...cell.parentElement.cells].some((c) => c.textContent.trim());
+    if (r.h < leading + (beside ? 0 : 3)) return null;
+    const sides = { left: r.x + left, right: r.x + r.w - right, top: r.y, bottom: r.y + r.h };
+    const align = alignOf(s);
+    const over = { middle: (r.h - leading) / 2, bottom: r.h - bottom - leading }[s.verticalAlign] ?? top;
+    const base = r.y + over + (leading + height) / 2 - descent;
+    return {
+      paragraphs: [{
+        element: describe(cell), rtl: s.direction === "rtl" || undefined, runs: [{ ...run, text: "" }], align,
+        sizes: [run.size], base, last: base, ascent: height - descent, descent, leading, left: 0,
+      }],
+      sides, x: align === "r" ? sides.right : sides.left, y: base - run.size, w: 0, h: run.size, least: 0, most: Infinity,
+    };
   }
 
   // Stacked paragraphs that share their edges are one text box, as a person would have typed them.
@@ -2053,7 +2077,7 @@
               a.most = Math.min(a.most, b.most);
               return Object.assign(a, union([a, b]));
             })
-          : null;
+          : !lift && !empty && !cell.textContent.trim() ? blankText(cell, cs) : null;
       const bounds = { x: xs[column], y: ys[row], w: xs[column + columns] - xs[column], h: ys[row + rows] - ys[row] };
       return {
         row,
@@ -2075,8 +2099,8 @@
       const left = grid.filter((cell) => cell.column + cell.columns === i);
       const right = grid.filter((cell) => cell.column === i);
       if (left.some((c) => c.right || c.fill) || right.some((c) => c.left || c.fill)) continue;
-      const lo = Math.max(xs[i - 1] + 1, ...left.filter((c) => c.text).map(({ text: t }) => t.x + t.w * 1.02 + 1));
-      const hi = Math.min(xs[i + 1] - 1, ...right.filter((c) => c.text).map(({ text: t }) => t.x - t.w * 0.02 - 1));
+      const lo = Math.max(xs[i - 1] + 1, ...left.filter((c) => c.text?.w).map(({ text: t }) => t.x + t.w * 1.02 + 1));
+      const hi = Math.min(xs[i + 1] - 1, ...right.filter((c) => c.text?.w).map(({ text: t }) => t.x - t.w * 0.02 - 1));
       if (lo <= hi) xs[i] = Math.min(hi, Math.max(lo, xs[i]));
     }
     for (const cell of grid) {
@@ -2193,9 +2217,16 @@
     if (!unit || places > 15) return fallback("The hidden table has no values");
     const quote = (s) => s ? `"${s.replaceAll('"', '""')}"` : "";
     const format = quote(unit[0]) + (grouped ? "#,##0" : "0") + (places ? `.${"0".repeat(places)}` : "") + quote(unit[1]);
-    // A cell that differs from its table, or names a color itself, asks for that color.
-    const plain = getComputedStyle(data).color;
-    const tint = (cell) => cell.style.color || getComputedStyle(cell).color !== plain ? color(getComputedStyle(cell).color) : null;
+    // A cell asks for a color by naming one itself or by differing from its part of the table.
+    const paper = behindOf(data).hex;
+    const tint = (cell) => {
+      const hue = getComputedStyle(cell).color;
+      if (!cell.style.color && hue === getComputedStyle(cell.closest("thead,tbody,tfoot")).color) return null;
+      const asked = color(hue);
+      if (asked && [0, 2, 4].every((i) => Math.abs(parseInt(asked.hex.slice(i, i + 2), 16) - parseInt(paper.slice(i, i + 2), 16)) < 24))
+        note(el, `“${says(cell)}” in the color of the background`, "Nobody sees it in PowerPoint's chart: give its heading cell in the hidden table the color it has in the drawing");
+      return asked;
+    };
     const caption = el.querySelector(":scope > figcaption");
     const es = getComputedStyle(el);
     const [top, right, bottom, left] = ["Top", "Right", "Bottom", "Left"].map((side) => px(es[`border${side}Width`]) + px(es[`padding${side}`]));
@@ -2264,7 +2295,7 @@
         alt: altOf(el),
         run,
         direct,
-        paper: behindOf(data).hex,
+        paper,
         series: rows[0].slice(1).map((head, i) => ({
           name: says(head),
           color: tint(head),
@@ -3193,6 +3224,7 @@
         text: describe(el),
         mixed: words.trim() && deeper,
         markOnly: !words.trim() && deeper,
+        blank: el.matches("td,th") && !el.textContent.trim(),
       };
     });
   // These characters in this font and nothing else, for Chrome to say which typeface draws them.

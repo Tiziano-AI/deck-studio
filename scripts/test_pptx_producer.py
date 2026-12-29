@@ -1069,13 +1069,19 @@ class NativeProducerIntegrationTests(unittest.TestCase):
             "ink": """<h1 style="position:absolute;left:60px;top:60px;margin:0">Covered</h1>
                 <div><div style="position:absolute;left:60px;top:60px;width:400px;height:80px;background:gold;mix-blend-mode:multiply"></div></div>""",
             "letters": '<p style="font-family:Normal">Go \u2197 up</p>',
+            "blank": """<table style="border-collapse:collapse;width:700px;font:30px Normal;text-align:right"><thead><tr style="color:white;background:navy"><th>Item</th><th></th></tr></thead>
+                <tr><td>Calls</td><td style="font-size:32px"></td></tr><tr><td colspan="2" style="padding:0;height:6px"></td></tr></table>""",
+            "spill": """<table style="table-layout:fixed;width:600px;border-spacing:0;font:30px Normal"><tr><td style="width:100px;padding:0;white-space:nowrap">A line that runs on</td><td></td></tr></table>""",
+            "heads": "".join(f"""<figure data-chart="column" style="margin:0;width:500px;height:300px"><svg width="500" height="300"></svg>
+                <table hidden><thead style="color:white"><tr><th>Plan</th><th style="{own}">Old</th></tr></thead><tr><td>First</td><td>10</td></tr></table></figure>"""
+                for own in ("", "color:white")),
         }
         target, report = self.convert("around", "".join(f'<section class="slide" style="background:white">{body}</section>' for body in cases.values()))
         ns = inspection.NS
         notes = {name: json.dumps(slide["notes"]) for name, slide in zip(cases, report["slides"])}
         with zipfile.ZipFile(target) as deck:
             slides = {name: ET.fromstring(deck.read(f"ppt/slides/slide{i}.xml")) for i, name in enumerate(cases, 1)}
-            plot, many = (ET.fromstring(deck.read(f"ppt/charts/chart{i}.xml")) for i in (1, 2))
+            plot, many, inherited, unseen = (ET.fromstring(deck.read(f"ppt/charts/chart{i}.xml")) for i in (1, 2, 3, 4))
             colors = colors_in(deck)
 
         def saying(name, word, tag="p:sp"):
@@ -1132,6 +1138,21 @@ class NativeProducerIntegrationTests(unittest.TestCase):
         with self.subTest("a line runs through every block that flows"):
             struck = {r.findtext("a:t", namespaces=ns): r.find("a:rPr", ns).get("strike") for r in slides["strike"].iterfind(".//a:r", ns)}
             self.assertEqual([struck["Gone"], struck["Stays"]], ["sngStrike", None])
+        with self.subTest("what someone types into an empty cell looks like the rest, and a thin row stays thin"):
+            ends = [cell.find(".//a:endParaRPr", ns) for cell in slides["blank"].iterfind(".//a:tc", ns)]
+            sizes = [end.get("sz") for end in ends]
+            self.assertEqual(sizes, ["1500", "1500", "1500", "1600", "100", "100"])
+            self.assertEqual([colors(ends[1]), ends[1].get("b")], [["FFFFFF"], "1"])
+            self.assertEqual(ends[3].find("a:latin", ns).get("typeface"), ends[2].find("a:latin", ns).get("typeface"))
+            self.assertEqual([p.get("algn") for p in slides["blank"].iterfind(".//a:pPr", ns)], ["r"] * 4)
+        with self.subTest("an empty cell leaves its room to a line that runs over it"):
+            self.assertGreater(int(slides["spill"].find(".//a:gridCol", ns).get("w")), 200 * 6350)
+            self.assertEqual([end.get("sz") for end in slides["spill"].iterfind(".//a:endParaRPr", ns)], ["1500", "1500"])
+        with self.subTest("a chart takes the color a heading asks for, not one it inherits, and names one nobody can see"):
+            self.assertNotIn("FFFFFF", colors(inherited.find(".//c:ser/c:spPr", ns)))
+            self.assertEqual(colors(unseen.find(".//c:ser/c:spPr", ns)), ["FFFFFF"])
+            [hidden] = [note for note in report["slides"][list(cases).index("heads")]["notes"] if "color of the background" in note["what"]]
+            self.assertEqual([hidden["what"], len(hidden["elements"])], ["“Old” in the color of the background", 1])
         with self.subTest("words in the paint of what they stand in stay visible"):
             fade = colors(saying("lettering", "Fade").find(".//a:rPr/a:gradFill", ns))
             self.assertEqual(fade[0], "FF0000")
