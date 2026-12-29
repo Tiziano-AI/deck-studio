@@ -27,8 +27,6 @@ and moving parts, of which only the last state remains.
 A number after an element, such as `(input 3)`, counts that kind of element on
 the slide in HTML order. Check prices, signs and punctuation where reading
 directions meet, and the space between labels where another font stands in.
-Double rules on a table are separate lines. If you move or resize the table in
-PowerPoint, move the lines with it.
 
 The command also draws the finished file again in the browser and compares it with
 the page. Whatever an audience would see differently, for whatever reason, becomes a

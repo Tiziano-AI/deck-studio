@@ -392,17 +392,14 @@ function slideBody(s, deck) {
         <c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" r:id="${deck.chart(item)}"/>
         </a:graphicData></a:graphic></p:graphicFrame>
       `;
-    if (item.kind === "table") {
-      const rules = new Map();
+    if (item.kind === "table")
       return xml`
         <p:graphicFrame><p:nvGraphicFramePr>${identity(name("Table"), { ...item, words: true })}
         <p:cNvGraphicFramePr><a:graphicFrameLocks noGrp="1"/></p:cNvGraphicFramePr><p:nvPr/>
         </p:nvGraphicFramePr>${place(item, "p:xfrm")}<a:graphic>
         <a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table">
-        ${tableXml(item, words, fill, look, rules)}</a:graphicData></a:graphic></p:graphicFrame>
-        ${[...rules.values()].map(write).join("")}
+        ${tableXml(item, words, fill, look)}</a:graphicData></a:graphic></p:graphicFrame>
       `;
-    }
     const text = item.kind === "text" ? item : item.text;
     const seated = text && words(text, item.kind === "text" ? null : inner(item));
     if (seated && !seated.fits)
@@ -725,7 +722,7 @@ function paragraphs(text, { look, nameOf, click, lang }, cell) {
     .join("");
 }
 
-function tableXml(table, words, fill, look, rules) {
+function tableXml(table, words, fill, look) {
   // A merged cell still has a physical cell in every row and column. Office
   // paints each segment of the perimeter from the cell it actually touches.
   const at = table.rows.map(() => []);
@@ -801,25 +798,9 @@ function tableXml(table, words, fill, look, rules) {
       inset[3] = Math.min(inset[3], room - inset[1]);
     }
     const [l, t, r, b] = inset.map(emu);
-    const borders = ["left", "right", "top", "bottom"].map((side) => {
-      const line = edge(cell, side);
-      const tag = `a:ln${side[0].toUpperCase()}`;
-      if (line?.dash !== "double") return lineXml(line, look, tag);
-      // Office ignores compound pens on table edges. Draw the winning
-      // border once per physical segment, including across merged cells.
-      if (cell[side] || neighbor(cell, side)?.dash === "double") {
-        const horizontal = side === "top" || side === "bottom";
-        const i = row + (side === "bottom");
-        const j = column + (side === "right");
-        rules.set(`${i}:${j}:${horizontal}`, {
-          kind: "shape", preset: "line", line,
-          x: table.columns.slice(0, j).reduce((a, b) => a + b, table.x),
-          y: table.rows.slice(0, i).reduce((a, b) => a + b, table.y),
-          w: horizontal ? table.columns[column] : 0, h: horizontal ? 0 : table.rows[row],
-        });
-      }
-      return lineXml(null, look, tag);
-    });
+    const borders = ["left", "right", "top", "bottom"].map((side) =>
+      lineXml(edge(cell, side), look, `a:ln${side[0].toUpperCase()}`),
+    );
     return xml`
       <a:tc${attrs(cell.spans)}>
       ${seated ? `<a:txBody><a:bodyPr/><a:lstStyle/>${seated.xml}</a:txBody>` : empty}
