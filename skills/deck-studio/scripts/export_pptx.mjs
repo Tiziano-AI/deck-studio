@@ -7,6 +7,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { parseArgs, promisify } from "node:util";
 import { captureDeck, DESKTOP, safeError } from "./capture_runtime.mjs";
 import { isSealed, replaceFile, seal } from "./proof_identity.mjs";
+import { compare, record, view } from "./pptx/compare.mjs";
 import { embedFont, officeName, openFont, restyled } from "./pptx/fonts.mjs";
 import { writeDeck } from "./pptx/pptx.mjs";
 
@@ -67,6 +68,7 @@ async function run() {
     try {
       await writeFile(candidate, bytes, { flag: "wx" });
       await checkWords(candidate, deck.slides, report);
+      await checkLook(deck, bytes, report);
       if (!report.errors.length) {
         const current = await destination(target);
         if (current?.ino !== prior?.ino || current?.dev !== prior?.dev || current?.ctimeNs !== prior?.ctimeNs)
@@ -111,6 +113,18 @@ async function checkWords(file, slides, report) {
   }
 }
 
+// Name what an audience would see differently, whatever the cause. The file itself is finished by now: if it cannot be
+// drawn again, the report says so and the export stands.
+async function checkLook({ views }, bytes, report) {
+  try {
+    for (const [i, seen] of (await compare(views, bytes)).entries()) record(report.slides[i].notes, seen);
+    report.compared = true;
+  } catch (error) {
+    console.error(`Not compared with the page: ${error.message}`); // in full; a report carries no paths
+    Object.assign(report, { compared: false, whyNotCompared: safeError(error) });
+  }
+}
+
 // Images and fonts have already loaded as such. Read through the same local server
 // (and byte checks), not a page fetch, which the audience policy forbids.
 async function asset(page, address) {
@@ -127,6 +141,7 @@ async function readDeck(path) {
     const media = new Map();
     const pictures = new Map();
     const slides = [];
+    const views = [];
     await page.evaluate(await readFile(new URL("pptx/page.js", import.meta.url), "utf8"));
     const cdp = await page.context().newCDPSession(page);
     await cdp.send("DOM.enable");
@@ -148,7 +163,7 @@ async function readDeck(path) {
     for (let index = 0; index < total; index++) {
       stop.signal.throwIfAborted();
       current = index + 1;
-      await screenshotAt(index);
+      views.push(await view(page, await screenshotAt(index)));
       const paint = await snapshot(cdp, index);
       const slide = await page.evaluate(({ i, paint }) => readSlide(i, paint), { i: index, paint });
       if (slide.error) throw new Error(slide.error);
@@ -185,6 +200,7 @@ async function readDeck(path) {
       title: await page.title(),
       lang: await page.evaluate(() => document.documentElement.lang || "en"),
       slides,
+      views,
       media,
       faces,
       drawn,
