@@ -836,6 +836,7 @@ test("the key page follows its address and the other tabs, and says when nothing
   assert.equal(await second.evaluate(() => sessionStorage.getItem("left")), "password:");
   // After a sign-out it is gone before the next page is asked for, which may never come.
   await second.goto(`${f.base}/login`);
+  await second.evaluate(() => sessionStorage.removeItem("left"));
   await watch(second, "beforeunload");
   await second.getByLabel("Your access key", { exact: true }).fill(one.secret);
   await second.getByRole("button", { name: "Show key", exact: true }).click();
