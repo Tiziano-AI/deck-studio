@@ -508,15 +508,22 @@ test("QA checks bare slide text, visible labels and the fitted stage", async t =
       '<div aria-hidden="true"><span style="font-size:10px">Decoration</span></div><b data-decorative style="font-size:8px">•</b>',
     '<style>.deck-stage:has(.active .narrow){width:1800px}</style><i class="narrow"></i>',
     '<style>.slide:has(.shift){left:10px}</style><i class="shift"></i>',
-    '<script>document.querySelector(".deck-stage").addEventListener("webslides:slidechange",e=>{if(e.detail.index===4)e.target.dataset.scale="Infinity"})</script>',
+    '<svg viewBox="0 0 100 50" width="1600" height="800"><text x="5" y="20" font-size="3">Large in its drawing</text>' +
+      '<foreignObject x="5" y="30" width="90" height="10"><p style="margin:0;font-size:2px">Large on a panel</p></foreignObject></svg>',
+    '<svg viewBox="0 0 4000 2000" width="800" height="400"><text x="50" y="500" font-size="40">Small in <tspan>its drawing</tspan></text>' +
+      '<text x="50" y="100" font-size="20" transform="rotate(20) scale(8)">Clear</text></svg>',
+    '<script>document.querySelector(".deck-stage").addEventListener("webslides:slidechange",e=>{if(e.detail.index===6)e.target.dataset.scale="Infinity"})</script>',
   ]);
-  const [bare, labels, narrow, shift, infinite] = report.viewports[0].slides.map(slide => slide.probe);
+  const [bare, labels, narrow, shift, enlarged, shrunk, infinite] = report.viewports[0].slides.map(slide => slide.probe);
   assert.deepEqual(bare.hardFailures, ["hard_microtype"]);
   assert.equal(bare.smallFontElements[0].tag, "section");
   assert.equal(labels.minFontPx, 16);
   assert.deepEqual(labels.hardFailures, []);
   assert.deepEqual(labels.smallFontWarnings.map(row => row.text), ["First warning", "Last warning"]);
   for (const probe of [narrow, shift, infinite]) assert.deepEqual(probe.hardFailures, ["stage_not_fitted"]);
+  assert.deepEqual([enlarged.hardFailures, enlarged.minFontPx, enlarged.smallFontWarnings], [[], 32, []]);
+  assert.deepEqual([shrunk.hardFailures, shrunk.smallFontWarnings], [["hard_microtype"], []]);
+  assert.deepEqual(shrunk.smallFontElements.map(row => [row.text, row.fontSizePx]), [["Small in its drawing", 8], ["its drawing", 8]]);
 });
 
 test("a runtime loaded before its slides explains where the script belongs", async t => {

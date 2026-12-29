@@ -94,6 +94,13 @@ async function inspectPage(page, index, slideCount) {
       return Math.abs(miss) <= 2 * scale ? scale : null;
     }
 
+    // How many pixels one unit of a drawing takes on the slide: a viewBox or a transform makes its type larger
+    // or smaller than its font size says. 1 for text outside a drawing.
+    function drawnScale(element) {
+      const matrix = (element instanceof SVGElement ? element : element.closest("foreignObject"))?.getScreenCTM?.();
+      return matrix ? Math.sqrt(Math.abs(matrix.a * matrix.d - matrix.b * matrix.c)) : 1;
+    }
+
     // The rendered lines of an element's own text. Across a line a text rect spans the font's ascent and
     // descent; a line gives it only its line-height, so where an upright element sets tighter leading the
     // overhang shared with the neighbouring line is trimmed, though never below half the font size, which
@@ -321,7 +328,7 @@ async function inspectPage(page, index, slideCount) {
         }
 
         if (text?.lines.some(line => area(line) > 0)) {
-          const fontSize = Number.parseFloat(style.fontSize);
+          const fontSize = Number((Number.parseFloat(style.fontSize) * drawnScale(element)).toFixed(2));
           if (Number.isFinite(fontSize) && !element.closest('[aria-hidden="true" i], [data-decorative]')) {
             minFontPx = minFontPx === null ? fontSize : Math.min(minFontPx, fontSize);
             if (fontSize < HARD_MIN_FONT_PX) {

@@ -43,8 +43,9 @@ this audience.
 ## Look
 
 The report can't tell whether a slide is good, and it only judges what the
-browser can measure for certain. It does not judge rotated text, text in SVG,
-text over a gradient or a photograph, list markers, text made by `::before` and
+browser can measure for certain. It does not judge contrast, how large text
+scaled by a CSS transform appears, whether rotated text runs out of its box or
+something half transparent hides it, list markers, text made by `::before` and
 `::after`, or what is inside an image or a canvas. Those are yours to see.
 
 Open every screenshot at full size; the contact sheet is only for rhythm. Then
@@ -128,6 +129,6 @@ look again, delete the record and write a new one. The same command without `--b
 gallery's library refuses a deck without it. If the person wanted fewer than
 three formats, there is nothing to bind: say in your answer what you looked at.
 
-An optional `"evidence"` lists more files under `proof/`, as text (UTF-8) or PNG,
-JPEG, GIF or WebP. Keep paths, secrets and private screens out of the record and
+An optional `"evidence"` lists more files under `proof/`: PNG, JPEG, GIF or
+WebP, or UTF-8 text such as `.txt`, `.md`, `.json`, `.csv` or `.log`. Keep paths, secrets and private screens out of the record and
 its evidence: a published deck keeps them.
