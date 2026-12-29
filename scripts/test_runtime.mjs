@@ -408,6 +408,11 @@ test("QA counts each visible text once and reports only real text overlaps", asy
   const { slides } = report.viewports[0];
   const [nested, wrapped, padded, overlapping, tight, verticalTight, vertical, rotated, dense, scaledTight, scaledOverlapping, rotatedShort, unseen] = slides.map(slide => slide.probe);
   assert.equal(nested.textWords, 66);
+  // The command's own summary names them, so nobody has to dig for a collision.
+  assert.ok(report.warnings.includes("Slide 4: “Overlapping headline” and “Second block on top” overlap"));
+  assert.ok(report.warnings.some((warning) => /^Slide 9: 200 words/.test(warning)));
+  assert.deepEqual(report.warnings.filter((warning) => /^Slide 1:/.test(warning)), ["Slide 1: type under 24 px, the smallest 16 px: “word1 word2 word3 word4 word5 word6 word7 word8 word9 word10…”"]);
+  assert.deepEqual(report.warnings.filter((warning) => /^Slide (2|3|5|6|10|13):/.test(warning)), []);
   assert.equal(nested.textChars, counted.length);
   assert.deepEqual(nested.densityWarnings, []);
   assert.equal(dense.textWords, 200);

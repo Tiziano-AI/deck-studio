@@ -390,6 +390,18 @@ async function inspectPage(page, index, slideCount) {
   }, { index, slideCount, ...DESKTOP });
 }
 
+// What the command prints: an agent that reads only the summary must not take a collision for silence.
+function sayWarnings({ index, probe }) {
+  const quote = ({ text, tag }) => (text ? `“${text.length > 60 ? `${text.slice(0, 60)}…` : text}”` : `<${tag}>`);
+  const small = probe.smallFontWarnings.toSorted((a, b) => a.fontSizePx - b.fontSizePx)[0];
+  return [
+    ...(small ? [`type under 24 px, the smallest ${small.fontSizePx} px: ${quote(small)}`] : []),
+    ...probe.overlapWarnings.map(({ a, b }) => `${quote(a)} and ${quote(b)} overlap`),
+    ...probe.coveredTextWarnings.map(({ element, coveredBy }) => `${quote(element)} is covered by ${quote(coveredBy)}`),
+    ...probe.densityWarnings.map(({ textWords, textChars }) => `${textWords} words, ${textChars} characters`),
+  ].map((warning) => `Slide ${index}: ${warning}`);
+}
+
 function buildContactSheet(slides) {
   const cards = slides.map(({ ok, index, screenshot, probe }) => {
     const failures = probe.hardFailures.join(", ") || "none";
@@ -470,6 +482,8 @@ async function run() {
         slides.push({ index: index + 1, ok: !probe.hardFailures.length, screenshot, screenshotBytes, probe });
       }
     });
+    const unloaded = new Set(slides.flatMap(({ probe }) => probe.fontWarnings.map(({ family, weight, style }) => `Font ${family} ${weight} ${style} did not load`)));
+    report.warnings.push(...slides.flatMap(sayWarnings), ...unloaded);
     report.errors = [];
     report.ok = slides.every(slide => slide.ok);
   } catch (error) {
