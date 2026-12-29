@@ -47,6 +47,8 @@ const cases = {
     (xml) => xml.replace("</p:spTree>", covering(200, 490, 400, 110, "FFFFFF")), [/cut off/, /“09”/]],
   "a card three pixels to the right": [`<div style="${card};background:#14213d;color:white">Hardly moved</div>`,
     (xml) => xml.replace(/<a:off x="(\d+)"/g, (_, x) => `<a:off x="${+x + 3 * 6350}"`), null],
+  "large letters close above a line, hung a little askew": ['<div style="position:absolute;left:200px;top:300px;font:800 132px/.85 Arial">2026<div style="font:800 42px/1 Arial">14 MAGGIO</div></div>',
+    (xml) => xml.replace(/<a:xfrm><a:off x="(\d+)" y="(\d+)"/g, (_, x, y) => `<a:xfrm rot="60000"><a:off x="${x}" y="${+y + 5 * 6350}"`), null],
   "something the check does not know": ['<p style="position:absolute;left:200px;top:300px;font-size:40px">Plain words</p>',
     (xml) => xml.replace("</p:spTree>", `${covering(1500, 900, 10, 10, "FFFFFF").replace("</p:spPr>", "<a:effectLst><a:glow/></a:effectLst></p:spPr>")}`), [/Not compared: glow/]],
 };

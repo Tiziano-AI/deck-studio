@@ -192,10 +192,9 @@ export function look(selector) {
     // The line box says little about the letters in it: fonts differ in the room they claim above and below.
     for (const piece of pieces.filter((one) => one.ink)) {
       const { actualBoundingBoxAscent: above, actualBoundingBoxDescent: below } = piece.ink;
-      if (Math.abs(piece.h - ((up + down) * size) / 100) < 2) { // it stands upright
-        const base = piece.y + (piece.h * up) / (up + down);
-        [piece.y, piece.h] = [base - (above * size) / 100, Math.max(2, ((above + below) * size) / 100)];
-      }
+      const slope = piece.h - ((up + down) * size) / 100; // what a little tilt adds to its height
+      if (slope > -2 && slope < 0.4 * piece.h)
+        [piece.y, piece.h] = [piece.y + ((up - above) * size) / 100, Math.max(2, ((above + below) * size) / 100 + slope)];
       piece.shown = piece.signs.sort((a, b) => a[0] - b[0]).map(([, c]) => c).join("");
       delete piece.ink;
       delete piece.signs;
