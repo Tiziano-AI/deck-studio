@@ -303,9 +303,11 @@ test("only the gallery's own pages sign a visitor in or out, and a new key ends 
   assert.equal((await f.request("/collection", { cookie: switched.cookie })).status, 401);
   assert.equal((await f.login(north.secret, { returnTo: "//evil.test" })).headers.get("location"), "/collection");
   // An address no deck can have is still only an address: the key counts and the page says there's nothing there.
-  const nowhere = await f.login(north.secret, { returnTo: "/decks/my.deck/r1/deck.pdf" });
-  assert.equal(nowhere.headers.get("location"), "/decks/my.deck/r1/deck.pdf");
-  assert.equal((await f.request("/collection", { cookie: nowhere.cookie })).status, 200);
+  for (const id of ["my.deck", "-deck", "d".repeat(129)]) {
+    const nowhere = await f.login(north.secret, { returnTo: `/decks/${id}/r1/deck.pdf` });
+    assert.equal(nowhere.headers.get("location"), `/decks/${id}/r1/deck.pdf`);
+    assert.equal((await f.request("/collection", { cookie: nowhere.cookie })).status, 200);
+  }
   assert.equal((await f.request("/api/v1/keys", { headers: { authorization: `Bearer ${f.managementToken}`, origin: f.base } })).status, 401);
 });
 

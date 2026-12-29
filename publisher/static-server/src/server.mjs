@@ -199,7 +199,7 @@ export function createGateway({ libraryRoot, policyPath, managementToken, origin
 
   /** Whether this is a deck's PDF or PowerPoint and the key opens it. */
   function opensFile(target, session) {
-    const [, deckId, releaseId] = /^\/decks\/([A-Za-z0-9_-]+)\/([^/]+)\/deck\.(?:pdf|pptx)$/.exec(target) ?? [];
+    const [, deckId, releaseId] = /^\/decks\/([A-Za-z0-9][A-Za-z0-9_-]{0,127})\/([^/]+)\/deck\.(?:pdf|pptx)$/.exec(target) ?? [];
     const deck = deckId && session ? policy.deck(deckId) : null;
     return deck !== null && deck.release_id === releaseId && policy.canRead(deck, session);
   }
