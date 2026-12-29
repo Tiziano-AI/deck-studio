@@ -76,7 +76,8 @@ before(async () => {
     <p style="position:absolute;left:200px;top:400px;font-size:40px">Was <s style="text-decoration-color:#e0a800">CANCELLED</s>, now on<sup>1</sup></p>
     <p style="position:absolute;left:200px;top:500px;font-size:40px">Ward مرحبا بكم open, שלום too</p>`);
   // Numbers that keep their order between Arabic words, and an arrowhead wider than its gradient line
-  slides.push('<p dir="rtl" lang="ar" style="position:absolute;left:200px;top:300px;font-size:40px">نمو <bdi dir="ltr">+18.5%</bdi> على مدار 24/7، SpO₂ &lt; 94%</p>');
+  slides.push('<p dir="rtl" lang="ar" style="position:absolute;left:200px;top:300px;font-size:40px">نمو <bdi dir="ltr">+18.5%</bdi> على مدار 24/7، SpO₂ &lt; 94%</p>' +
+    '<p dir="ltr" lang="ar" style="position:absolute;left:200px;top:400px;font-size:40px">B-407 (عائلي)</p>');
   slides.push(`<svg style="position:absolute;left:200px;top:300px" width="600" height="300"><defs><linearGradient id="fade"><stop stop-color="#14213d"/><stop offset="1" stop-color="#e76f51"/></linearGradient>
     <marker id="head" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 1L10 5L0 9z" fill="#c1121f"/></marker></defs>
     <path d="M20 40C200 40 200 200 400 200" fill="none" stroke="url(#fade)" stroke-width="6" marker-end="url(#head)"/></svg>`);
