@@ -522,6 +522,8 @@ test("the key page follows its address and the other tabs, and says when nothing
     [{ status: 401, json: { message: "Unauthorized" } }, "This site isn’t answering."],
     [{ status: 401, json: { ok: false, error: { code: "proxy", message: "Proxy login required" } } }, "This site isn’t answering."],
     [{ status: 429, json: [] }, "This site isn’t answering."],
+    [{ status: 503, json: { ok: false, error: { code: "busy", message: { retry: 60 } } } }, "This site isn’t answering."],
+    [{ status: 500, json: { ok: false, data: { location: "/portal" } } }, "This site isn’t answering."],
     [{ status: 200, json: { ok: true } }, "This site isn’t answering."],
     [{ status: 302, headers: { location: "/healthz" } }, "This site isn’t answering."],
     [{ status: 429, json: { ok: false, error: { code: "busy", message: "Wait a minute." } } }, "Wait a minute."],
@@ -534,6 +536,7 @@ test("the key page follows its address and the other tabs, and says when nothing
   }
   await enter(first, "half a key");
   await alert(first, "That key doesn't work.");
+  assert.equal(await field.getAttribute("aria-invalid"), "true");
   // The answer about a mistyped key comes after the right one has taken its place.
   let release;
   const held = new Promise(resolve => { release = resolve; });
@@ -542,7 +545,7 @@ test("the key page follows its address and the other tabs, and says when nothing
   await field.fill(team.secret);
   release();
   await first.locator("form:not([data-asking])").waitFor();
-  assert.deepEqual([await field.inputValue(), await first.getByRole("alert").count()], [team.secret, 0]);
+  assert.deepEqual([await field.inputValue(), await field.getAttribute("aria-invalid"), await first.getByRole("alert").count()], [team.secret, null, 0]);
   await field.fill("");
   await first.unrouteAll();
 
@@ -563,7 +566,8 @@ test("the key page follows its address and the other tabs, and says when nothing
   const signOut = second.getByRole("button", { name: "Sign out", exact: true });
   const status = async () => (await context.request.get(`${f.base}/collection`)).status();
   for (const reply of [{ status: 503, contentType: "text/html", body: "" }, { status: 302, headers: { location: "/healthz" } },
-    { status: 200, json: { ok: true, data: { location: "https://elsewhere.invalid/signed-out" } } }]) {
+    { status: 200, json: { ok: true, data: { location: "https://elsewhere.invalid/signed-out" } } },
+    { status: 401, json: { ok: false, error: { code: "key_refused", message: "Proxy login required" } } }]) {
     await second.route("**/logout", route => route.fulfill(reply));
     await signOut.click();
     await alert(second, unsure);
@@ -626,7 +630,81 @@ test("the key page follows its address and the other tabs, and says when nothing
   await second.getByRole("heading", { name: "Your collection.", exact: true }).waitFor();
   broken = "";
 
-  // Somebody signs out while two other windows are still loading.
+  // Whatever way on an answer names, it stays on this site.
+  for (const [to, name] of [["//elsewhere.invalid/", "This page can't be opened."], ["https://elsewhere.invalid/", "Your collection."]]) {
+    await second.goto(`${f.base}/login`);
+    await enter(second, team.secret);
+    await second.getByRole("heading", { name: "Team", exact: true }).waitFor();
+    await second.route("**/logout", async route => route.fulfill({ response: await route.fetch(), json: { ok: true, data: { location: to } } }));
+    await signOut.click();
+    await second.getByRole("heading", { name, exact: true }).waitFor();
+    assert.equal(new URL(second.url()).origin, f.base);
+    await second.unrouteAll();
+  }
+
+  // The cookie runs out while the key is on its way, and nothing comes back.
+  await enter(second, team.secret);
+  await second.getByRole("heading", { name: "Team", exact: true }).waitFor();
+  await second.goto(`${f.base}/login`);
+  await second.route("**/login", async route => { await context.clearCookies({ name: "decks_visit" }); await route.abort(); });
+  await enter(second, one.secret);
+  await alert(second, "This site isn’t answering.");
+  await second.unrouteAll();
+  await enter(second, team.secret);
+  await second.getByRole("heading", { name: "Team", exact: true }).waitFor();
+
+  // Something on the way answers for a deck: that says nothing about the key, and the window asks again.
+  await currentSlide(first, 3);
+  await first.route("**/decks/talk/r1/", route => route.request().method() === "HEAD"
+    ? route.fulfill({ status: 302, headers: { location: "/healthz" } }) : route.continue());
+  await second.goto(`${f.base}/login`);
+  const redirected = first.waitForRequest(request => request.method() === "HEAD");
+  await enter(second, one.secret);
+  await redirected;
+  await second.waitForURL("**/decks/other/r1/");
+  await first.unrouteAll();
+  await first.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await first.getByText("The key you used opens One, but not this deck.").waitFor();
+
+  // Two keys in quick succession: the answer about the first one comes last, and no longer counts.
+  await second.goto(`${f.base}/login`);
+  await enter(second, team.secret);
+  await currentSlide(first, 3);
+  await first.evaluate(() => { window.same = true; });
+  let late;
+  const answered = new Promise(resolve => { late = resolve; });
+  let heads = 0;
+  await first.route("**/decks/talk/r1/", async route => {
+    if (route.request().method() !== "HEAD" || heads++) { await route.continue(); return; }
+    const response = await route.fetch();
+    await answered;
+    await route.fulfill({ response });
+  });
+  for (const [key, path] of [[one, "/decks/other/r1/"], [team, "/collection"]]) {
+    await second.goto(`${f.base}/login`);
+    const asks = first.waitForRequest(request => request.method() === "HEAD");
+    await enter(second, key.secret);
+    await asks;
+    await second.waitForURL(`${f.base}${path}`);
+  }
+  const last = first.waitForResponse(response => response.status() === 403);
+  late();
+  await last;
+  await first.waitForTimeout(200);
+  assert.equal(await first.evaluate(() => window.same), true, "the talk goes on");
+  await first.unrouteAll();
+
+  // A download leaves its page behind, so a window that waits for a file's key goes on to the page that offers the file.
+  await second.goto(`${f.base}/collection`);
+  await signOut.click();
+  await second.waitForURL(`${f.base}/?signed_out`);
+  await first.goto(`${f.base}/decks/talk/r1/deck.pptx`);
+  await second.goto(`${f.base}/login`);
+  await enter(second, team.secret);
+  await first.getByRole("heading", { name: "Your PowerPoint file is ready.", exact: true }).waitFor();
+  await first.goto(`${f.base}/decks/talk/r1/#slide-3`);
+
+  // While two other windows are still loading, somebody signs out and the next person signs in.
   const third = await context.newPage();
   await second.goto(`${f.base}/login`);
   await enter(second, team.secret);
@@ -642,9 +720,12 @@ test("the key page follows its address and the other tabs, and says when nothing
   }
   await signOut.click();
   await second.waitForURL(`${f.base}/?signed_out`);
+  await second.goto(`${f.base}/login`);
+  await enter(second, one.secret);
+  await second.waitForURL("**/decks/other/r1/");
   go();
-  await first.getByRole("heading", { name: "Open this deck.", exact: true }).waitFor();
-  await third.getByRole("heading", { name: "Your collection.", exact: true }).waitFor();
+  await first.getByText("The key you used opens One, but not this deck.").waitFor();
+  await third.getByRole("heading", { name: "One", exact: true }).waitFor();
   await first.unrouteAll();
   await third.close();
 

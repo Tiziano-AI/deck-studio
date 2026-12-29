@@ -1,4 +1,4 @@
-import { onSessionChange } from './session.mjs';
+import { onSessionChange, visit } from './session.mjs';
 
 const frame = document.querySelector('[data-deck-frame]');
 const slideHash = value => /^#slide-[1-9]\d*$/.test(value) ? value : '';
@@ -131,12 +131,12 @@ if (frame) {
 // Signing out closes a private deck in every tab, and so does a new key that doesn't open it.
 // An expired session, or a server that can't be reached, leaves a talk alone. So does either change in a public deck.
 const isPublic = frame?.hasAttribute('data-public');
-onSessionChange(async visit => {
-  if (!visit) return;
-  if (visit === 'out' && !isPublic) { location.reload(); return; }
-  const { status } = await fetch(location.pathname, { method: 'HEAD', signal: AbortSignal.timeout(15000) }).catch(() => ({}));
-  if (status === 200) return;
+onSessionChange(async now => {
+  if (!now) return;
+  if (now === 'out' && !isPublic) { location.reload(); return; }
+  const { status } = await fetch(location.pathname, { method: 'HEAD', redirect: 'error', signal: AbortSignal.timeout(15000) }).catch(() => ({}));
+  if (status === 200 || visit() !== now) return; // A later change asks for itself.
   // 404: a newer release has taken this one's place, so nobody can say whether the key would open it.
   if ([401, 403].includes(status) || (status === 404 && !isPublic)) { location.reload(); return; }
   return false;
-}, !isPublic);
+});

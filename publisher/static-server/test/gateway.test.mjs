@@ -246,6 +246,9 @@ test("sessions and policy persist through restart; missing/corrupt policy never 
   titles((await f.request("/collection", { cookie: session.cookie })).text, ["beta", "gamma"], ["alpha"]);
   renameSync(f.policyPath, `${f.policyPath}.held`);
   assert.equal((await f.request("/")).status, 503);
+  writeFileSync(`${f.policyPath}.held`, "not a sqlite policy");
+  // A page that didn't name the visit would load itself again and again.
+  assert.match((await f.request("/", { cookie: `${session.cookie}; decks_visit=0123456789ab`, headers: { accept: "text/html" } })).text, /data-visit="0123456789ab"/);
   assert.equal((await f.request("/decks/alpha/r1/deck.pdf")).status, 503);
   await f.stop();
   assert.throws(() => createGateway({ libraryRoot: f.libraryRoot, policyPath: f.policyPath, managementToken: f.managementToken }), /Policy is missing/);

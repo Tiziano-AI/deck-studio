@@ -63,31 +63,33 @@ async function submit(event) {
   const before = visit();
   wait(form);
   document.querySelector('[role="alert"]')?.remove();
+  if (key) key.ariaInvalid = null;
   const answer = await fetch(form.action, { method: 'POST', headers: { accept: 'application/json' }, body, redirect: 'error', signal: AbortSignal.timeout(15000) })
     .then(response => response.json()).catch(() => null);
   // Anything on the way can answer, and an answer can break off. What the server did shows in its cookie.
   const now = visit();
-  if (form === keyForm ? ![before, 'out'].includes(now) : now === 'out') {
+  const next = answer?.ok === true && /^\//.test(answer.data?.location) && new URL(location.origin + answer.data.location);
+  if (form === keyForm ? !['', before, 'out'].includes(now) : now === 'out') {
     // The other windows close what they show even if the way on is lost from here.
     announce();
     if (form === keyForm) forgetKey();
-    if (!answer?.data?.location) { showSession(); return; }
-    const next = new URL(answer.data.location, location.href);
+    if (!next) { showSession(); return; }
     if (form === keyForm) next.hash = location.hash; // The key opens the slide this address names now.
     if (next.href === location.href) location.reload();
     else location.assign(next);
     return;
   }
   wait(null);
-  const refusal = ['key_refused', 'busy'].includes(answer?.error?.code) ? answer.error : null;
-  const wrong = refusal?.code === 'key_refused';
+  const { code, message: reason } = (form === keyForm && answer?.error) || {};
+  const refusal = ['key_refused', 'busy'].includes(code) && typeof reason === 'string' && reason;
+  const wrong = refusal && code === 'key_refused';
   if (wrong && key.value !== body.get('key')) return; // Another key stands there by now, and nobody has checked that one.
   const message = document.createElement('p');
   message.setAttribute('role', 'alert');
   if (form === keyForm) {
     message.className = 'error';
     message.id = 'key-error';
-    message.textContent = refusal?.message ?? (answer?.data?.location
+    message.textContent = refusal || (next
       ? 'Your browser didn’t keep this site’s cookie, so your key can’t open anything. Allow cookies here and try again.'
       : 'This site isn’t answering. Look at your connection and try again.');
     form.querySelector('.keybox').after(message);
@@ -140,11 +142,12 @@ if (file && performance.getEntriesByType('navigation')[0]?.type === 'navigate') 
 /** Load this page again as whoever is signed in now. */
 function showSession() {
   // At /login itself this page may be the answer to a key, and reloading it would send that key again.
-  if (location.pathname === '/login' && !location.search) {
+  // At a file's address, reloading would fetch the file and leave this page as it is.
+  if (location.pathname === '/login' ? !location.search : keyForm && /\.\w+$/.test(location.pathname)) {
     location.replace(`/login?return_to=${encodeURIComponent(keyForm?.elements.return_to.value ?? '')}${location.hash}`);
   } else location.reload();
 }
 onSessionChange(() => {
   if (asking || key?.value) return false; // This page is about to leave, or someone is typing and the form still works.
   showSession();
-}, Boolean(document.querySelector('form[action="/logout"]')));
+});

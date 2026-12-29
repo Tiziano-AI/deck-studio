@@ -31,7 +31,8 @@ function cookie(value, production, clear = false) {
   return [`${COOKIE_NAME}=${value}`, "Path=/", "HttpOnly", "SameSite=Lax", `Max-Age=${clear ? 0 : 43200}`, ...(production ? ["Secure"] : [])].join("; ");
 }
 
-/** Read by src/session.mjs: open tabs notice a sign-in or sign-out by a changed value. It grants nothing. */
+/** Read by src/session.mjs: open tabs notice a sign-in or sign-out by a changed value. It grants nothing.
+    Each page also names the one it was made for. */
 function visitCookie(value, production) {
   return [`decks_visit=${value}`, "Path=/", "SameSite=Lax", "Max-Age=43200", ...(production ? ["Secure"] : [])].join("; ");
 }
@@ -167,7 +168,7 @@ export function createGateway({ libraryRoot, policyPath, managementToken, origin
       // No request targets, credential bodies, SQL errors or raw secrets enter logs/results.
       if (readsPages(request)) {
         const [title, text] = PROBLEMS[status] ?? ["That didn't work.", "Go back and try again."];
-        let reader = { site: siteInfo };
+        let reader = { visit: cookies(request).get("decks_visit"), site: siteInfo };
         try { reader = readerOf(viewer(request)); } catch { /* Without a policy there is no session to show. */ }
         html(response, status, renderProblem({ ...reader, title, text })); return;
       }
@@ -185,8 +186,9 @@ export function createGateway({ libraryRoot, policyPath, managementToken, origin
     return typeof authorization === "string" && authorization.startsWith("Bearer ") && equal(authorization.slice(7), managementToken);
   }
   function viewer(request) {
-    const value = cookies(request).get(COOKIE_NAME);
-    return { value, session: policy.session(value) };
+    const sent = cookies(request);
+    const value = sent.get(COOKIE_NAME);
+    return { value, session: policy.session(value), visit: sent.get("decks_visit") };
   }
   /** What keeps other sites from signing a visitor in or out: every browser names the page a form was sent from. */
   function sameOrigin(request) {
@@ -194,8 +196,8 @@ export function createGateway({ libraryRoot, policyPath, managementToken, origin
       throw new GatewayError("forbidden", "A same-origin browser submission is required.", 403);
     }
   }
-  function readerOf({ session }) {
-    return { authenticated: Boolean(session), label: session?.label ?? "", site: siteInfo };
+  function readerOf({ session, visit }) {
+    return { authenticated: Boolean(session), label: session?.label ?? "", visit, site: siteInfo };
   }
   /** Sends a visitor on after a sign-in or sign-out: a page's own script gets the address, a plain form the page. */
   function sendOn(request, response, location, cookies) {
@@ -405,8 +407,8 @@ export function createGateway({ libraryRoot, policyPath, managementToken, origin
           return;
         }
         const query = new URL(request.url, actualOrigin()).searchParams;
-        const page = renderViewer({ deck: entry, isPublic: deck.is_public, authenticated: reader.authenticated,
-          returnTo: query.get("return_to"), site: siteInfo });
+        const page = renderViewer({ deck: entry, isPublic: deck.is_public, ...reader,
+          returnTo: query.get("return_to") });
         html(response, 200, request.method === "HEAD" ? "" : page); return;
       }
       stream(response, library.openArtifact(deckId, releaseId, path), request.method === "HEAD", { "content-security-policy": DECK_CSP }); return;

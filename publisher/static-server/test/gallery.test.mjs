@@ -10,7 +10,7 @@ const deck = {
 
 test('the public entrance links to the actual deck, PDF and cover', () => {
   const page = renderGallery({ decks: [deck] });
-  assert.match(page, /<html lang="en" data-brand="neutral">/);
+  assert.match(page, /<html lang="en" data-brand="neutral" data-visit="">/);
   assert.match(page, /<h1 id="gallery-title">Public decks\.<\/h1>/);
   assert.match(page, /href="\/decks\/sample\/release\/\?return_to=%2F"/);
   assert.match(page, /href="\/decks\/sample\/release\/deck.pdf"/);

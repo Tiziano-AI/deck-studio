@@ -38,7 +38,7 @@ function returnPath(value) {
   return value === '/' || value === '/collection' ? value : resourcePath(value) ?? '';
 }
 
-function shell({ site = {}, authenticated = false, page, title, body }) {
+function shell({ site = {}, authenticated = false, visit = '', page, title, body }) {
   const name = typeof site.title === 'string' && site.title.trim() ? site.title.trim() : 'Decks';
   const branded = site.brand === 'smoothoperator';
   const titleText = `${title} · ${name}`;
@@ -52,7 +52,7 @@ function shell({ site = {}, authenticated = false, page, title, body }) {
     ? `<form action="/logout" method="post" class="logout"><button class="nav-link" type="submit">Sign out</button></form>`
     : '';
   return `<!doctype html>
-<html lang="en" data-brand="${branded ? 'smoothoperator' : 'neutral'}">
+<html lang="en" data-brand="${branded ? 'smoothoperator' : 'neutral'}" data-visit="${escapeHtml(visit)}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -123,7 +123,7 @@ export function renderFile({ href, ...reader }) {
   return shell({ ...reader, page: 'file', title, body });
 }
 
-export function renderGallery({ decks = [], collection = null, authenticated = false, label = '', site = {}, unavailable = false, signedOut = false } = {}) {
+export function renderGallery({ decks = [], collection = null, authenticated = false, label = '', visit, site = {}, unavailable = false, signedOut = false } = {}) {
   const keyed = collection !== null;
   const name = typeof collection === 'string' ? collection.trim() : '';
   const title = keyed ? name || 'Your collection' : 'Public decks';
@@ -144,11 +144,11 @@ export function renderGallery({ decks = [], collection = null, authenticated = f
     <div class="tools"><span class="collection"><span class="dot" aria-hidden="true"></span>${keyed ? 'Private collection' : 'Open to everyone'}</span>${layoutControls}</div>
     ${selected.length ? `<ul class="cards" data-deck-gallery>${selected.map((deck, index) => deckCard(deck, index, keyed)).join('')}</ul>` : `<div class="empty-state">${empty}</div>`}
   </section>`;
-  return shell({ site, authenticated, page: keyed ? 'collection' : 'public', title, body });
+  return shell({ site, authenticated, visit, page: keyed ? 'collection' : 'public', title, body });
 }
 
 /** `refused`: the visitor's own key works, but not for this deck. */
-export function renderLogin({ authenticated = false, label = '', site = {}, error = '', refused = false, returnTo = '' } = {}) {
+export function renderLogin({ authenticated = false, label = '', visit, site = {}, error = '', refused = false, returnTo = '' } = {}) {
   const hasTarget = Boolean(resourcePath(returnTo));
   const title = hasTarget ? 'Open this deck.' : authenticated ? 'Change your key.' : 'Your collection.';
   const current = label || 'your collection';
@@ -172,5 +172,5 @@ export function renderLogin({ authenticated = false, label = '', site = {}, erro
     <div class="art" aria-hidden="true"><div class="stack"><div class="sheet one"></div><div class="sheet two"></div><div class="sheet three"><span class="abstract">decks<span>.</span></span><span class="rule"></span></div></div></div>
   </section>`;
   // A screen reader starts with the title.
-  return shell({ site, authenticated, page: 'login', title: `${error ? 'Error: ' : ''}${title.slice(0, -1)}`, body });
+  return shell({ site, authenticated, visit, page: 'login', title: `${error ? 'Error: ' : ''}${title.slice(0, -1)}`, body });
 }

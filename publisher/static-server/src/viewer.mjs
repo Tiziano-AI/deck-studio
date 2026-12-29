@@ -1,14 +1,14 @@
 import { escapeHtml } from './gallery.mjs';
 
 /** Hosted context belongs to the gateway, never to immutable slide bytes. */
-export function renderViewer({ deck, isPublic = false, authenticated = false, returnTo = '', site = {} }) {
+export function renderViewer({ deck, isPublic = false, authenticated = false, visit = '', returnTo = '', site = {} }) {
   const destination = ['/', '/collection'].includes(returnTo) ? returnTo : authenticated ? '/collection' : '/';
   const label = destination === '/collection' ? 'Back to collection' : 'Back to public decks';
   const title = escapeHtml(deck.title || 'Untitled deck');
   const source = escapeHtml(`${deck.html}deck.html`);
   const all = deck.slide_count > 1 ? `all ${deck.slide_count} slides` : 'the slide';
   return `<!doctype html>
-<html lang="en">
+<html lang="en" data-visit="${escapeHtml(visit)}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
