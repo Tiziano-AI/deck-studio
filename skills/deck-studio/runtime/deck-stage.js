@@ -251,6 +251,12 @@
     const free = event.touches.length === 1 && !isInteractive(event.target) && !scrolls(event.target, "Width");
     swipeStart = free ? { x: touch.clientX, y: touch.clientY } : null;
   }, { passive: true });
+  // Chrome on a touchscreen would answer the same finger by going Back, out of the deck.
+  document.addEventListener("touchmove", (event) => {
+    const [touch] = event.touches;
+    if (swipeStart && event.cancelable && !zoomedIn() &&
+        Math.abs(touch.clientX - swipeStart.x) > Math.abs(touch.clientY - swipeStart.y)) event.preventDefault();
+  }, { passive: false });
   document.addEventListener("touchcancel", () => { swipeStart = null; });
   document.addEventListener("touchend", (event) => {
     const start = swipeStart;

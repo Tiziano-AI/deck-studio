@@ -178,12 +178,16 @@ test("a sideways swipe turns the page; a short, steep, two-finger or zoomed-in o
     await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     return page.evaluate(() => WebSlidesStudio.current());
   };
-  assert.equal(await swipe([300, 700], [120, 715]), 1);
-  assert.equal(await swipe([100, 700], [290, 690]), 0);
+  // A finger the player doesn't claim is the browser's: on Linux and Windows, Chrome goes Back or Forward with it.
+  await page.evaluate(() => { window.moves = []; addEventListener("touchmove", (event) => moves.push(event.defaultPrevented)); });
+  const claimed = () => page.evaluate(() => moves.splice(0).some(Boolean));
+  assert.deepEqual([await swipe([300, 700], [120, 715]), await claimed()], [1, true]);
+  assert.deepEqual([await swipe([100, 700], [290, 690]), await claimed()], [0, true]);
   assert.equal(await swipe([200, 700], [165, 700]), 0);
-  assert.equal(await swipe([250, 500], [170, 700]), 0);
-  assert.equal(await swipe([250, 700], [100, 700], 2), 0);
-  assert.equal(await swipe([300, 460], [120, 460]), 0);
+  await claimed();
+  assert.deepEqual([await swipe([250, 500], [170, 700]), await claimed()], [0, false]);
+  assert.deepEqual([await swipe([250, 700], [100, 700], 2), await claimed()], [0, false]);
+  assert.deepEqual([await swipe([300, 460], [120, 460]), await claimed()], [0, false]);
   assert.ok(await page.evaluate(() => document.querySelector("#wide").scrollLeft) > 0, "the finger scrolls the table");
   // Its keys scroll it too, while it has the focus.
   await page.evaluate(() => { const wide = document.querySelector("#wide"); wide.tabIndex = -1; wide.focus(); });
@@ -193,7 +197,7 @@ test("a sideways swipe turns the page; a short, steep, two-finger or zoomed-in o
   await page.locator("label").tap();
   assert.deepEqual(await page.evaluate(() => [WebSlidesStudio.current(), document.querySelector("label input").checked]), [0, true]);
   await cdp.send("Emulation.setPageScaleFactor", { pageScaleFactor: 2 });
-  assert.equal(await swipe([300, 700], [120, 700]), 0);
+  assert.deepEqual([await swipe([300, 700], [120, 700]), await claimed()], [0, false]);
   await page.touchscreen.tap(380, 700);
   assert.equal(await page.evaluate(() => WebSlidesStudio.current()), 0, "a tap in a zoomed page turns nothing");
 });
