@@ -226,6 +226,7 @@ test("hosted viewers enhance the existing pill without reducing the viewport or 
   assert.ok(edges.length > 4 && edges.every(box => box.left >= 0 && box.right <= 195 && box.top >= 0 && box.bottom <= 422), JSON.stringify(edges));
   await touchHome.tap();
   await touchPage.waitForURL(`${f.base}/`);
+  assert.equal(await touchPage.evaluate(() => document.documentElement.scrollWidth), 195, "the gallery fits it too");
   await touchContext.close();
 
   const session = await f.login(key.secret);
