@@ -76,15 +76,14 @@ async function submit(event) {
     if (form === keyForm) forgetKey();
     if (!next) { showSession(); return; }
     if (form === keyForm) next.hash = location.hash; // The key opens the slide this address names now.
-    if (next.href === location.href) {
-      // Not a reload: Safari then shows this page at the deck's magnification when someone comes back to it. And the
-      // way to the address a page already has is no way at all if it names a slide.
-      history.replaceState(null, '', '/login');
-      location.replace(next);
-    } else location.assign(next);
+    // The next page takes this one's place: nobody needs to come back to a form that has done its work. A browser doesn't
+    // load an address it already shows if a slide is named, and after a reload Safari can magnify the key page like the deck.
+    if (next.href === location.href) history.replaceState(null, '', `${location.pathname}${location.search || '?'}&${location.hash}`);
+    location.replace(next);
     return;
   }
   wait(null);
+  lookAgain();
   const { code, message: reason } = (form === keyForm && answer.ok === false && answer.error) || {};
   const refusal = code && { 401: 'key_refused', 429: 'busy' }[answer.status] === code && typeof reason === 'string' && reason.trim();
   const wrong = refusal && answer.status === 401;
@@ -150,14 +149,16 @@ if (file && performance.getEntriesByType('navigation')[0]?.type === 'navigate') 
 
 /** Load this page again as whoever is signed in now. */
 function showSession() {
+  if (key) forgetKey(); // Now: if the connection is gone too, Safari may leave this page standing.
   // To load the answer to a form again is to send the form again; such a page names no visit.
   // At a file's address, reloading would fetch the file and leave this page as it is.
   if (root.dataset.visit === undefined || keyForm && /\.\w+$/.test(location.pathname)) {
     location.replace(`/login?return_to=${encodeURIComponent(keyForm?.elements.return_to.value ?? '')}${location.hash}`);
   } else location.reload();
 }
-onSessionChange(() => {
-  if (asking) return false; // This page is about to leave.
+const lookAgain = onSessionChange(now => {
+  if (asking) return false; // This page may be about to leave.
+  if (!now && key?.value) return; // A session that ran out is nobody's doing.
   // A key typed here goes too. Nobody may find it after a sign-out, and after a sign-in the page has to say first
   // that another key closes what is open.
   showSession();

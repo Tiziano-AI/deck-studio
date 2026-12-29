@@ -7,11 +7,12 @@ export function announce() {
 }
 
 /** Tell this tab when another one signs in or out. `act` receives "out" after a sign-out.
-    Each change is told once, and again when someone returns to the tab if `act` answers false. */
+    Each change is told once, and again when someone returns to the tab if `act` answers false.
+    Returns the function that looks for a change. */
 export function onSessionChange(act) {
   // The page names the visit it was made for: another may have begun while it was loading. The answer to a form names none.
   const made = document.documentElement.dataset.visit;
-  if (made === undefined) return;
+  if (made === undefined) return () => {};
   let seen = visit() && made;
   // If loading it again didn't help, something keeps this cookie from the server, and the page must not go on trying.
   if (seen !== visit()) try {
@@ -31,4 +32,5 @@ export function onSessionChange(act) {
   document.addEventListener('visibilitychange', check);
   check();
   announce();
+  return check;
 }

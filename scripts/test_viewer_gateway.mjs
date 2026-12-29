@@ -366,13 +366,16 @@ test("a visitor's tabs agree after a sign-out, a new key and a download, and Bac
   await open.evaluate(() => { window.sameTalk = true; });
   const typing = await tab("/login");
   await typing.getByLabel("Your access key", { exact: true }).fill("half a key");
+  await typing.evaluate(() => window.addEventListener("beforeunload", () => sessionStorage.setItem("left", document.getElementById("access-key").value)));
 
   await first.getByRole("button", { name: "Sign out", exact: true }).click();
   await first.getByRole("status").getByText("You’re signed out").waitFor();
   await shows(list, "Your collection.");
   await shows(talk, "Open this deck.");
-  // A key that was typed and never sent doesn't outlive the sign-out.
-  await typing.waitForFunction(() => document.getElementById("access-key")?.value === "");
+  // A key that was typed and never sent goes at once: loading the page again can take long, or fail.
+  await typing.getByText("You’re in Team.").waitFor({ state: "detached" });
+  assert.equal(await typing.evaluate(() => sessionStorage.getItem("left")), "");
+  assert.equal(await typing.getByLabel("Your access key", { exact: true }).inputValue(), "");
   await typing.getByLabel("Your access key", { exact: true }).fill("half a key");
 
   // Two tabs loaded their key forms at the same moment; either one works.
@@ -411,6 +414,10 @@ test("a visitor's tabs agree after a sign-out, a new key and a download, and Bac
   await enter(list, "Open deck");
   await download;
   await shows(list, "Your PowerPoint file is ready.");
+  await list.goBack();
+  await shows(list, "Team");
+  await list.goForward();
+  await shows(list, "Your PowerPoint file is ready.");
   await list.setViewportSize({ width: 160, height: 600 });
   await list.reload();
   await shows(list, "Your PowerPoint file is ready.");
@@ -418,7 +425,7 @@ test("a visitor's tabs agree after a sign-out, a new key and a download, and Bac
   await list.setViewportSize({ width: 1280, height: 800 });
   await list.getByRole("link", { name: "Open Team", exact: true }).click();
   await shows(list, "Team");
-  assert.deepEqual(files, ["Title-talk.pptx"], "neither a reload nor leaving fetches the file again");
+  assert.deepEqual(files, ["Title-talk.pptx"], "neither a reload nor Back nor leaving fetches the file again");
 
   // A new key closes the open deck it doesn't open and leaves the other one on its slide. A check that fails closes nothing.
   const other = await tab("/decks/other/r1/#slide-3");
@@ -565,7 +572,14 @@ test("the key page follows its address and the other tabs, and says when nothing
   // The key opens the slide in the address, not the one the page was loaded with. The tab that failed then follows.
   await second.goto(`${f.base}/decks/talk/r1/#slide-3`);
   await second.goto(`${f.base}/decks/talk/r1/#slide-2`);
+  // Someone gives up on a slow connection just then, and tries again: the page still knows where it was going.
+  await second.route("**/decks/talk/r1/", () => {});
+  const leaving = second.waitForEvent("requestfailed");
+  await second.evaluate(() => window.addEventListener("beforeunload", () => setTimeout(() => window.stop(), 300)));
   await enter(second, team.secret);
+  await leaving;
+  await second.unrouteAll();
+  await second.reload();
   await currentSlide(second, 2);
   await first.waitForURL(`${f.base}/decks/talk/r1/#slide-3`);
   await currentSlide(first, 3);
@@ -662,6 +676,23 @@ test("the key page follows its address and the other tabs, and says when nothing
   await second.route("**/login", async route => { await context.clearCookies({ name: "decks_visit" }); await route.abort(); });
   await enter(second, one.secret);
   await alert(second, "This site isn’t answering.");
+  await second.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await second.waitForTimeout(200);
+  assert.equal(await second.getByLabel("Your access key", { exact: true }).inputValue(), one.secret, "nobody has signed out, so the key stays");
+  await second.unrouteAll();
+  await enter(second, team.secret);
+  await second.getByRole("heading", { name: "Team", exact: true }).waitFor();
+
+  // Somebody signs out elsewhere while a key is on its way, and the answer is lost.
+  await second.goto(`${f.base}/login`);
+  await second.route("**/login", async route => {
+    if (route.request().method() === "GET") { await route.continue(); return; }
+    await first.evaluate(() => fetch("/logout", { method: "POST", headers: { accept: "application/json" } }));
+    await route.fulfill({ status: 502, body: "" });
+  });
+  await enter(second, one.secret);
+  await second.getByText("You’re in Team.").waitFor({ state: "detached" });
+  assert.equal(await second.getByLabel("Your access key", { exact: true }).inputValue(), "");
   await second.unrouteAll();
   await enter(second, team.secret);
   await second.getByRole("heading", { name: "Team", exact: true }).waitFor();
