@@ -513,9 +513,10 @@ class NativeProducerIntegrationTests(unittest.TestCase):
               <p><ruby>東京<rt>とうきょう</rt></ruby></p>
               <div style="width:450px;transform:scaleX(-1)">East</div>
               <div style="width:450px;transform:scaleX(-2)">West</div>""",
-            """<figure data-chart="doughnut"><svg width="420" height="420">
-              <circle r="170" cx="210" cy="210" stroke="crimson" stroke-width="24" fill="none"
-              stroke-dasharray="40 12" stroke-dashoffset="20"/></svg>
+            """<figure data-chart="doughnut"><svg width="420" height="420" viewBox="0 0 840 840">
+              <circle r="340" cx="420" cy="420" stroke="crimson" stroke-width="48" fill="none"
+              stroke-dasharray="80 24" stroke-dashoffset="40"/>
+              <text x="400" y="420" font-size="120">5</text><text x="380" y="500" font-size="40">Blue</text></svg>
               <table hidden><tr><th>Class</th><th>Qty</th></tr><tr><td>Blue</td><td>5</td></tr>
                 <tr><td>Red</td><td>4</td></tr></table></figure>""",
             """<pre style="font:30px monospace;overflow:hidden;width:560px">line_01234567890123456789012345678901234567890123456789</pre>
@@ -527,6 +528,8 @@ class NativeProducerIntegrationTests(unittest.TestCase):
         with zipfile.ZipFile(target) as deck:
             order, layers, crop, edges, _, _, code = [
                 ET.fromstring(deck.read(f"ppt/slides/slide{i}.xml")) for i in range(1, len(pages) + 1)]
+            # The chart's words take the small size in the ring as shown, not that of its big number.
+            self.assertIn('<a:defRPr sz="1000"', deck.read("ppt/charts/chart1.xml").decode())
         notes = [s["notes"] for s in report["slides"]]
         sizes = {r.findtext("a:t", namespaces=ns): r.find("a:rPr", ns).get("sz")
                  for r in order.findall(".//a:r", ns)}

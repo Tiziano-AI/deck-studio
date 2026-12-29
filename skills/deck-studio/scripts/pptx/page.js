@@ -1953,15 +1953,23 @@
       } else rect.h = Math.min(rect.h, bounds.y - rect.y);
       if (rect.h < 1) return fallback();
     }
-    const label =
-      [...el.querySelectorAll("text,p,span,div,figcaption")].find(
+    // The chart takes the size most of the drawing's words have, not the one of a big number in a ring.
+    const sizes = Map.groupBy(
+      [...el.querySelectorAll("text,tspan,p,span,div")].filter(
         (part) =>
-          part.checkVisibility() && [...part.childNodes].some((node) => node.nodeType === 3 && node.data.trim()),
-      ) ?? el;
-    const run = runOf(label, 1).run;
+          part.checkVisibility() && !caption?.contains(part) &&
+          [...part.childNodes].some((node) => node.nodeType === 3 && node.data.trim()),
+      ),
+      (part) => px(getComputedStyle(part).fontSize),
+    );
+    const [most] = [...sizes].sort(([a, few], [b, more]) => more.length - few.length || a - b);
+    const label = most?.[1][0] ?? caption ?? el;
+    const matrix = label.ownerSVGElement && label.getScreenCTM();
+    const scale = matrix ? Math.hypot(matrix.a, matrix.b) : 1;
+    const run = runOf(label, scale).run;
     ink.font = getComputedStyle(label).font;
     let widest = 0;
-    for (const cell of values.keys()) widest = Math.max(widest, ink.measureText(says(cell)).width);
+    for (const cell of values.keys()) widest = Math.max(widest, ink.measureText(says(cell)).width * scale);
     // A scale replaces crowded point labels. Only words the chart will actually
     // show can stand in for the figure's lettering, not every cell in its workbook.
     const many = rows[0].length > 2;
