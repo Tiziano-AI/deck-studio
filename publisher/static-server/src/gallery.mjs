@@ -38,11 +38,7 @@ function returnPath(value) {
   return value === '/' || value === '/collection' ? value : resourcePath(value) ?? '';
 }
 
-function hiddenFields(csrf, returnTo = '') {
-  return `<input type="hidden" name="csrf" value="${escapeHtml(csrf)}"><input type="hidden" name="return_to" value="${escapeHtml(returnPath(returnTo))}">`;
-}
-
-function shell({ site = {}, authenticated = false, csrf = '', page, title, body }) {
+function shell({ site = {}, authenticated = false, page, title, body }) {
   const name = typeof site.title === 'string' && site.title.trim() ? site.title.trim() : 'Decks';
   const branded = site.brand === 'smoothoperator';
   const titleText = `${title} · ${name}`;
@@ -53,7 +49,7 @@ function shell({ site = {}, authenticated = false, csrf = '', page, title, body 
     ? '<a class="nav-link" href="/login">Change key</a>'
     : '<a class="access-link" href="/login">Enter access key</a>';
   const logout = authenticated
-    ? `<form action="/logout" method="post" class="logout">${hiddenFields(csrf)}<button class="nav-link" type="submit">Sign out</button></form>`
+    ? `<form action="/logout" method="post" class="logout"><button class="nav-link" type="submit">Sign out</button></form>`
     : '';
   return `<!doctype html>
 <html lang="en" data-brand="${branded ? 'smoothoperator' : 'neutral'}">
@@ -61,7 +57,6 @@ function shell({ site = {}, authenticated = false, csrf = '', page, title, body 
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark light">
-  <meta name="referrer" content="same-origin">
   <title>${escapeHtml(titleText)}</title>
   <link rel="stylesheet" href="/ui/gallery.css">
   <script type="module" src="/ui/gallery-client.mjs"></script>
@@ -103,7 +98,7 @@ function deckCard(deck, index, keyed) {
     : `<div class="cover">${image}</div>`;
   const downloads = [
     pdf ? `<a href="${escapeHtml(pdf)}" aria-label="${escapeHtml(`PDF: ${deck.title || 'Untitled deck'}`)}">PDF ${icon('arrow')}</a>` : '',
-    pptx ? `<a href="${escapeHtml(pptx)}" download aria-label="${escapeHtml(`PowerPoint: ${deck.title || 'Untitled deck'}`)}">PPTX ${icon('download')}</a>` : '',
+    pptx ? `<a href="${escapeHtml(pptx)}" aria-label="${escapeHtml(`PowerPoint: ${deck.title || 'Untitled deck'}`)}">PPTX ${icon('download')}</a>` : '',
   ].filter(Boolean).join('');
   return `<li class="deck"><article>${visual}<div class="deck-copy"><div class="deck-meta">${slides ? `<span>${slides}</span>` : '<span></span>'}<span class="deck-downloads">${downloads}</span></div><h2>${html ? `<a href="${escapeHtml(html)}">${title}</a>` : title}</h2></div></article></li>`;
 }
@@ -115,11 +110,19 @@ function homeLink(className, authenticated) {
 
 /** A page for whoever followed a link that can't be shown. */
 export function renderProblem({ title, text, ...reader }) {
-  const body = `<section class="empty-state problem"><h1>${escapeHtml(title)}</h1><p>${escapeHtml(text)}</p>${homeLink('text-link', reader.authenticated)}</section>`;
+  const body = `<section class="empty-state message"><h1>${escapeHtml(title)}</h1><p>${escapeHtml(text)}</p>${homeLink('text-link', reader.authenticated)}</section>`;
   return shell({ ...reader, page: 'problem', title: title.replace(/\.$/, ''), body });
 }
 
-export function renderGallery({ decks = [], collection = null, authenticated = false, site = {}, csrf = '', unavailable = false, signedOut = false } = {}) {
+/** After the key for a file. A download leaves the page before it on screen, and that was the key form. */
+export function renderFile({ href, ...reader }) {
+  const pdf = href.endsWith('.pdf');
+  const title = pdf ? 'Your PDF is ready' : 'Your PowerPoint file is ready';
+  const body = `<section class="empty-state message"><h1>${title}.</h1><p>${pdf ? 'It opens' : 'The download starts'} by itself. If it doesn’t, use the button.</p><div class="empty-actions"><a class="button primary" href="${escapeHtml(href)}" data-start>${pdf ? 'Open the PDF' : 'Download the file'} ${icon(pdf ? 'arrow' : 'download')}</a>${homeLink('text-link', true)}</div></section>`;
+  return shell({ ...reader, page: 'file', title, body });
+}
+
+export function renderGallery({ decks = [], collection = null, authenticated = false, site = {}, unavailable = false, signedOut = false } = {}) {
   const keyed = collection !== null;
   const name = typeof collection === 'string' ? collection.trim() : '';
   const title = keyed ? name || 'Your collection' : 'Public decks';
@@ -140,11 +143,11 @@ export function renderGallery({ decks = [], collection = null, authenticated = f
     <div class="tools"><span class="collection"><span class="dot" aria-hidden="true"></span>${keyed ? 'Private collection' : 'Open to everyone'}</span>${layoutControls}</div>
     ${selected.length ? `<ul class="cards" data-deck-gallery>${selected.map((deck, index) => deckCard(deck, index, keyed)).join('')}</ul>` : `<div class="empty-state">${empty}</div>`}
   </section>`;
-  return shell({ site, authenticated, csrf, page: keyed ? 'collection' : 'public', title, body });
+  return shell({ site, authenticated, page: keyed ? 'collection' : 'public', title, body });
 }
 
 /** `refused`: the visitor's own key works, but not for this deck. */
-export function renderLogin({ authenticated = false, label = '', site = {}, error = '', refused = false, returnTo = '', csrf = '' } = {}) {
+export function renderLogin({ authenticated = false, label = '', site = {}, error = '', refused = false, returnTo = '' } = {}) {
   const hasTarget = Boolean(resourcePath(returnTo));
   const title = hasTarget ? 'Open this deck.' : authenticated ? 'Change your key.' : 'Your collection.';
   const current = label || 'your collection';
@@ -156,7 +159,7 @@ export function renderLogin({ authenticated = false, label = '', site = {}, erro
       <h1 id="login-title">${title}</h1>
       ${note ? `<p class="key-note" id="key-note">${escapeHtml(note)}</p>` : ''}
       <form action="/login" method="post" class="key-form">
-        ${hiddenFields(csrf, returnTo)}
+        <input type="hidden" name="return_to" value="${escapeHtml(returnPath(returnTo))}">
         <label class="key-label" for="access-key">Your access key</label>
         <div class="keybox"><input id="access-key" name="key" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" required maxlength="256"${error ? ' aria-invalid="true" aria-describedby="key-error" autofocus' : note ? ' aria-describedby="key-note"' : ''}><button class="reveal icon-button" type="button" aria-label="Show key" aria-controls="access-key" aria-pressed="false" data-reveal-key data-enhance hidden>${icon('eye')}</button></div>
         ${error ? `<p class="error" id="key-error" role="alert">${escapeHtml(error)}</p>` : ''}
@@ -166,5 +169,5 @@ export function renderLogin({ authenticated = false, label = '', site = {}, erro
     </div>
     <div class="art" aria-hidden="true"><div class="stack"><div class="sheet one"></div><div class="sheet two"></div><div class="sheet three"><span class="abstract">decks<span>.</span></span><span class="rule"></span></div></div></div>
   </section>`;
-  return shell({ site, authenticated, csrf, page: 'login', title: title.slice(0, -1), body });
+  return shell({ site, authenticated, page: 'login', title: title.slice(0, -1), body });
 }

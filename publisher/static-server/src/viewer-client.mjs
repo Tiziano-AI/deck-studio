@@ -1,3 +1,5 @@
+import { onSessionChange } from './session.mjs';
+
 const frame = document.querySelector('[data-deck-frame]');
 const slideHash = value => /^#slide-[1-9]\d*$/.test(value) ? value : '';
 
@@ -59,7 +61,15 @@ function followLink(event) {
   if (!child) return;
   const target = new URL(link.href, child.location.href);
   // Keep in-deck fragments (including slide links) inside the presentation.
-  if (target.origin === child.location.origin && target.pathname === child.location.pathname && target.search === child.location.search && target.hash) return;
+  if (target.origin === child.location.origin && target.pathname === child.location.pathname && target.search === child.location.search && target.hash) {
+    if (!slideHash(target.hash)) return;
+    event.preventDefault();
+    if (target.hash !== child.location.hash) {
+      child.history.pushState(null, '', target.hash);
+      child.dispatchEvent(new child.HashChangeEvent('hashchange'));
+    }
+    return;
+  }
   if (!['http:', 'https:'].includes(target.protocol)) return;
   // Evidence and calls to action retain ordinary top-level browser navigation;
   // the frame is for slides, not for browsing their linked destinations.
@@ -67,13 +77,24 @@ function followLink(event) {
   location.assign(target.href);
 }
 
+const slideUrl = hash => `${location.pathname}${location.search}${hash}`;
+
 // Share/reload the visible viewer URL without changing the presentation runtime
 // or adding another history entry for the same slide transition.
 function reflectSlide() {
-  const child = presentationWindow();
-  if (!child) return;
-  const hash = slideHash(child.location.hash);
-  if (hash && location.hash !== hash) history.replaceState(null, '', `${location.pathname}${location.search}${hash}`);
+  const hash = slideHash(presentationWindow()?.location.hash ?? '');
+  if (hash && location.hash !== hash) history.replaceState(null, '', slideUrl(hash));
+}
+
+// A step the deck adds to the history goes to this page instead. Browsers lose
+// or misplace a frame's own steps once a visitor leaves the page and comes back.
+function keepHistoryHere(child) {
+  const replace = child.history.replaceState.bind(child.history);
+  child.history.pushState = (state, title, url) => {
+    replace(state, title, url);
+    const hash = slideHash(child.location.hash);
+    if (hash && location.hash !== hash) history.pushState(null, '', slideUrl(hash));
+  };
 }
 
 function restoreSlide() {
@@ -89,6 +110,7 @@ if (frame) {
     const child = presentationWindow();
     // Expired/revoked access may load a login or denial instead of a deck.
     if (!child) return;
+    keepHistoryHere(child);
     restoreSlide();
     integrateControls(child);
     child.document.addEventListener('webslides:slidechange', reflectSlide);
@@ -106,3 +128,6 @@ if (frame) {
   window.addEventListener('hashchange', restoreSlide);
   window.addEventListener('popstate', restoreSlide);
 }
+
+// Signing out closes a private deck in every tab. A new key or an expired session leaves a talk alone.
+onSessionChange(visit => { if (visit === 'out') location.reload(); });

@@ -97,6 +97,9 @@ export function initializePolicy(path, libraryRoot) {
   return { policy_path: target, schema_version: 1, decks: 0, keys: 0 };
 }
 
+// Readers of one collection share its key; this many may be signed in with it at once.
+const SESSIONS_PER_KEY = 1000;
+
 export class PolicyStore {
   constructor(path, libraryRoot, { now = () => Date.now() } = {}) {
     this.path = policyLocation(path, libraryRoot);
@@ -195,23 +198,23 @@ export class PolicyStore {
     return this.db.prepare("SELECT key_id, label, scope FROM viewing_keys WHERE verifier=? AND revoked_at IS NULL").get(verifier(value)) ?? null;
   }
 
-  createSession(keyId = null) {
+  /** Only a right key makes a session, and no key can crowd out the others: past its share, its oldest goes. */
+  createSession(keyId) {
     const value = secret("ds");
     this.db.prepare("DELETE FROM sessions WHERE expires_at<=?").run(this.now());
     if (this.db.prepare("SELECT count(*) AS count FROM sessions").get().count >= 20000) {
       throw new GatewayError("rate_limited", "Session capacity reached; retry after existing sessions expire.", 429);
     }
-    const lifetime = keyId === null ? 10 * 60 * 1000 : 12 * 60 * 60 * 1000;
-    this.db.prepare("INSERT INTO sessions VALUES(?,?,?)").run(verifier(value), keyId, this.now() + lifetime);
+    this.db.prepare(`DELETE FROM sessions WHERE verifier IN
+      (SELECT verifier FROM sessions WHERE key_id=? ORDER BY expires_at DESC LIMIT -1 OFFSET ?)`).run(keyId, SESSIONS_PER_KEY - 1);
+    this.db.prepare("INSERT INTO sessions VALUES(?,?,?)").run(verifier(value), keyId, this.now() + 12 * 60 * 60 * 1000);
     return value;
   }
 
   session(value) {
     if (typeof value !== "string" || !/^ds_[A-Za-z0-9_-]{43}$/.test(value)) return null;
-    const row = this.db.prepare(`SELECT sessions.key_id, label, scope, revoked_at FROM sessions
-      LEFT JOIN viewing_keys USING(key_id) WHERE sessions.verifier=? AND expires_at>?`).get(verifier(value), this.now());
-    if (!row || (row.key_id && row.revoked_at !== null)) return null;
-    return row;
+    return this.db.prepare(`SELECT key_id, label, scope FROM sessions JOIN viewing_keys USING(key_id)
+      WHERE sessions.verifier=? AND expires_at>? AND revoked_at IS NULL`).get(verifier(value), this.now()) ?? null;
   }
 
   deleteSession(value) {
@@ -267,7 +270,7 @@ export class PolicyStore {
   }
 
   collection(session) {
-    if (!session?.key_id) return [];
+    if (!session) return [];
     return this.decks().filter(deck => session.scope === "all" || this.assigned(deck.deck_id, session.key_id));
   }
 

@@ -29,7 +29,7 @@ function policyFixture(t, populated) {
         store.assign("retained", collection.key_id, true);
         store.issueKey("Retained owner", "all");
         store.createSession(collection.key_id);
-        store.createSession();
+        store.createSession(collection.key_id);
       });
     } finally { store.close(); }
   }

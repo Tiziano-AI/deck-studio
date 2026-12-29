@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { renderGallery, renderLogin, renderProblem } from '../src/gallery.mjs';
+import { renderFile, renderGallery, renderLogin, renderProblem } from '../src/gallery.mjs';
 
 const deck = {
   deck_id: 'sample', title: 'Sample deck', slide_count: 7,
@@ -23,17 +23,16 @@ test('the public entrance links to the actual deck, PDF and cover', () => {
 
 test('only available native companions expose a PowerPoint download', () => {
   const page = renderGallery({ decks: [{ ...deck, pptx: '/decks/sample/release/deck.pptx' }] });
-  assert.match(page, /href="\/decks\/sample\/release\/deck.pptx" download aria-label="PowerPoint: Sample deck"/);
+  assert.match(page, /href="\/decks\/sample\/release\/deck.pptx" aria-label="PowerPoint: Sample deck"/, "without access the link must open the key page, not save it");
   assert.match(page, />PPTX /);
   assert.match(page, /href="\/decks\/sample\/release\/deck.pdf"/);
 });
 
 test('public browsing and the keyed collection remain distinct navigation', () => {
-  const publicPage = renderGallery({ decks: [deck], authenticated: true, csrf: 'csrf-value' });
+  const publicPage = renderGallery({ decks: [deck], authenticated: true });
   assert.match(publicPage, /Public decks\.<\/h1>/);
   assert.match(publicPage, /href="\/collection">Your collection/);
   assert.match(publicPage, /action="\/logout" method="post"/);
-  assert.match(publicPage, /name="csrf" value="csrf-value"/);
   const collection = renderGallery({ decks: [deck], collection: 'Research', authenticated: true });
   assert.match(collection, /<h1 id="gallery-title">Research<\/h1>/);
   assert.match(collection, /<title>Research · Decks<\/title>/);
@@ -47,11 +46,10 @@ test('text and attribute values are escaped without rendering backstage metadata
   const page = renderGallery({
     decks: [{ ...deck, title: '<img src=x onerror="alert(1)">', proof: 'hidden-proof', source: { secret: 'hidden-secret' } }],
     collection: '<script>bad()</script>', site: { title: 'A & B' },
-    csrf: '" onfocus="x', authenticated: true,
+    authenticated: true,
   });
   assert.doesNotMatch(page, /<script>bad|<img src=x|<svg\/onload|hidden-proof|hidden-secret/);
   assert.match(page, /&lt;img src=x onerror=&quot;alert\(1\)&quot;&gt;/);
-  assert.match(page, /name="csrf" value="&quot; onfocus=&quot;x"/);
   assert.match(page, /<h1 id="gallery-title">&lt;script&gt;bad\(\)&lt;\/script&gt;<\/h1>/);
   assert.match(page, /<title>&lt;script&gt;bad\(\)&lt;\/script&gt; · A &amp; B<\/title>/);
 });
@@ -77,11 +75,10 @@ test('nonlocal and traversal presentation URLs never become active links', () =>
 });
 
 test('login posts the key and hidden return target with associated field errors', () => {
-  const page = renderLogin({ returnTo: '/decks/private/release/deck.html', csrf: '<nonce>', error: 'Key not recognised.' });
+  const page = renderLogin({ returnTo: '/decks/private/release/deck.html', error: 'Key not recognised.' });
   assert.match(page, /<h1 id="login-title">Open this deck\.<\/h1>/);
   assert.match(page, /action="\/login" method="post"/);
   assert.match(page, /name="return_to" value="\/decks\/private\/release\/deck.html"/);
-  assert.match(page, /name="csrf" value="&lt;nonce&gt;"/);
   assert.match(page, /name="key" type="password"/);
   assert.match(page, /aria-invalid="true" aria-describedby="key-error"/);
   assert.match(page, /id="key-error" role="alert">Key not recognised\./);
@@ -101,6 +98,13 @@ test('a page that can\'t be shown says so in words and leads back', () => {
   const page = renderProblem({ title: 'There\'s <nothing> here.', text: 'A & B', site: { title: 'Library' } });
   assert.match(page, /<h1>There&#39;s &lt;nothing&gt; here\.<\/h1><p>A &amp; B<\/p><a class="text-link" href="\/">/);
   assert.match(page, /<title>There&#39;s &lt;nothing&gt; here · Library<\/title>/);
+});
+
+test('after its key, a file gets a page with a link to it and a way on', () => {
+  const powerpoint = renderFile({ href: '/decks/a/r1/deck.pptx', authenticated: true });
+  assert.match(powerpoint, /<h1>Your PowerPoint file is ready\.<\/h1>.*href="\/decks\/a\/r1\/deck\.pptx" data-start>Download the file.*href="\/collection">Open your collection/s);
+  assert.doesNotMatch(powerpoint, /access-key/);
+  assert.match(renderFile({ href: '/decks/a/r1/deck.pdf', authenticated: true }), /<h1>Your PDF is ready\.<\/h1>.*data-start>Open the PDF/s);
 });
 
 test('the UI does not echo invalid redirects or brand HTML', () => {

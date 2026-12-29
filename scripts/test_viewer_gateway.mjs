@@ -342,6 +342,85 @@ test("a visitor gets from the empty public gallery into a private deck by typing
   }
 });
 
+test("a visitor's tabs agree after a sign-out, a new key and a download, and Back keeps the slide", async t => {
+  const f = await fixture(t);
+  await selected(f, "talk");
+  await selected(f, "other");
+  const team = (await f.api("keys", { label: "Team", scope: "collection" })).json.data;
+  for (const deck of ["talk", "other"]) await f.api(`decks/${deck}/grant`, { key_id: team.key_id });
+  const browser = await launchBrowser();
+  t.after(() => browser.close());
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, acceptDownloads: true });
+  const errors = [];
+  const tab = async path => {
+    const page = await context.newPage();
+    page.on("pageerror", error => errors.push(error.message));
+    await page.goto(f.base + path);
+    return page;
+  };
+  const shows = (page, heading) => page.getByRole("heading", { name: heading, exact: true, level: 1 }).waitFor();
+  const enter = async (page, button) => {
+    await page.getByLabel("Your access key", { exact: true }).fill(team.secret);
+    await page.getByRole("button", { name: button, exact: true }).click();
+  };
+
+  const first = await tab("/login");
+  await enter(first, "Open your collection");
+  await shows(first, "Team");
+  const list = await tab("/collection");
+  const talk = await tab("/decks/talk/r1/#slide-2");
+  await currentSlide(talk, 2);
+  const typing = await tab("/login");
+  await typing.getByLabel("Your access key", { exact: true }).fill("half a key");
+
+  await first.getByRole("button", { name: "Sign out", exact: true }).click();
+  await first.getByRole("status").getByText("You’re signed out.").waitFor();
+  await shows(list, "Your collection.");
+  await shows(talk, "Open this deck.");
+  assert.equal(await typing.getByLabel("Your access key", { exact: true }).inputValue(), "half a key", "what someone types stays");
+
+  // Two tabs loaded their key forms at the same moment; either one works.
+  await enter(talk, "Open deck");
+  await currentSlide(talk, 2);
+  await shows(list, "Team");
+  await first.getByRole("status").waitFor({ state: "detached" });
+  await enter(typing, "Use this key");
+  await shows(typing, "Team");
+
+  // Back steps through the slides, out of the deck and into it again at the slide that was left.
+  await talk.keyboard.press("ArrowRight");
+  await currentSlide(talk, 3);
+  await talk.goBack();
+  await currentSlide(talk, 2);
+  await talk.goForward();
+  await currentSlide(talk, 3);
+  await talk.keyboard.press("b");
+  await talk.waitForURL(`${f.base}/collection`);
+  await talk.goBack();
+  await currentSlide(talk, 3);
+  await talk.goBack();
+  await currentSlide(talk, 2);
+
+  // Access ran out: the download asks for the key, and what follows is about the file, not the form.
+  const files = [];
+  list.on("download", download => files.push(download.suggestedFilename()));
+  await context.clearCookies();
+  await list.getByRole("link", { name: "PowerPoint: Title-talk", exact: true }).click();
+  await shows(list, "Open this deck.");
+  assert.deepEqual(files, []);
+  const download = list.waitForEvent("download");
+  await enter(list, "Open deck");
+  await download;
+  await shows(list, "Your PowerPoint file is ready.");
+  await list.reload();
+  await shows(list, "Your PowerPoint file is ready.");
+  await list.getByRole("link", { name: "Open your collection", exact: true }).click();
+  await shows(list, "Team");
+  assert.deepEqual(files, ["talk.pptx"], "neither a reload nor leaving fetches the file again");
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
 test("ordinary evidence links leave the viewer while slide, popup and download links retain their semantics", async t => {
   const f = await fixture(t);
   await selected(f, "links");

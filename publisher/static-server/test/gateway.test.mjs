@@ -147,7 +147,21 @@ test("native PPTX downloads preserve exact bytes and the selected deck's audienc
   assert.equal(pdf.headers.get("content-disposition"), 'inline; filename="native.pdf"');
   assert.deepEqual(Buffer.from(await download.arrayBuffer()), readFileSync(join(native.directory, "deck.pptx")));
   const gallery = await f.request("/collection", { cookie: member.cookie });
-  assert.match(gallery.text, /href="\/decks\/native\/r1\/deck.pptx" download/);
+  assert.match(gallery.text, /href="\/decks\/native\/r1\/deck.pptx" aria-label=/);
+
+  // The key for a file leads to a page about it, for whoever may read it. For anybody else it stays a key form.
+  for (const file of [path, "/decks/native/r1/deck.pdf"]) {
+    const page = `/login?return_to=${encodeURIComponent(file)}`;
+    const opened = await f.login(allowed.secret, { returnTo: file });
+    assert.equal(opened.headers.get("location"), page);
+    assert.match((await f.request(page, { cookie: opened.cookie })).text, new RegExp(`href="${file}" data-start`));
+    assert.equal((await f.login(wrong.secret, { returnTo: file })).headers.get("location"), file, "which explains the refusal");
+    for (const cookie of [outsider.cookie, undefined]) {
+      const form = (await f.request(page, { cookie })).text;
+      assert.match(form, new RegExp(`name="return_to" value="${file}"`));
+      assert.doesNotMatch(form, /data-start/);
+    }
+  }
   for (const cookie of [undefined, member.cookie, outsider.cookie]) {
     for (const leaf of ["proof/pptx-report.json", "proof/pptx-visual-review.json", "proof/pptx/slide-01.png"]) {
       assert.equal((await f.request(`/decks/native/r1/${leaf}`, { cookie })).status, 404, leaf);
@@ -250,34 +264,71 @@ test("corruption of an already-open policy fails closed on the next HTTP read", 
   }
 });
 
-test("browser mutations require origin and CSRF, replace active keys, and invalidate logout server-side", async t => {
-  const f = await fixture(t, { loginLimit: 100 });
+test("only the gallery's own pages sign a visitor in or out, and a new key ends the old session", async t => {
+  const f = await fixture(t);
   const { north, south } = await seed(f);
   const session = await f.login(north.secret, { returnTo: "/decks/beta/r1/" });
   assert.equal(session.headers.get("location"), "/decks/beta/r1/");
-  const form = await f.request("/login", { cookie: session.cookie });
-  const input = new URLSearchParams({ key: south.secret, csrf: f.csrf(form.text), return_to: "//evil.test" });
+  assert.match(session.headers.get("set-cookie"), /^decks_session=ds_[\w-]{43}; Path=\/; HttpOnly; SameSite=Lax; Max-Age=43200, decks_visit=[0-9a-f]{12}; Path=\/; SameSite=Lax; Max-Age=43200$/);
+
   const content = { "content-type": "application/x-www-form-urlencoded" };
-  assert.equal((await f.request("/login", { method: "POST", cookie: session.cookie, headers: { ...content, origin: "https://evil.test" }, body: input.toString() })).status, 403);
-  assert.equal((await f.request("/login", { method: "POST", cookie: session.cookie, headers: { ...content, origin: f.base }, body: new URLSearchParams({ key: south.secret, csrf: "wrong" }).toString() })).status, 403);
+  const body = new URLSearchParams({ key: south.secret, return_to: "/collection" }).toString();
+  for (const from of [{ origin: "https://evil.test" }, { origin: "null" }, {}, { origin: f.base, "sec-fetch-site": "cross-site" },
+    { origin: f.base, "sec-fetch-site": "same-site" }, { origin: f.base, "sec-fetch-site": "none" }, { origin: f.base, "sec-fetch-site": "" }]) {
+    for (const path of ["/login", "/logout"]) {
+      const refused = await f.request(path, { method: "POST", cookie: session.cookie, headers: { ...content, ...from }, body });
+      assert.equal(refused.status, 403, `${path} ${JSON.stringify(from)}`);
+      assert.equal(refused.headers.get("set-cookie"), null);
+    }
+  }
+  assert.equal((await f.request("/collection", { cookie: session.cookie })).status, 200, "none of them touched the session");
+  // A form sends its origin only while the page may say where it is.
+  assert.equal((await f.request("/login")).headers.get("referrer-policy"), "same-origin");
+
   const switched = await f.login(south.secret, { cookie: session.cookie, returnTo: "/decks/beta/r1/" });
+  const visit = result => /decks_visit=(\w+)/.exec(result.headers.get("set-cookie"))[1];
   assert.notEqual(switched.cookie, session.cookie);
+  assert.notEqual(visit(switched), visit(session), "which is how the other tabs notice");
   assert.equal((await f.request("/collection", { cookie: session.cookie })).status, 401);
   assert.equal((await f.request("/decks/beta/r1/", { cookie: switched.cookie })).status, 403);
-  const collection = await f.request("/collection", { cookie: switched.cookie });
-  titles(collection.text, ["gamma"], ["beta"]);
+  titles((await f.request("/collection", { cookie: switched.cookie })).text, ["gamma"], ["beta"]);
+
   assert.equal((await f.request("/logout", { cookie: switched.cookie })).status, 405);
-  const logout = await f.request("/logout", { method: "POST", cookie: switched.cookie, headers: { ...content, origin: f.base }, body: new URLSearchParams({ csrf: f.csrf(collection.text) }).toString() });
-  assert.equal(logout.status, 303);
-  assert.match(logout.headers.get("set-cookie"), /Max-Age=0/);
+  const logout = () => f.request("/logout", { method: "POST", cookie: switched.cookie, headers: { ...content, origin: f.base } });
+  for (const result of [await logout(), await logout()]) {
+    assert.equal(result.status, 303, "signing out twice is signing out");
+    assert.equal(result.headers.get("location"), "/?signed_out");
+    assert.match(result.headers.get("set-cookie"), /^decks_session=;.*Max-Age=0, decks_visit=out;/);
+  }
   assert.equal((await f.request("/collection", { cookie: switched.cookie })).status, 401);
-  const redirect = await f.login(north.secret, { returnTo: "//evil.test" });
-  assert.equal(redirect.headers.get("location"), "/collection");
+  assert.equal((await f.login(north.secret, { returnTo: "//evil.test" })).headers.get("location"), "/collection");
   assert.equal((await f.request("/api/v1/keys", { headers: { authorization: `Bearer ${f.managementToken}`, origin: f.base } })).status, 401);
 });
 
+test("in production the session cookie is bound to this one host", async t => {
+  const f = await fixture(t);
+  const { north } = await seed(f);
+  await f.stop();
+  const origin = "https://decks.example";
+  await f.start({ production: true, origin });
+  const ask = (path, headers, body) => new Promise((resolve, reject) => {
+    const request = httpRequest(f.base + path, { method: body ? "POST" : "GET", headers: { host: "decks.example", ...headers } },
+      response => { response.resume(); response.on("end", () => resolve(response)); });
+    request.on("error", reject);
+    request.end(body);
+  });
+  const signed = await ask("/login", { origin, "content-type": "application/x-www-form-urlencoded" }, new URLSearchParams({ key: north.secret }).toString());
+  assert.equal(signed.statusCode, 303);
+  const [session, visit] = signed.headers["set-cookie"];
+  assert.match(session, /^__Host-decks_session=ds_[\w-]{43}; Path=\/; HttpOnly; SameSite=Lax; Max-Age=43200; Secure$/);
+  assert.match(visit, /; Secure$/);
+  const value = session.split(";", 1)[0];
+  assert.equal((await ask("/collection", { cookie: value })).statusCode, 200);
+  assert.equal((await ask("/collection", { cookie: value.replace("__Host-", "") })).statusCode, 401, "a neighbouring host could have set that one");
+});
+
 test("a visitor's browser gets a page and a way on where a program gets JSON", async t => {
-  const f = await fixture(t, { loginLimit: 100 });
+  const f = await fixture(t);
   const { north, south } = await seed(f);
   const visit = (path, options = {}) => f.request(path, { ...options, headers: { accept: "text/html,*/*;q=0.8", ...options.headers } });
   const program = async (path, options) => JSON.parse((await f.request(path, options)).text).error.code;
@@ -311,23 +362,10 @@ test("a visitor's browser gets a page and a way on where a program gets JSON", a
   // A key copied with the spaces and line breaks of the message around it.
   const wrapped = ` \t${south.secret.slice(0, 20)}\r\n ${south.secret.slice(20)}\u00a0\u200b\n`;
   assert.equal((await f.login(wrapped)).status, 303);
-
-  // A form that outlived its session: the key can be typed again; signing out twice is signing out.
-  const form = new URLSearchParams({ key: south.secret, csrf: "outlived", return_to: "/decks/beta/r1/" }).toString();
-  const post = { method: "POST", headers: { origin: f.base, "content-type": "application/x-www-form-urlencoded" } };
-  const late = await visit("/login", { ...post, body: form });
-  assert.equal(late.status, 403);
-  assert.match(late.text, /name="return_to" value="\/decks\/beta\/r1\/".*This page was open too long\./s);
-  assert.doesNotMatch(late.headers.get("set-cookie") ?? "", new RegExp(south.secret));
-  const again = await visit("/logout", { ...post, body: "csrf=outlived" });
-  assert.equal(again.status, 303);
-  assert.equal(again.headers.get("location"), "/?signed_out");
-  assert.equal((await visit("/logout", { ...post, cookie, body: "csrf=outlived" })).status, 403, "a living session ends only by its own form");
-  assert.equal((await f.request("/collection", { cookie })).status, 200);
 });
 
 test("only an implicit login opens the sole assigned deck; explicit destinations and collection remain navigable", async t => {
-  const f = await fixture(t, { loginLimit: 100 });
+  const f = await fixture(t);
   const { north, south } = await seed(f);
   const empty = (await f.api("keys", { label: "Empty", scope: "collection" })).json.data;
   await f.api("decks/alpha/public", { public: false });
@@ -339,12 +377,9 @@ test("only an implicit login opens the sole assigned deck; explicit destinations
     const form = await f.request(link);
     const target = /name="return_to" value="([^"]*)"/.exec(form.text)?.[1];
     assert.equal(target, "", "the form must preserve an absent destination, not materialize /collection");
-    const preauth = form.headers.get("set-cookie").split(";", 1)[0];
-    const result = await f.request("/login", { method: "POST", cookie: preauth,
-      headers: { origin: f.base, "content-type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({ key, csrf: f.csrf(form.text), return_to: target }).toString() });
+    const result = await f.login(key, { returnTo: target });
     assert.equal(result.status, 303);
-    return { ...result, cookie: result.headers.get("set-cookie").split(";", 1)[0] };
+    return result;
   }
   const single = await implicitLogin(south.secret, links[1]);
   assert.equal(single.headers.get("location"), "/decks/gamma/r1/");
@@ -363,14 +398,27 @@ test("only an implicit login opens the sole assigned deck; explicit destinations
   assert.match(collection.text, /href="\/login(?:\?[^"]*)?">Change key<\/a>/);
 });
 
-test("bounded bodies, login throttling and raw traversal cannot be bypassed through forwarding headers", async t => {
+test("tries at a key are limited, whatever a proxy header claims, and the way back stays open", async t => {
   const f = await fixture(t, { loginLimit: 3 });
-  assert.equal((await f.request("/login")).status, 200);
-  assert.equal((await f.request("/login", { headers: { "x-forwarded-for": "1.1.1.1" } })).status, 200);
-  assert.equal((await f.request("/login", { headers: { "x-forwarded-for": "2.2.2.2" } })).status, 200);
-  const limited = await f.request("/login", { headers: { "x-forwarded-for": "3.3.3.3" } });
+  const { north } = await seed(f);
+  const attempt = (key, forwarded) => f.request("/login", { method: "POST", headers: { origin: f.base, "content-type": "application/x-www-form-urlencoded",
+    "x-forwarded-for": forwarded }, body: new URLSearchParams({ key, return_to: "/decks/beta/r1/" }).toString() });
+  for (const address of ["1.1.1.1", "2.2.2.2", "3.3.3.3"]) assert.equal((await attempt("wrong", address)).status, 401);
+  const limited = await attempt(north.secret, "4.4.4.4");
   assert.equal(limited.status, 429);
   assert.equal(limited.headers.get("retry-after"), "60");
+  assert.equal(limited.headers.get("set-cookie"), null);
+  assert.match(limited.text, /name="return_to" value="\/decks\/beta\/r1\/".*Many people are signing in right now\./s);
+  // Reading a key form is free: it leaves nothing behind, here or in the visitor's browser.
+  for (const path of ["/login", "/collection", "/decks/beta/r1/", "/login"]) {
+    const form = await f.request(path);
+    assert.equal(form.status, path === "/login" ? 200 : 401);
+    assert.equal(form.headers.get("set-cookie"), null);
+  }
+});
+
+test("bounded bodies and raw traversal are refused", async t => {
+  const f = await fixture(t);
   const tooLarge = await f.request("/api/v1/keys", { method: "POST", headers: { authorization: `Bearer ${f.managementToken}`, "content-type": "application/json" }, body: JSON.stringify({ label: "x".repeat(17000), scope: "collection" }) });
   assert.equal(tooLarge.status, 413);
   for (const path of ["/decks/a/r/%2e%2e/secret", "/decks/a/r/%5c..%5csecret", "/%00", "/%zz"]) {
@@ -380,23 +428,6 @@ test("bounded bodies, login throttling and raw traversal cannot be bypassed thro
     });
     assert.equal(status, 403, path);
   }
-});
-
-test("every private entrance throttles new preauth sessions, not only the login URL", async t => {
-  const f = await fixture(t, { loginLimit: 1 });
-  writeRelease(f.libraryRoot, "private");
-  await f.api("decks/private/publish", { release_id: "r1" });
-  const first = await f.request("/collection");
-  assert.equal(first.status, 401);
-  assert.ok(first.headers.get("set-cookie"));
-  for (const path of ["/collection", "/decks/private/r1/", "/login"]) {
-    const blocked = await f.request(path);
-    assert.equal(blocked.status, 429, path);
-    assert.equal(blocked.headers.get("set-cookie"), null);
-  }
-  // Reusing the anonymous session reads its form without creating another slot.
-  const existing = first.headers.get("set-cookie").split(";", 1)[0];
-  assert.equal((await f.request("/collection", { cookie: existing })).status, 401);
 });
 
 test("artifact allowlist and realpath containment deny loose files and symlink escapes", async t => {
@@ -432,22 +463,25 @@ test("same-size artifact tampering is denied before bytes are served", async t =
   assert.doesNotMatch(denied.text, /Title-alpha/);
 });
 
-test("production config requires exact HTTPS origin and sets Secure cookies without trusting forwarded origin", async t => {
+test("production requires an exact HTTPS origin and trusts no forwarded one", async t => {
   const f = await fixture(t, { production: true, origin: "https://decks.example" });
-  // fetch owns Host itself; use an actual proxy-shaped HTTP request instead.
-  const login = await new Promise((resolve, reject) => {
-    const request = httpRequest(f.base, { path: "/login", headers: { host: "decks.example" } }, response => {
-      response.resume(); response.on("end", () => resolve({ status: response.statusCode, cookie: response.headers["set-cookie"][0] }));
-    });
-    request.on("error", reject); request.end();
-  });
-  assert.equal(login.status, 200);
-  assert.match(login.cookie, /; Secure/);
   assert.equal((await f.request("/login", { headers: { "x-forwarded-host": "decks.example" } })).status, 403);
   const config = { libraryRoot: f.libraryRoot, policyPath: f.policyPath, managementToken: f.managementToken, production: true };
   assert.throws(() => createGateway(config), /DECKS_ORIGIN/);
   assert.throws(() => createGateway({ ...config, origin: "http://decks.example" }), /HTTPS/);
   assert.throws(() => createGateway({ ...config, origin: "https://decks.example/extra" }), /exact origin/);
+});
+
+test("one key's sessions never crowd out another's: past its share, its oldest goes", async t => {
+  const f = await fixture(t);
+  const { north, south } = await seed(f);
+  let now = Date.now();
+  const store = new PolicyStore(f.policyPath, f.libraryRoot, { now: () => now });
+  t.after(() => store.close());
+  const other = store.createSession(south.key_id);
+  const sessions = store.transaction(() => Array.from({ length: 1001 }, () => { now += 1; return store.createSession(north.key_id); }));
+  assert.equal(store.session(sessions[0]), null);
+  for (const kept of [sessions[1], sessions[1000], other]) assert.ok(store.session(kept));
 });
 
 test("expired sessions fail on the next request", async t => {

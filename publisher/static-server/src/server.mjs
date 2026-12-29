@@ -3,16 +3,15 @@ import { createReadStream, readFileSync, realpathSync, statSync } from "node:fs"
 import { createServer } from "node:http";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { timingSafeEqual } from "node:crypto";
+import { randomBytes, timingSafeEqual } from "node:crypto";
 import { ArtifactLibrary } from "./library.mjs";
 import { artifactPath, DECK_CSP, presentationBase } from "../../../skills/deck-studio/scripts/delivery_profile.mjs";
 import { requireSupportedNode } from "./node-floor.mjs";
 import { GatewayError, PolicyStore, verifier } from "./policy.mjs";
-import { renderGallery, renderLogin, renderProblem } from "./gallery.mjs";
+import { renderFile, renderGallery, renderLogin, renderProblem } from "./gallery.mjs";
 import { renderViewer } from "./viewer.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const COOKIE_NAME = "decks_session";
 const MAX_BODY_BYTES = 16384;
 const GALLERY_CSP = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'";
 
@@ -27,11 +26,17 @@ function cookies(request) {
   }).filter(([key]) => key));
 }
 
+// With this prefix a browser takes the cookie from this host alone, not from a neighbour in the same domain.
+function cookieName(production) { return production ? "__Host-decks_session" : "decks_session"; }
+
 function cookie(value, production, clear = false) {
-  return [`${COOKIE_NAME}=${value}`, "Path=/", "HttpOnly", "SameSite=Lax", `Max-Age=${clear ? 0 : 43200}`, ...(production ? ["Secure"] : [])].join("; ");
+  return [`${cookieName(production)}=${value}`, "Path=/", "HttpOnly", "SameSite=Lax", `Max-Age=${clear ? 0 : 43200}`, ...(production ? ["Secure"] : [])].join("; ");
 }
 
-function csrfToken(sessionSecret) { return verifier(`decks-csrf\0${sessionSecret}`); }
+/** Read by src/session.mjs: open tabs notice a sign-in or sign-out by a changed value. It grants nothing. */
+function visitCookie(value, production) {
+  return [`decks_visit=${value}`, "Path=/", "SameSite=Lax", "Max-Age=43200", ...(production ? ["Secure"] : [])].join("; ");
+}
 
 function returnPath(path, fallback = "/collection") {
   if (typeof path !== "string" || path.length > 1500 || path.includes("?") || path.includes("#") || path.includes("\\") || /[\x00-\x20\x7f]/.test(path)) return fallback;
@@ -116,7 +121,6 @@ function routePath(rawTarget) {
 const PROBLEMS = {
   403: ["This page can't be opened.", "Go back, reload the page and try again."],
   404: ["There's nothing at this address.", "Check that you have the whole link. If you do, the deck may have been replaced or taken down: ask the person who shared it."],
-  429: ["Too many tries.", "Wait a minute, then try again."],
   503: ["This page is temporarily unavailable.", "Try again in a few minutes."],
 };
 
@@ -130,7 +134,7 @@ function keysOf(input, allowed) {
 }
 
 /** One instance owns one SQLite store. Artifacts never imply access policy. */
-export function createGateway({ libraryRoot, policyPath, managementToken, origin, production = false, site = {}, now = () => Date.now(), loginLimit = 30, admissionPython = "python3", admissionTimeoutMs = 30000 } = {}) {
+export function createGateway({ libraryRoot, policyPath, managementToken, origin, production = false, site = {}, now = () => Date.now(), loginLimit = 150, admissionPython = "python3", admissionTimeoutMs = 30000 } = {}) {
   if (typeof managementToken !== "string" || managementToken.length < 32 || /[\s\x00-\x1f]/.test(managementToken) || managementToken.startsWith("dv_")) {
     throw new GatewayError("configuration", "A separate DECKS_MANAGEMENT_TOKEN of at least 32 non-whitespace characters is required.", 503);
   }
@@ -144,14 +148,13 @@ export function createGateway({ libraryRoot, policyPath, managementToken, origin
   const library = new ArtifactLibrary(libraryRoot, { admissionPython, admissionTimeoutMs });
   const policy = new PolicyStore(policyPath, library.root, { now });
   const loginRate = new RateLimit(now, loginLimit);
-  const globalLoginRate = new RateLimit(now, loginLimit * 10, 1);
   const managementRate = new RateLimit(now, 300);
   const publishing = new Set();
   const siteInfo = { title: site.title || "Decks", brand: site.brand || "decks" };
   const server = createServer((request, response) => {
     response.setHeader("cache-control", "no-store");
     response.setHeader("x-content-type-options", "nosniff");
-    response.setHeader("referrer-policy", "no-referrer");
+    response.setHeader("referrer-policy", "same-origin");
     response.setHeader("x-frame-options", "SAMEORIGIN");
     if (production) response.setHeader("strict-transport-security", "max-age=31536000");
     handle(request, response).catch(error => {
@@ -180,41 +183,27 @@ export function createGateway({ libraryRoot, policyPath, managementToken, origin
     return typeof authorization === "string" && authorization.startsWith("Bearer ") && equal(authorization.slice(7), managementToken);
   }
   function viewer(request) {
-    const value = cookies(request).get(COOKIE_NAME);
+    const value = cookies(request).get(cookieName(production));
     return { value, session: policy.session(value) };
   }
-  function admitLogin(request) {
-    // The connection address is authoritative; arbitrary forwarded headers are not.
-    loginRate.admit(request.socket.remoteAddress ?? "unknown");
-    globalLoginRate.admit("all");
-  }
-  function loginState(request, response) {
-    const state = viewer(request);
-    if (!state.session) {
-      admitLogin(request);
-      state.value = policy.createSession();
-      state.session = policy.session(state.value);
-      response.setHeader("set-cookie", cookie(state.value, production));
-    }
-    return state;
-  }
+  /** What keeps other sites from signing a visitor in or out: every browser names the page a form was sent from. */
   function sameOrigin(request) {
-    if (request.headers.origin !== actualOrigin() || (request.headers["sec-fetch-site"] && request.headers["sec-fetch-site"] !== "same-origin")) {
+    if (request.headers.origin !== actualOrigin() || ![undefined, "same-origin"].includes(request.headers["sec-fetch-site"])) {
       throw new GatewayError("forbidden", "A same-origin browser submission is required.", 403);
     }
   }
-  /** The session a form was made for, or null when that session has ended since. */
-  function formState(request, input) {
-    sameOrigin(request);
-    const state = viewer(request);
-    return state.session && equal(input.csrf, csrfToken(state.value)) ? state : null;
-  }
-  function readerOf(state) {
-    return { authenticated: Boolean(state.session?.key_id), label: state.session?.label ?? "", site: siteInfo,
-      csrf: state.session ? csrfToken(state.value) : "" };
+  function readerOf({ session }) {
+    return { authenticated: Boolean(session), label: session?.label ?? "", site: siteInfo };
   }
   function loginForm(request, response, status, target, { error = "", refused = false } = {}) {
-    html(response, status, renderLogin({ ...readerOf(loginState(request, response)), error, refused, returnTo: returnPath(target, "") }));
+    html(response, status, renderLogin({ ...readerOf(viewer(request)), error, refused, returnTo: returnPath(target, "") }));
+  }
+
+  /** Whether this is a deck's PDF or PowerPoint and the key opens it. */
+  function opensFile(target, session) {
+    const [, deckId, releaseId] = /^\/decks\/([^/]+)\/([^/]+)\/deck\.(?:pdf|pptx)$/.exec(target) ?? [];
+    const deck = deckId && session ? policy.deck(deckId) : null;
+    return deck !== null && deck.release_id === releaseId && policy.canRead(deck, session);
   }
 
   async function publish(request, deckId) {
@@ -293,15 +282,28 @@ export function createGateway({ libraryRoot, policyPath, managementToken, origin
     if (pathname === "/login") {
       if (request.method === "GET") {
         const query = new URL(request.url, actualOrigin()).searchParams;
-        loginForm(request, response, 200, query.get("return_to")); return;
+        const target = returnPath(query.get("return_to"), "");
+        const state = viewer(request);
+        if (opensFile(target, state.session)) { html(response, 200, renderFile({ ...readerOf(state), href: target })); return; }
+        loginForm(request, response, 200, target); return;
       }
       if (request.method === "POST") {
-        admitLogin(request);
-        const input = keysOf(await body(request, "application/x-www-form-urlencoded"), ["key", "csrf", "return_to"]);
-        const state = formState(request, input);
-        if (!state) { loginForm(request, response, 403, input.return_to, { error: "This page was open too long. Enter your key once more." }); return; }
-        // Copied from a message, a key brings spaces and line breaks with it.
-        const key = policy.authenticate(input.key?.replace(/[\s\u200b-\u200d\u2060]+/g, ""));
+        sameOrigin(request);
+        const input = keysOf(await body(request, "application/x-www-form-urlencoded"), ["key", "return_to"]);
+        let key;
+        let value;
+        try {
+          // The connection address is authoritative; arbitrary forwarded headers are not. Behind a proxy
+          // every visitor shares it, and a roomful opens a link at once.
+          loginRate.admit(request.socket.remoteAddress ?? "unknown");
+          // Copied from a message, a key brings spaces and line breaks with it.
+          key = policy.authenticate(input.key?.replace(/[\s\u200b-\u200d\u2060]+/g, ""));
+          if (key) value = policy.transaction(() => { policy.deleteSession(viewer(request).value); return policy.createSession(key.key_id); });
+        } catch (error) {
+          if (error.status !== 429) throw error;
+          response.setHeader("retry-after", "60");
+          loginForm(request, response, 429, input.return_to, { error: "Many people are signing in right now. Wait a minute, then enter your key once more." }); return;
+        }
         if (!key) {
           loginForm(request, response, 401, input.return_to, { error: "That key doesn't work. Check that you copied all of it, or ask the person who sent it for the current one." }); return;
         }
@@ -310,23 +312,23 @@ export function createGateway({ libraryRoot, policyPath, managementToken, origin
           const decks = policy.collection(key);
           target = decks.length === 1 ? presentationBase(decks[0].deck_id, decks[0].release_id) : "/collection";
         }
-        const value = policy.transaction(() => { policy.deleteSession(state.value); return policy.createSession(key.key_id); });
-        response.writeHead(303, { location: target, "set-cookie": cookie(value, production) }); response.end(); return;
+        if (opensFile(target, key)) target = `/login?return_to=${encodeURIComponent(target)}`;
+        response.writeHead(303, { location: target, "set-cookie": [cookie(value, production), visitCookie(randomBytes(6).toString("hex"), production)] });
+        response.end(); return;
       }
       throw new GatewayError("method_not_allowed", "Use GET or POST for login.", 405);
     }
     if (pathname === "/logout") {
       if (request.method !== "POST") throw new GatewayError("method_not_allowed", "Logout requires POST.", 405);
-      const input = keysOf(await body(request, "application/x-www-form-urlencoded"), ["csrf", "return_to"]);
-      const state = formState(request, input);
-      if (state) policy.deleteSession(state.value);
-      else if (viewer(request).session) throw new GatewayError("forbidden", "Session form expired; open the form again.", 403);
-      response.writeHead(303, { location: "/?signed_out", "set-cookie": cookie("", production, true) }); response.end(); return;
+      sameOrigin(request);
+      policy.deleteSession(viewer(request).value);
+      response.writeHead(303, { location: "/?signed_out", "set-cookie": [cookie("", production, true), visitCookie("out", production)] }); response.end(); return;
     }
     if (!["GET", "HEAD"].includes(request.method)) throw new GatewayError("method_not_allowed", "This route is read-only.", 405);
     if (pathname === "/favicon.ico") { response.writeHead(204); response.end(); return; }
     if (pathname.startsWith("/ui/")) {
       const mapping = new Map([["/ui/gallery.css", ["src/gallery.css", "text/css; charset=utf-8"]], ["/ui/gallery-client.mjs", ["src/gallery-client.mjs", "text/javascript; charset=utf-8"]],
+        ["/ui/session.mjs", ["src/session.mjs", "text/javascript; charset=utf-8"]],
         ["/ui/viewer.css", ["src/viewer.css", "text/css; charset=utf-8"]], ["/ui/viewer-client.mjs", ["src/viewer-client.mjs", "text/javascript; charset=utf-8"]]]);
       let file = mapping.get(pathname);
       if (!file && /^\/ui\/fonts\/[A-Za-z0-9_-]+\.woff2$/.test(pathname)) file = [pathname.slice(1), "font/woff2"];
@@ -341,7 +343,7 @@ export function createGateway({ libraryRoot, policyPath, managementToken, origin
     const state = viewer(request);
     const reader = readerOf(state);
     if (pathname === "/" || pathname === "/collection") {
-      if (pathname === "/collection" && !state.session?.key_id) { loginForm(request, response, 401, "/collection"); return; }
+      if (pathname === "/collection" && !state.session) { loginForm(request, response, 401, "/collection"); return; }
       const allowed = pathname === "/" ? policy.decks().filter(deck => deck.is_public) : policy.collection(state.session);
       const decks = [];
       for (const deck of allowed) {

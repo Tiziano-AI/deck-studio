@@ -134,14 +134,11 @@ export async function fixture(t, options = {}) {
       ...(input === undefined ? {} : { body: JSON.stringify(input) }) });
     return { ...result, json: JSON.parse(result.text) };
   }
-  function csrf(text) { return /name="csrf" value="([^"]+)"/.exec(text)?.[1]; }
-  async function login(key, { cookie: oldCookie, returnTo = "/collection" } = {}) {
-    const form = await request(`/login?return_to=${encodeURIComponent(returnTo)}`, { cookie: oldCookie });
-    const preauth = form.headers.get("set-cookie")?.split(";", 1)[0] ?? oldCookie;
-    const result = await request("/login", { method: "POST", cookie: preauth, headers: { origin: base, "content-type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({ key, csrf: csrf(form.text), return_to: returnTo }).toString() });
-    return { ...result, cookie: result.headers.get("set-cookie")?.split(";", 1)[0], preauth };
+  async function login(key, { cookie, returnTo = "/collection" } = {}) {
+    const result = await request("/login", { method: "POST", cookie, headers: { origin: base, "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ key, return_to: returnTo }).toString() });
+    return { ...result, cookie: result.headers.get("set-cookie")?.split(";", 1)[0] };
   }
-  return { directory, libraryRoot, policyPath, managementToken, start, stop, request, api, csrf, login,
+  return { directory, libraryRoot, policyPath, managementToken, start, stop, request, api, login,
     get base() { return base; }, get server() { return server; } };
 }
