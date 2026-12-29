@@ -44,12 +44,14 @@ async function ownWords() {
   const profile = mkdtempSync(join(tmpdir(), "deck-studio-"));
   const browser = spawn(browserPath, ["--headless", `--user-data-dir=${profile}`, "--dump-dom", "about:blank"], { stdio: ["ignore", "ignore", "pipe"], detached: true });
   const stop = () => { try { process.kill(-browser.pid, "SIGKILL"); } catch { /* already gone */ } };
+  browser.on("error", () => {}); // Then it said nothing.
   const timer = setTimeout(stop, 15000);
   let said = "";
   try {
     for await (const part of browser.stderr) if (sandboxRefused(said += part)) stop();
   } finally {
     clearTimeout(timer);
+    stop();
     rmSync(profile, { recursive: true, force: true });
   }
   return said;

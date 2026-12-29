@@ -302,10 +302,14 @@ test("only the gallery's own pages sign a visitor in or out, and a new key ends 
   }
   assert.equal((await f.request("/collection", { cookie: switched.cookie })).status, 401);
   assert.equal((await f.login(north.secret, { returnTo: "//evil.test" })).headers.get("location"), "/collection");
+  // An address no deck can have is still only an address: the key counts and the page says there's nothing there.
+  const nowhere = await f.login(north.secret, { returnTo: "/decks/my.deck/r1/deck.pdf" });
+  assert.equal(nowhere.headers.get("location"), "/decks/my.deck/r1/deck.pdf");
+  assert.equal((await f.request("/collection", { cookie: nowhere.cookie })).status, 200);
   assert.equal((await f.request("/api/v1/keys", { headers: { authorization: `Bearer ${f.managementToken}`, origin: f.base } })).status, 401);
 });
 
-test("in production the session cookie is bound to this one host", async t => {
+test("in production every cookie stays on HTTPS", async t => {
   const f = await fixture(t);
   const { north } = await seed(f);
   await f.stop();
@@ -320,11 +324,9 @@ test("in production the session cookie is bound to this one host", async t => {
   const signed = await ask("/login", { origin, "content-type": "application/x-www-form-urlencoded" }, new URLSearchParams({ key: north.secret }).toString());
   assert.equal(signed.statusCode, 303);
   const [session, visit] = signed.headers["set-cookie"];
-  assert.match(session, /^__Host-decks_session=ds_[\w-]{43}; Path=\/; HttpOnly; SameSite=Lax; Max-Age=43200; Secure$/);
+  assert.match(session, /^decks_session=ds_[\w-]{43}; Path=\/; HttpOnly; SameSite=Lax; Max-Age=43200; Secure$/);
   assert.match(visit, /; Secure$/);
-  const value = session.split(";", 1)[0];
-  assert.equal((await ask("/collection", { cookie: value })).statusCode, 200);
-  assert.equal((await ask("/collection", { cookie: value.replace("__Host-", "") })).statusCode, 401, "a neighbouring host could have set that one");
+  assert.equal((await ask("/collection", { cookie: session.split(";", 1)[0] })).statusCode, 200);
 });
 
 test("a visitor's browser gets a page and a way on where a program gets JSON", async t => {

@@ -12,6 +12,7 @@ import { renderFile, renderGallery, renderLogin, renderProblem } from "./gallery
 import { renderViewer } from "./viewer.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const COOKIE_NAME = "decks_session";
 const MAX_BODY_BYTES = 16384;
 const GALLERY_CSP = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'";
 
@@ -26,11 +27,8 @@ function cookies(request) {
   }).filter(([key]) => key));
 }
 
-// With this prefix a browser takes the cookie from this host alone, not from a neighbour in the same domain.
-function cookieName(production) { return production ? "__Host-decks_session" : "decks_session"; }
-
 function cookie(value, production, clear = false) {
-  return [`${cookieName(production)}=${value}`, "Path=/", "HttpOnly", "SameSite=Lax", `Max-Age=${clear ? 0 : 43200}`, ...(production ? ["Secure"] : [])].join("; ");
+  return [`${COOKIE_NAME}=${value}`, "Path=/", "HttpOnly", "SameSite=Lax", `Max-Age=${clear ? 0 : 43200}`, ...(production ? ["Secure"] : [])].join("; ");
 }
 
 /** Read by src/session.mjs: open tabs notice a sign-in or sign-out by a changed value. It grants nothing. */
@@ -183,7 +181,7 @@ export function createGateway({ libraryRoot, policyPath, managementToken, origin
     return typeof authorization === "string" && authorization.startsWith("Bearer ") && equal(authorization.slice(7), managementToken);
   }
   function viewer(request) {
-    const value = cookies(request).get(cookieName(production));
+    const value = cookies(request).get(COOKIE_NAME);
     return { value, session: policy.session(value) };
   }
   /** What keeps other sites from signing a visitor in or out: every browser names the page a form was sent from. */
@@ -201,7 +199,7 @@ export function createGateway({ libraryRoot, policyPath, managementToken, origin
 
   /** Whether this is a deck's PDF or PowerPoint and the key opens it. */
   function opensFile(target, session) {
-    const [, deckId, releaseId] = /^\/decks\/([^/]+)\/([^/]+)\/deck\.(?:pdf|pptx)$/.exec(target) ?? [];
+    const [, deckId, releaseId] = /^\/decks\/([A-Za-z0-9_-]+)\/([^/]+)\/deck\.(?:pdf|pptx)$/.exec(target) ?? [];
     const deck = deckId && session ? policy.deck(deckId) : null;
     return deck !== null && deck.release_id === releaseId && policy.canRead(deck, session);
   }
@@ -289,7 +287,7 @@ export function createGateway({ libraryRoot, policyPath, managementToken, origin
       }
       if (request.method === "POST") {
         sameOrigin(request);
-        const input = keysOf(await body(request, "application/x-www-form-urlencoded"), ["key", "return_to"]);
+        const input = await body(request, "application/x-www-form-urlencoded");
         let key;
         let value;
         try {

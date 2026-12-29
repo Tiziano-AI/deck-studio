@@ -93,7 +93,7 @@ class DeckParser(HTMLParser):
             self.css.append(data)
         elif "script" in tags:
             self.js.append(data)
-            self.module_files |= self.module and bool(re.search(r"^\s*(?:import|export)\b", data, re.MULTILINE))
+            self.module_files |= self.module and bool(re.search(r"(?:^|;)\s*(?:import|export)\b", data, re.MULTILINE))
         elif "body" in tags:
             self.text.append(data)
 
@@ -131,7 +131,7 @@ def css_urls(code: str, *, only_imported: bool = False, choices: bool = False) -
     urls = []
     for token in CSS_TOKEN_RE.finditer(code):
         if token["choices"] is not None and not only_imported:
-            urls += css_urls(re.sub(r"\btype\([^)]*\)", "", token["choices"]), choices=True)
+            urls += css_urls(re.sub(r"\btype\([^)]*\)", "", token["choices"], flags=re.IGNORECASE), choices=True)
         name = token["url"] or (token["string"] if token["imported"] or choices else None)
         if name and (token["imported"] or not only_imported):
             urls.append(name.strip().strip("\"'"))
@@ -152,6 +152,8 @@ class AssetReferenceParser(HTMLParser):
         self.element = tag
         if tag == "style":
             self.styles.append("")
+        elif tag == "script":
+            self.script += "\n"
         for key, value in attrs:
             if key in {"href", "xlink:href", "poster", "src"}:
                 self.urls.append(value or "")

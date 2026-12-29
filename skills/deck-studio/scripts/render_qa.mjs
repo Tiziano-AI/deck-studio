@@ -403,11 +403,12 @@ async function inspectPage(page, index, slideCount) {
 }
 
 // Letters the deck's font doesn't have. This computer draws them in a font nobody chose, the next one in another.
-// A font the element names itself is a choice, not a loan.
+// Only a font the deck brings is judged: any other already depends on the computer. A font the element names
+// itself is a choice, not a loan.
 async function borrowedLetters(cdp, declared) {
   const plain = (name) => name.trim().replace(/^["']|["']$/g, "");
   const { root } = await cdp.send("DOM.getDocument", { depth: -1 });
-  const { nodeId } = await cdp.send("DOM.querySelector", { nodeId: root.nodeId, selector: ".slide.active" });
+  const { nodeId } = await cdp.send("DOM.querySelector", { nodeId: root.nodeId, selector: ".slide.active, .slide.visible" });
   const find = (node) => (node.nodeId === nodeId ? node : node.children?.reduce((found, child) => found ?? find(child), undefined));
   const loans = [];
   const visit = async (node, parent) => {
@@ -417,8 +418,7 @@ async function borrowedLetters(cdp, declared) {
     if (fonts.every((font) => font.isCustomFont)) return;
     const { computedStyle } = await cdp.send("CSS.getComputedStyleForNode", { nodeId: parent.nodeId });
     const families = computedStyle.find(({ name }) => name === "font-family").value.split(",").map(plain);
-    // A text wholly in a system font shows only which fonts this computer has, unless the deck brought its own.
-    if (fonts.length === 1 && !declared.includes(families[0])) return;
+    if (!declared.includes(families[0].toLowerCase())) return;
     for (const { familyName, isCustomFont } of fonts)
       if (!isCustomFont && !families.some((name) => name.toLowerCase() === familyName.toLowerCase()))
         loans.push({ text: node.nodeValue.trim().replace(/\s+/g, " "), family: families[0], drawnIn: familyName });
@@ -543,7 +543,7 @@ async function run() {
       const cdp = await page.context().newCDPSession(page);
       await cdp.send("DOM.enable");
       await cdp.send("CSS.enable");
-      const declared = await page.evaluate(() => [...document.fonts].map((face) => face.family.replace(/^["']|["']$/g, "")));
+      const declared = await page.evaluate(() => [...document.fonts].map((face) => face.family.replace(/^["']|["']$/g, "").toLowerCase()));
       for (let index = 0; index < slideCount; index++) {
         const frame = await screenshotAt(index);
         const probe = await inspectPage(page, index, slideCount);

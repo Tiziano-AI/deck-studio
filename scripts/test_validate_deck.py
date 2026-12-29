@@ -61,7 +61,8 @@ class DeckStructureTests(unittest.TestCase):
     def test_only_module_files_warn_not_self_contained_inline_code(self):
         source = deck().replace("<script>", '<script type="module">')
         self.assertEqual(validate(source)["warnings"], [])
-        self.assertIn("from disk", validate(source.replace(JS, 'import "./stage.js";'), {"stage.js": JS})["warnings"][0])
+        for code in ('import "./stage.js";', 'const a = 1; import "./stage.js";'):
+            self.assertIn("from disk", validate(source.replace(JS, code), {"stage.js": JS})["warnings"][0])
 
     def test_deliberate_audience_language_is_not_banned(self):
         words = "style option; option b; preview.md; template.json; generated from; file path; proof gate; proof limit; visual acceptance; rendered QA; local artifact; external send requires; content fidelity; metadata leak"
@@ -142,7 +143,7 @@ class PythonCompatibilityTests(unittest.TestCase):
             "hover.css": '<style>@import"hover.css";</style>',
             "images/after.png": """<style>.a::before{content:"/*"}.a:hover{background:url(images/after.png)}.b::before{content:"*/"}</style>""",
             "images/last.png": "<style>/* unclosed</style><style>.c:hover{background:url(images/last.png)}</style>",
-            "images/x2.png": '<style>.d{background:image-set("images/one.png" 1x, "images/x2.png" 2x)}</style>',
+            "images/x2.png": '<style>.d{background:image-set("images/one.png" TYPE("image/png") 1x, "images/x2.png" type("image/png") 2x)}</style>',
         }
         page = deck().replace("</body>", "".join(named.values()) + "</body>")
         with tempfile.TemporaryDirectory() as folder:
@@ -178,10 +179,10 @@ class PythonCompatibilityTests(unittest.TestCase):
             self.write(root, {
                 "deck.html": page, "more/map.html": """<script type="module">
                     import { draw,
-                             zoom } from "./map.js"; const place = "./nowhere.js"; import d3 from "d3";</script>""",
+                             zoom } from "./map.js"; const place = "./nowhere.js"; import d3 from "d3"</script><script type="module">import "./key.js"</script>""",
                 "more/map.js": """import"../data.mjs";export*from'./tiles.js';export const from = "./nowhere.js";""",
-                "data.mjs": "export default [];", "more/tiles.js": ""})
-            self.assertEqual(local_assets(root), {"deck.html", "more/map.html", "more/map.js", "data.mjs", "more/tiles.js"})
+                "data.mjs": "export default [];", "more/tiles.js": "", "more/key.js": ""})
+            self.assertEqual(local_assets(root), {"deck.html", "more/map.html", "more/map.js", "data.mjs", "more/tiles.js", "more/key.js"})
             (root / "data.mjs").unlink()
             self.assertIn("more/map.js needs data.mjs", self.check(root / "deck.html")["error"])
 

@@ -202,11 +202,11 @@ export class PolicyStore {
   createSession(keyId) {
     const value = secret("ds");
     this.db.prepare("DELETE FROM sessions WHERE expires_at<=?").run(this.now());
+    this.db.prepare(`DELETE FROM sessions WHERE verifier IN
+      (SELECT verifier FROM sessions WHERE key_id=? ORDER BY expires_at DESC LIMIT -1 OFFSET ?)`).run(keyId, SESSIONS_PER_KEY - 1);
     if (this.db.prepare("SELECT count(*) AS count FROM sessions").get().count >= 20000) {
       throw new GatewayError("rate_limited", "Session capacity reached; retry after existing sessions expire.", 429);
     }
-    this.db.prepare(`DELETE FROM sessions WHERE verifier IN
-      (SELECT verifier FROM sessions WHERE key_id=? ORDER BY expires_at DESC LIMIT -1 OFFSET ?)`).run(keyId, SESSIONS_PER_KEY - 1);
     this.db.prepare("INSERT INTO sessions VALUES(?,?,?)").run(verifier(value), keyId, this.now() + 12 * 60 * 60 * 1000);
     return value;
   }
