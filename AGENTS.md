@@ -51,7 +51,7 @@ Then the tests of what you changed. Those marked * need a prepared package
 | Packaging, library, admission | `python3 -m unittest scripts/test_release_admission.py scripts/test_packaging_atomic.py scripts/test_proof_identity.py` * |
 | Setup | `node --test scripts/test_setup_runtime.mjs` |
 | Slide runtime, check, PDF | `node --test scripts/test_runtime.mjs` * |
-| PowerPoint | `DECKS_TEST_NATIVE_PPTX=1 DECKS_TEST_NATIVE_RENDER=1 python3 -m unittest scripts/test_pptx_producer.py` * |
+| PowerPoint | `DECKS_TEST_NATIVE_PPTX=1 DECKS_TEST_NATIVE_RENDER=1 python3 -m unittest scripts/test_pptx_producer.py`, `node --test scripts/test_pptx_compare.mjs` * |
 | Gallery (Node 26 only) | `npm test --prefix publisher/static-server` |
 | What the check and the gallery share | `node --test scripts/test_delivery_profile.mjs scripts/test_delivery_gateway.mjs scripts/test_viewer_gateway.mjs` * |
 
