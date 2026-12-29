@@ -30,6 +30,22 @@ directions meet, and the space between labels where another font stands in.
 Double rules on a table are separate lines. If you move or resize the table in
 PowerPoint, move the lines with it.
 
+The command also draws the finished file again in the browser and compares it with
+the page. Whatever an audience would see differently, for whatever reason, becomes a
+note as well, with the element and its place in the slide's 1920 × 1080 pixels:
+“Much lighter in the PowerPoint”, `<div.card> "Uptime" at 200,300 (700×300)`. If a
+note already names that loss for the element, the finding stands there under `seen`.
+Look at each place. Hidden or unreadable words always need a repair.
+
+It draws by PowerPoint's rules, but it isn't PowerPoint. It can't see an arrow that
+PowerPoint turns into an emoji, a typeface it replaces or a line it breaks
+elsewhere. It passes over charts PowerPoint draws itself, very faint things, lines
+and corners of a few pixels, and words that only move within their paragraph. Words
+inside a picture count as part of the picture. “Not compared” in a note names
+something in the file the check doesn't know; `compared: false` means that it
+couldn't run at all; the command prints the reason. Neither stops the export. A
+report without such notes doesn't replace looking.
+
 ## Charts
 
 A drawn chart stays a drawing, so that it matches the browser. When the person
