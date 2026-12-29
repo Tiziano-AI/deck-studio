@@ -136,7 +136,8 @@
 
   const handleKeydown = (event) => {
     // On a slide control only Space and Enter are the button's own keys.
-    const taken = controls.contains(event.target) ? event.key === " " || event.key === "Enter" : isInteractive(event.target);
+    const taken = controls.contains(event.target) ? event.key === " " || event.key === "Enter"
+      : isInteractive(event.target) || scrolls(event.target, "Width") || scrolls(event.target, "Height");
     if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
         event.isComposing || taken) return;
 
@@ -178,8 +179,17 @@
   };
 
   const isInteractive = (target) => target instanceof Element && Boolean(target.closest(
-    'a, button, input, textarea, select, summary, video, audio, [contenteditable]:not([contenteditable="false"]), [tabindex]:not([tabindex="-1"]), [role="button"], [role="link"], [role="textbox"], [role="slider"], [role="menu"], [role="tablist"]',
+    'a, button, label, input, textarea, select, summary, video, audio, [contenteditable]:not([contenteditable="false"]), [tabindex]:not([tabindex="-1"]), [role="button"], [role="link"], [role="textbox"], [role="slider"], [role="menu"], [role="tablist"]',
   ));
+
+  // Whether the target lies in a box that scrolls that way, such as a wide table.
+  const scrolls = (target, way) => {
+    for (let box = target; box instanceof Element && box !== stage; box = box.parentElement) {
+      if (box[`scroll${way}`] > box[`client${way}`] &&
+          /auto|scroll/.test(getComputedStyle(box)[way === "Width" ? "overflowX" : "overflowY"])) return true;
+    }
+    return false;
+  };
 
   const handlePointerAction = (event) => {
     const target = event.target instanceof Element ? event.target.closest("[data-action]") : null;
@@ -212,6 +222,10 @@
   controls.addEventListener("mousedown", (event) => event.preventDefault());
   controls.addEventListener("focusin", showControls);
   controls.addEventListener("focusout", showControls);
+  // In a page that is zoomed in, a finger moves the slide and never turns it.
+  const zoomedIn = () => {
+    try { return window.top.visualViewport.scale > 1.01; } catch { return false; }
+  };
   // Observe taps without adding an overlay above audience links or controls.
   let touchStart = null;
   document.addEventListener("pointerdown", (event) => {
@@ -224,19 +238,18 @@
     touchStart = null;
     if (!start || start.id !== event.pointerId || event.defaultPrevented || isInteractive(event.target) ||
         Math.hypot(event.clientX - start.x, event.clientY - start.y) > 12) return;
-    if (event.clientX < window.innerWidth / 3) prev("tap");
+    if (zoomedIn()) showControls();
+    else if (event.clientX < window.innerWidth / 3) prev("tap");
     else if (event.clientX > window.innerWidth * 2 / 3) next("tap");
     else showControls();
   });
-  // A sideways swipe turns the page too, unless the page is zoomed in: then the finger moves the slide.
+  // A sideways swipe turns the page too, unless it scrolls what it touches.
   // Touch events, because a browser may cancel the pointer once a finger moves.
   let swipeStart = null;
-  const zoomedIn = () => {
-    try { return window.top.visualViewport.scale > 1.01; } catch { return false; }
-  };
   document.addEventListener("touchstart", (event) => {
     const [touch] = event.touches;
-    swipeStart = event.touches.length === 1 && !isInteractive(event.target) ? { x: touch.clientX, y: touch.clientY } : null;
+    const free = event.touches.length === 1 && !isInteractive(event.target) && !scrolls(event.target, "Width");
+    swipeStart = free ? { x: touch.clientX, y: touch.clientY } : null;
   }, { passive: true });
   document.addEventListener("touchcancel", () => { swipeStart = null; });
   document.addEventListener("touchend", (event) => {

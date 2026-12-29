@@ -163,8 +163,9 @@ test("a mouse click on the pill leaves the keyboard and a presenter's clicker wo
   assert.equal(await page.evaluate(() => document.activeElement.dataset.action), "prev", "the pressed button keeps its focus");
 });
 
-test("a sideways swipe turns the page; a short, steep, two-finger or zoomed-in one doesn't", async (t) => {
-  const { browser, url } = await fixture(t);
+test("a sideways swipe turns the page; a short, steep, two-finger or zoomed-in one doesn't, nor one that scrolls a table", async (t) => {
+  const { browser, url } = await fixture(t, { extra: `<div id="wide" style="position:absolute;top:500px;left:0;width:1900px;height:500px;overflow:auto"><p style="width:4000px;height:900px;margin:0">A wide table</p></div>
+    <label style="position:absolute;top:300px;left:1500px;width:400px;height:150px;font-size:40px">Remote<input type="checkbox"></label>` });
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   await page.goto(url);
   const cdp = await page.context().newCDPSession(page);
@@ -182,8 +183,19 @@ test("a sideways swipe turns the page; a short, steep, two-finger or zoomed-in o
   assert.equal(await swipe([200, 700], [165, 700]), 0);
   assert.equal(await swipe([250, 500], [170, 700]), 0);
   assert.equal(await swipe([250, 700], [100, 700], 2), 0);
+  assert.equal(await swipe([300, 460], [120, 460]), 0);
+  assert.ok(await page.evaluate(() => document.querySelector("#wide").scrollLeft) > 0, "the finger scrolls the table");
+  // Its keys scroll it too, while it has the focus.
+  await page.evaluate(() => { const wide = document.querySelector("#wide"); wide.tabIndex = -1; wide.focus(); });
+  await page.keyboard.press("PageDown");
+  assert.equal(await page.evaluate(() => WebSlidesStudio.current()), 0);
+  // A label belongs to its field, at the side of the slide too.
+  await page.locator("label").tap();
+  assert.deepEqual(await page.evaluate(() => [WebSlidesStudio.current(), document.querySelector("label input").checked]), [0, true]);
   await cdp.send("Emulation.setPageScaleFactor", { pageScaleFactor: 2 });
   assert.equal(await swipe([300, 700], [120, 700]), 0);
+  await page.touchscreen.tap(380, 700);
+  assert.equal(await page.evaluate(() => WebSlidesStudio.current()), 0, "a tap in a zoomed page turns nothing");
 });
 
 test("duplicate history notifications preserve new number entry; real navigation still cancels it", async (t) => {
