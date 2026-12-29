@@ -50,13 +50,14 @@ class NativeInspectionTests(unittest.TestCase):
         self.assertNotIn(str(self.root), json.dumps(result))
         self.assertEqual(result, inspection.inspect_pptx(self.path))
 
-    def test_export_checks_sizes_outside_slides_and_refs_inside_svg(self):
+    def test_export_checks_sizes_outside_slides_and_picture_formats(self):
         for part, markup, issue in [
             ("ppt/slideMasters/slideMaster1.xml", '<ext cx="30" cy="-1"/>', "invalid cy"),
             ("ppt/slideLayouts/slideLayout2.xml", '<ext cy="30"/>', "invalid cx"),
             ("ppt/slideLayouts/slideLayout2.xml", "<xfrm/>", "missing position or size"),
             ("ppt/charts/chart1.xml", '<srgbClr val="undefined"/>', "invalid color"),
-            ("ppt/media/photo.svg", '<svg><image href="photo.png"/></svg>', "linked SVG"),
+            ("ppt/media/photo.svg", '<svg><image href="photo.png"/></svg>', "unexpected SVG"),
+            ("ppt/media/photo.jpg", "RIFF....WEBP", "unexpected picture format"),
         ]:
             with self.subTest(part=part):
                 fixture(self.path)
@@ -293,8 +294,8 @@ class NativeProducerIntegrationTests(unittest.TestCase):
                 <stop stop-color="red"/><stop offset="1" stop-color="blue"/>
               </linearGradient></defs><rect width="300" height="300" fill="url(#tint)"/>
             </svg>
-            <div style="position:absolute;left:1150px;top:380px;width:400px;height:300px;background:cyan">Paper</div>
-            <div style="position:absolute;left:1350px;top:380px;width:400px;height:300px;background:magenta;
+            <div aria-label="Two plates" style="position:absolute;left:1150px;top:380px;width:400px;height:300px;background:cyan">Paper</div>
+            <div aria-label="Two plates" style="position:absolute;left:1350px;top:380px;width:400px;height:300px;background:magenta;
                         mix-blend-mode:multiply;color:white;line-height:300px;padding-left:20px">Stamp</div>
             <p style="font-family:AbsentFace,sans-serif;filter:blur(1px)">This effect is not portable</p>
           </section>
@@ -373,6 +374,9 @@ class NativeProducerIntegrationTests(unittest.TestCase):
         for value in (b"Ricavi", b"Marzo", b"1200.5", b"-12"):
             self.assertIn(value, sheet)
             self.assertIn(value, chart)
+        with self.assertRaisesRegex(ValueError, "wrong worksheet cells"):
+            inspection._chart_data(ET.fromstring(chart.replace(b"Sheet1!$B$2:", b"Sheet1!$C$2:")),
+                                   self.parts["ppt/embeddings/chart1.xlsx"])
 
     def test_report_names_replaced_font_and_effects(self):
         changes = json.dumps(self.summary["slides"][4]["notes"]).lower()
@@ -385,6 +389,8 @@ class NativeProducerIntegrationTests(unittest.TestCase):
         self.assertIn(b">Label<", slide)
         self.assertIn(b">Paper<", slide)
         self.assertIn(b">Stamp<", slide)
+        self.assertIn(b'descr="Two plates"', slide)
+        self.assertNotIn(b"Two plates; Two plates", slide)
         photos = [base64.b64encode(b).decode() for n, b in self.parts.items() if n.endswith(".jpg")]
         self.assertEqual(len(photos), 2)
         sample = """import {launchBrowser} from './scripts/browser_runtime.mjs';
@@ -446,9 +452,9 @@ class NativeProducerIntegrationTests(unittest.TestCase):
     def test_small_pages_use_the_painted_text_and_only_unambiguous_chart_data(self):
         def plot(a, b):
             return f"""<figure data-chart="column" style="width:650px;height:340px">
-                <p style="height:150px">Visible bars</p><figcaption>Monthly fees</figcaption>
+                <div style="width:100px;height:150px;background:navy"></div><figcaption>Monthly fees</figcaption>
                 <table hidden><tr><th>Plan</th><th>Fee</th></tr>
-                <tr><td>First</td><td data-value="">{a}</td></tr><tr><td>Second</td><td>{b}</td></tr></table></figure>"""
+                <tr><td>First</td><td>{a}</td></tr><tr><td>Second</td><td>{b}</td></tr></table></figure>"""
 
         cases = [
             ("""<style>body{counter-reset:chapter 3}.title{counter-set:chapter 7}
@@ -492,8 +498,8 @@ class NativeProducerIntegrationTests(unittest.TestCase):
                 <rect width="100" height="100" fill="blue"/><text y="60">Ink</text></svg></figure>
                 <svg width="200" height="200"><image href="icon.png" width="180" height="180"/></svg>""",
              ["Paper", "Ink"]),
-            (plot("1.2m", "900k"), ["Visible bars", "Monthly fees"]),
-            (plot("($120)", "$10"), ["Visible bars", "Monthly fees"]),
+            (plot("1.2m", "900k"), ["Monthly fees"]),
+            (plot("($120)", "$10"), ["Monthly fees"]),
             (plot("-$50", "$80"), ["Monthly fees"]),
             ("""<div style="isolation:isolate;position:relative">Front
                 <div style="position:absolute;inset:0;background:maroon;z-index:-1"></div></div>
@@ -504,7 +510,7 @@ class NativeProducerIntegrationTests(unittest.TestCase):
                 <img src="strip.webp" style="width:300px;height:180px;object-fit:cover;object-position:right">""", []),
             ("""<p style="font-variant-numeric:lining-nums">14678</p><p style="font-kerning:none">Stop</p>
                 <p style="font-size:100px;transform:rotate(-5deg) scaleX(1.3)">Wide</p>
-                <p style="font-size:100px;transform:scaleX(.65)">Tight</p><p>AV</p>""", ["14678", "Stop", "Wide", "Tight"]),
+                <p style="font-size:100px;transform:scaleX(.65)">Tight</p><p>AV</p>""", ["14678", "Stop"]),
             # Enlarging the final row of an opaque photograph must not fade to white.
             ("""<svg style="position:absolute;left:1020px;top:332px;display:block"
                        width="201" height="564" viewBox="0 0 201 564">
@@ -556,16 +562,37 @@ class NativeProducerIntegrationTests(unittest.TestCase):
                     <rect fill="#80a0ff" width="300" height="80"/>
                   </g>
                 </svg>""", ["Title"]),
+            (plot("10", "20").replace("<td>10", '<td data-value="500">10'), ["Monthly fees"]),
+            (plot("-10", "20").replace("column", "pie"), ["Monthly fees"]),
+            (plot("10", "20").replace("</div>", "Visible bars</div>"), ["Visible bars", "Monthly fees"]),
+            ("""<style>.initial::first-letter { color: red; font-size: 70px }</style>
+                <p class="initial">Seven</p><p style="text-emphasis:dot">Priority</p>
+                <ul><li>Outer<ul><li>Inner</li></ul></li></ul>
+                <div aria-label="Cut tile" style="background:navy;width:96px;height:96px;
+                  border-radius:20px;corner-shape:scoop"></div>""", ["Seven", "Priority", "Outer", "Inner"]),
+            ("""<table><tr><td>Margin</td><td style="position:relative;background:lightgray">
+                <i style="position:absolute;inset:0 70% 0 0;background:navy"></i>
+                <span style="position:relative">Forecast</span></td>
+                <td><a href="https://example.org/budget">Budget</a></td></tr></table>""",
+             ["Margin", "Forecast", "Budget"]),
+            ("""<img src="badge.svg" width="800" height="450" alt="Badge">
+                <img src="fake.jpg" width="80" height="40" alt="Strip">""", []),
+            # A single series name and values on a line chart are in the workbook, not on the slide.
+            (plot("10", "20").replace("</div>", "Fee</div>"), ["Fee", "Monthly fees"]),
+            (plot("10", "20").replace("column", "line").replace("</div>", "10</div>"), ["10", "Monthly fees"]),
         ]
         # 8 × 4 opaque WebP. Two different crops should share one original-size picture.
         (self.root / "strip.webp").write_bytes(base64.b64decode("UklGRhwAAABXRUJQVlA4TA8AAAAvB8AAAAcQ0f/+ByKi/wEA"))
+        (self.root / "fake.jpg").write_bytes((self.root / "strip.webp").read_bytes())
+        (self.root / "badge.svg").write_text(
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900"><circle cx="640" cy="450" r="200"/></svg>')
         html = "".join(f'<section class="slide" id="{("split" if i == 5 else f"s{i}")}">{body}</section>'
                        for i, (body, _) in enumerate(cases, 1))
         target, report = self.convert("cases", html)
         data = inspection.inspect_pptx(target, len(cases), text=True)
         for i, ((_, expected), slide) in enumerate(zip(cases, data["slides"]), 1):
             with self.subTest(slide=i):
-                text = " ".join(slide["text"].split())
+                text = " ".join(slide["text"].replace("\u00ad", "").split())
                 for word in expected:
                     self.assertIn(word, text)
                 self.assertNotIn("Hidden", text)
@@ -590,9 +617,28 @@ class NativeProducerIntegrationTests(unittest.TestCase):
             drawing = "".join(slides[5].find("p:cSld/p:spTree", ns).itertext())
             self.assertLess(drawing.index("Paper"), drawing.index("Ink"))
             self.assertIsNotNone(slides[5].find(".//p:pic", ns))
-            for name in deck.namelist():
-                if name.endswith(".svg"):
-                    self.assertNotIn(b"icon.png", deck.read(name))
+            self.assertFalse(any(name.endswith(".svg") for name in deck.namelist()))
+            self.assertIn("\u00ad", "".join(slides[3].itertext()))
+            for i, why in [(20, "data-value"), (21, "Negative slice"), (22, "Visible words"),
+                           (26, "Visible words"), (27, "Visible words")]:
+                self.assertIn(why, json.dumps(report["slides"][i-1]["notes"]))
+            css = json.dumps(report["slides"][22]["notes"])
+            for fragment in ["::first-letter", "Seven", "text-emphasis", "Priority", "corner-", "Cut tile"]:
+                self.assertIn(fragment, css)
+            self.assertIsNotNone(slides[22].find(".//p:pic", ns))
+            self.assertIsNotNone(slides[22].find(".//a:buChar[@char='◦']", ns))
+            self.assertIsNotNone(slides[23].find(".//a:tc//a:rPr/a:hlinkClick", ns))
+            layers = list(slides[23].find("p:cSld/p:spTree", ns))
+            label = next(i for i, n in enumerate(layers) if "Forecast" in "".join(n.itertext()))
+            bar = next(i for i, n in enumerate(layers) if n.find("p:spPr/a:solidFill", ns) is not None)
+            self.assertLess(bar, label)
+            # A filename isn't a format, and SVG's default intrinsic width isn't its resolution.
+            rels = ET.fromstring(deck.read("ppt/slides/_rels/slide25.xml.rels"))
+            images = [deck.read("ppt/" + r.get("Target").removeprefix("../"))
+                      for r in rels if r.get("Type").endswith("/image")]
+            self.assertTrue(any(img.startswith(b"\xff\xd8\xff") for img in images))
+            png = next(img for img in images if img.startswith(b"\x89PNG"))
+            self.assertGreaterEqual(int.from_bytes(png[16:20], "big"), 800)
             tree = list(slides[9].find("p:cSld/p:spTree", ns))
             # The wide plate belongs behind Front. The narrow one sits in
             # the cell below and must precede the native table, not cover it.
@@ -635,10 +681,9 @@ class NativeProducerIntegrationTests(unittest.TestCase):
                            for n in deck.namelist() if n.endswith(".fntdata")]
                 self.assertTrue(any(int(x) < 0 for x in amounts if x))
             with self.subTest(case="stretch"):
-                warped = [n for n in slides[11].findall(".//p:txBody", ns)
-                          if n.find("a:bodyPr/a:prstTxWarp[@prst='textPlain']", ns) is not None]
-                self.assertEqual(["".join(n.itertext()) for n in warped], ["Wide", "Tight"])
-                self.assertEqual([n.find(".//a:rPr", ns).get("sz") for n in warped], ["5000", "5000"])
+                alternatives = [pic.get("descr") for pic in slides[11].findall(".//p:pic/p:nvPicPr/p:cNvPr", ns)]
+                self.assertEqual(alternatives, ["Wide", "Tight"])
+                self.assertIn("not editable", json.dumps(report["slides"][11]["notes"]))
 
             # Sample the stored artwork, not just its position in the file.
             images = []
@@ -670,18 +715,10 @@ class NativeProducerIntegrationTests(unittest.TestCase):
                 # Repaint on white: partial ink must not be faded twice.
                 for channel, want in zip(ink, (128, 160, 255, 255), strict=True):
                     self.assertAlmostEqual(channel, want, delta=1)
-            with self.subTest(case="stacked rings"):
-                lines = slides[16].findall(".//p:spPr/a:ln[@w]", ns)
-                self.assertEqual([int(line.get("w")) for line in lines[:2]], [11 * 6350, 8 * 6350])
-            with self.subTest(case="transparent ring"):
-                rings = slides[16].findall(f".//p:spPr/a:ln[@w='{5 * 6350}']/..", ns)
-                self.assertEqual(len(rings), 1)
-                self.assertIsNotNone(rings[0].find("a:noFill", ns))
-                self.assertEqual(len(slides[16].findall(".//a:outerShdw", ns)), 1)
-            with self.subTest(case="wide backstroke"):
-                self.assertIsNone(slides[17].find(".//a:rPr/a:ln", ns))
-                self.assertIsNotNone(slides[17].find(".//p:pic", ns))
-                self.assertIn("will not follow edits", json.dumps(report["slides"][17]["notes"]))
+            with self.subTest(case="shadow and stroke losses"):
+                self.assertIn("several shadows", json.dumps(report["slides"][16]["notes"]))
+                self.assertIsNotNone(slides[17].find(".//a:rPr/a:ln", ns))
+                self.assertIn("paint-order", json.dumps(report["slides"][17]["notes"]))
             with self.subTest(case="tilted gradient"):
                 self.assertIsNone(slides[13].find(".//a:gradFill", ns))
             with self.subTest(case="winding rule"):
@@ -762,6 +799,10 @@ class NativeProducerIntegrationTests(unittest.TestCase):
               if (this.file(slide)) this.file(slide, (await this.file(slide).async('string'))
                 .replace('Count each box', 'Counteach').replace('Weekly review', 'Weeklyreview')
                 .replace('US -12% $8 1.25 2² once', 'us 12 8 125 22 once once'));
+              for (const part of ['ppt/charts/chart1.xml', 'xl/worksheets/sheet1.xml']) {
+                if (this.file(part)) this.file(part, (await this.file(part).async('string'))
+                  .replaceAll('>1200.5<', '>12005<'));
+              }
               return original.apply(this, args);
             };""")
         before = self.output.read_bytes()
@@ -773,6 +814,7 @@ class NativeProducerIntegrationTests(unittest.TestCase):
         for changed in ("box", "US", "-12%", "$8", "1.25", "2²"):
             self.assertIn(changed, errors)
         self.assertRegex(errors, "extra or duplicated words: .*once")
+        self.assertIn("chart labels or values differ", errors)
         self.assertEqual(self.output.read_bytes(), before)
 
     def test_interrupted_inspection_leaves_no_candidate_or_partial_deck(self):

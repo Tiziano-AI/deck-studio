@@ -55,10 +55,10 @@ export async function writeDeck({ title, lang, slides, media, fonts }) {
   const office = (kind) => `application/vnd.openxmlformats-officedocument.${kind}+xml`;
   const slide = (kind) => office(`presentationml.${kind}`);
   for (const [name, bytes] of media) {
-    put(`ppt/media/${name}`, bytes, { compression: /\.(svg|png)$/.test(name) ? "DEFLATE" : "STORE" });
+    put(`ppt/media/${name}`, bytes, { compression: /\.png$/.test(name) ? "DEFLATE" : "STORE" });
     types.set(
       name.split(".").pop(),
-      { png: "image/png", jpg: "image/jpeg", gif: "image/gif", svg: "image/svg+xml" }[name.split(".").pop()],
+      { png: "image/png", jpg: "image/jpeg", gif: "image/gif" }[name.split(".").pop()],
     );
   }
 
@@ -346,16 +346,11 @@ function slideBody(s, deck) {
       <a:off x="${emu(x)}" y="${emu(y)}"/><a:ext cx="${emu(w)}" cy="${emu(h)}"/>${inner}</${tag}>
     `;
   };
-  const vector = (svg) => {
-    const rel = relate("image", `../media/${svg}`);
-    const blip = `<asvg:svgBlip ${microsoft("asvg", "2016/SVG/main")} r:embed="${rel}"/>`;
-    return extension("{96DAC541-7B7A-43D3-8B79-37D633B846F1}", blip);
-  };
   const picture = (image) =>
     xml`
       <a:blip r:embed="${relate("image", `../media/${image.media}`)}">
       ${image.alpha < 1 ? `<a:alphaModFix amt="${Math.round(image.alpha * 1e5)}"/>` : ""}
-      ${image.svg ? vector(image.svg) : ""}</a:blip>
+      </a:blip>
     `;
   const fill = (f) =>
     f?.media
@@ -363,7 +358,7 @@ function slideBody(s, deck) {
       : paint(f, look);
   const words = (text, frame) => {
     const seated = seat(text, frame, nameOf);
-    return { ...seated, xml: paragraphs(text, { look, nameOf, click, lang: s.lang }) };
+    return { ...seated, xml: paragraphs(text, { look, nameOf, click, lang: s.lang }, frame?.row !== undefined) };
   };
 
   const write = (item) => {
@@ -381,7 +376,7 @@ function slideBody(s, deck) {
       return xml`
         <p:pic><p:nvPicPr>${identity(name("Picture"), item)}<p:cNvPicPr><a:picLocks noChangeAspect="1"/>
         </p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill>
-        ${picture({ ...item.image, alpha: item.alpha, svg: item.svg })}
+        ${picture({ ...item.image, alpha: item.alpha })}
         ${item.crop ? `<a:srcRect${attrs({ l, t, r, b })}/>` : ""}
         <a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr>
         ${place(item)}${shapeOf({ preset: "rect", ...item })}${shadowXml(item.shadow, item, look)}</p:spPr></p:pic>
@@ -564,14 +559,6 @@ function seat(text, frame, nameOf) {
     height += p.before + sizes.reduce((sum, s) => sum + p.spacing * LINE * s, 0);
   });
   const first = text.paragraphs[0];
-  if (text.warp) {
-    for (const p of text.paragraphs) p.fixed = !p.rtl;
-    return {
-      ...text.warp, fits: !frame,
-      body: xml`<a:bodyPr wrap="none" lIns="0" tIns="0" rIns="0" bIns="0" anchor="t">
-        <a:prstTxWarp prst="textPlain"><a:avLst/></a:prstTxWarp><a:noAutofit/></a:bodyPr>`,
-    };
-  }
   const top = first.base - first.rise;
   const { left, right } = text.sides;
   const aligned = first.align;
@@ -651,24 +638,22 @@ const OWN_COLOR = extension(
   `<ahyp:hlinkClr ${microsoft("ahyp", "2018/hyperlinkcolor")} val="tx"/>`,
 );
 
-function bulletXml(bullet, look, nameOf) {
+function bulletXml(bullet, look) {
   const color = bullet.color ? `<a:buClr>${tint(bullet.color, look)}</a:buClr>` : "";
-  const size = bullet.scale ? `<a:buSzPct val="${Math.round(bullet.scale * 1e5)}"/>` : "";
   const { number: type, start } = bullet;
   if (type)
-    return `${color}${size}<a:buFont typeface="+mj-lt"/><a:buAutoNum${attrs({ type, startAt: start > 1 && start })}/>`;
-  const typeface = bullet.font ? nameOf(bullet.font).typeface : "Arial";
-  return `${color}${size}<a:buFont typeface="${esc(typeface)}"/><a:buChar char="${esc(bullet.char)}"/>`;
+    return `${color}<a:buFont typeface="+mj-lt"/><a:buAutoNum${attrs({ type, startAt: start > 1 && start })}/>`;
+  return `${color}<a:buFont typeface="Arial"/><a:buChar char="${esc(bullet.char)}"/>`;
 }
 
-function paragraphs(text, { look, nameOf, click, lang }) {
+function paragraphs(text, { look, nameOf, click, lang }, cell) {
   const links = new Set(
     text.paragraphs.flatMap((p) => p.runs.filter((run) => run.text?.trim()).map((run) => run.link)),
   );
-  if (links.size === 1 && !links.has(undefined)) [text.wholeLink] = links; // a box that is one link stays the color it was
+  if (!cell && links.size === 1 && !links.has(undefined)) [text.wholeLink] = links; // a box that is one link stays the color it was
   return text.paragraphs
     .map((p) => {
-      const mark = p.bullet ? bulletXml(p.bullet, look, nameOf) : "<a:buNone/>";
+      const mark = p.bullet ? bulletXml(p.bullet, look) : "<a:buNone/>";
       const style = (run, tag = "a:rPr") => {
         const font = nameOf(run.font);
         const raised = run.rise !== undefined;

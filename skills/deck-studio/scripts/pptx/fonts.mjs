@@ -35,7 +35,8 @@ export async function openFont(bytes) {
   const face = new hb.Face(new hb.Blob(sfnt));
   const name = (id) => face.getName(id, "en")?.trim();
   // fsType: 0 installable and 8 editable may travel in a document that stays editable; when several are set the freest counts.
-  const rights = readTables(sfnt).get("OS/2")?.readUInt16BE(8);
+  const tables = readTables(sfnt);
+  const rights = tables.get("OS/2")?.readUInt16BE(8);
   const usage = rights & 0xe;
   // "DejaVu Sans" is also the family of its condensed face; without the word a computer's own, wider one would be used
   const width = /((semi|extra|ultra)[ -]?)?(condensed|compressed|narrow|expanded|extended|wide)/i.exec(name(17) ?? "")?.[0];
@@ -45,7 +46,8 @@ export async function openFont(bytes) {
     family: width && !family.toLowerCase().includes(width.toLowerCase()) ? `${family} ${width}` : family,
     axes: face.getAxisInfos(),
     glyphs: new Set(face.collectUnicodes()),
-    embeddable: rights !== undefined && !(rights & 0x200) && (!usage || Boolean(usage & 8)),
+    truetype: tables.has("glyf"),
+    embeddable: tables.has("glyf") && rights !== undefined && !(rights & 0x200) && (!usage || Boolean(usage & 8)),
   };
 }
 
@@ -57,7 +59,7 @@ export function officeName({ family, axes }, weight, width = 100, optical) {
   const bold = weight === 700;
   const named = WEIGHTS[weight] ?? (weight === 400 || bold ? "" : String(weight));
   return {
-    family: [family, optical && `${optical}pt`, width === 100 ? "" : `Width ${width}`, named].filter(Boolean).join(" "),
+    family: [family, optical && `${Math.round(optical)}pt`, width === 100 ? "" : `Width ${width}`, named].filter(Boolean).join(" "),
     bold,
   };
 }
@@ -73,8 +75,9 @@ export function restyled(font, axes, features, language) {
   } catch {
     script = "Latn";
   }
+  const buffer = new hb.Buffer();
   const glyphOf = (code, on) => {
-    const buffer = new hb.Buffer();
+    buffer.reset();
     const text = String.fromCodePoint(code);
     buffer.addText(text);
     // An isolated digit has no script for HarfBuzz to infer. Some faces
@@ -95,14 +98,12 @@ export function restyled(font, axes, features, language) {
 }
 
 /** One weight of a font as embedded TrueType under the given name, with every glyph kept so it can be typed in.
- *  What PowerPoint has no setting for travels in the font: a word spacing (`word`, in em) as a wider space, kerning
- *  turned off as a font without any, and tabular figures or a stylistic set (`features`) as the glyphs its characters show. */
-export async function embedFont(font, axes, family, { bold, italic, word, kern, features, language, strings }) {
+ *  Alternate figures and stylistic sets use the glyphs picked by the browser. */
+export async function embedFont(font, axes, family, { bold, italic, features, language, strings }) {
   let bytes = font.sfnt;
   if (Object.keys(font.axes).length)
     bytes = await subsetFont(bytes, undefined, { keepAllGlyphs: true, targetFormat: "truetype", variationAxes: axes });
   const tables = readTables(bytes);
-  if (!tables.has("glyf")) outlinesToTrueType(bytes, tables);
   for (const tag of ["DSIG", "STAT", "MVAR", "HVAR"]) tables.delete(tag);
   const em = tables.get("head").readUInt16BE(18);
   const up = Math.round(ASCENT * em);
@@ -124,27 +125,9 @@ export async function embedFont(font, axes, family, { bold, italic, word, kern, 
   os2.writeInt16BE(0, 72);
   os2.writeUInt16BE(up, 74);
   os2.writeUInt16BE(down, 76);
-  if (kern && strings && tables.has("GPOS") && !tables.has("kern")) {
+  if (strings && tables.has("GPOS") && !tables.has("kern")) {
     const pairs = classicKerning(bytes, strings, features);
     if (pairs) tables.set("kern", pairs);
-  }
-  if (!kern) {
-    tables.delete("kern");
-    if (tables.has("GPOS")) {
-      const gpos = Buffer.from(tables.get("GPOS"));
-      const list = gpos.readUInt16BE(6);
-      for (let i = 0, at = list + 2; i < gpos.readUInt16BE(list); i++, at += 6)
-        if (gpos.toString("latin1", at, at + 4) === "kern") gpos.write("ker0", at, "latin1"); // a feature nobody asks for
-      tables.set("GPOS", gpos);
-    }
-  }
-  if (word) {
-    const metrics = Buffer.from(tables.get("hmtx"));
-    const last = hhea.readUInt16BE(34) - 1;
-    for (const id of new Set([" ", "\u00a0"].map((c) => hbFont(bytes).glyph(c.codePointAt(0)))))
-      if (id && id <= last)
-        metrics.writeUInt16BE(Math.min(65535, Math.max(0, metrics.readUInt16BE(4 * id) + Math.round(word * em))), 4 * id);
-    tables.set("hmtx", metrics);
   }
   if (features) {
     const redrawn = restyled({ sfnt: bytes, glyphs: font.glyphs }, {}, features, language); // glyphs are numbered anew
@@ -174,8 +157,9 @@ export async function embedFont(font, axes, family, { bold, italic, word, kern, 
 function classicKerning(bytes, strings, features) {
   const font = hbFont(bytes);
   const style = features?.split(",").flatMap((f) => hb.Feature.fromString(f) ?? []) ?? [];
+  const buffer = new hb.Buffer();
   const shape = (text, kern) => {
-    const buffer = new hb.Buffer();
+    buffer.reset();
     buffer.addText(text);
     buffer.guessSegmentProperties();
     hb.shape(font, buffer, [...style, hb.Feature.fromString(`kern=${kern}`)]);
@@ -205,40 +189,6 @@ function classicKerning(bytes, strings, features) {
     at = table.writeInt16BE(delta, at);
   }
   return table;
-}
-
-/** Text as an outline from (x, y), turned by `turn` degrees, for lettering that is part of a drawing. */
-export function outlineText(font, axes, { text, x, y, size, turn = 0 }) {
-  const shaped = new hb.Buffer();
-  const face = hbFont(font.sfnt, axes);
-  const scale = size / face.face.upem;
-  shaped.addText(text);
-  shaped.guessSegmentProperties();
-  hb.shape(face, shaped);
-  const cos = scale * Math.cos((turn * Math.PI) / 180);
-  const sin = scale * Math.sin((turn * Math.PI) / 180);
-  let pen = 0;
-  return shaped
-    .getGlyphInfosAndPositions()
-    .map((glyph) => {
-      const dx = pen + glyph.xOffset;
-      const dy = glyph.yOffset;
-      pen += glyph.xAdvance;
-      const place = (_, i, v) =>
-        i % 2 ? [] : [x + (v[i] + dx) * cos + (v[i + 1] + dy) * sin, y + (v[i] + dx) * sin - (v[i + 1] + dy) * cos];
-      return face
-        .glyphToJson(glyph.codepoint)
-        .map(
-          ({ type, values }) =>
-            type +
-            values
-              .flatMap(place)
-              .map((v) => v.toFixed(2))
-              .join(" "),
-        )
-        .join("");
-    })
-    .join("");
 }
 
 /** The Embedded OpenType envelope PowerPoint keeps in ppt/fonts: a header, then the font itself, uncompressed. */
@@ -362,85 +312,4 @@ function nameTable(names) {
     offset += bodies[i].length;
   });
   return Buffer.concat([head, ...bodies]);
-}
-
-// PowerPoint embeds TrueType outlines only. An OpenType font with PostScript outlines keeps everything but
-// its curves, which become quadratic: each cubic is halved until the difference is under half a unit.
-function outlinesToTrueType(bytes, tables) {
-  const font = hbFont(bytes);
-  const count = tables.get("maxp").readUInt16BE(4);
-  const glyphs = [];
-  const offsets = [0];
-  let points = 0;
-  let contours = 0;
-  let total = 0;
-  for (let id = 0; id < count; id++) {
-    const paths = [];
-    let at;
-    const curve = (a, b, c, d) => {
-      if (Math.hypot(d[0] - 3 * c[0] + 3 * b[0] - a[0], d[1] - 3 * c[1] + 3 * b[1] - a[1]) < 10) {
-        paths.at(-1).push([(3 * (b[0] + c[0]) - a[0] - d[0]) / 4, (3 * (b[1] + c[1]) - a[1] - d[1]) / 4, 0], [...d, 1]);
-        return;
-      }
-      const mid = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
-      const ab = mid(a, b);
-      const bc = mid(b, c);
-      const cd = mid(c, d);
-      const abc = mid(ab, bc);
-      const bcd = mid(bc, cd);
-      const m = mid(abc, bcd);
-      curve(a, ab, abc, m);
-      curve(m, bcd, cd, d);
-    };
-    for (const { type, values: v } of font.glyphToJson(id)) {
-      if (type === "M") paths.push([[v[0], v[1], 1]]);
-      else if (type === "L") paths.at(-1).push([v[0], v[1], 1]);
-      else if (type === "Q") paths.at(-1).push([v[0], v[1], 0], [v[2], v[3], 1]);
-      else if (type === "C") curve(at, [v[0], v[1]], [v[2], v[3]], [v[4], v[5]]);
-      if (v.length) at = v.slice(-2);
-    }
-    const outline = paths
-      .map((path) => {
-        const whole = path.map(([x, y, on]) => [Math.round(x), Math.round(y), on]);
-        const [first, last] = [whole[0], whole.at(-1)];
-        return whole.length > 1 && first[0] === last[0] && first[1] === last[1] ? whole.slice(0, -1) : whole;
-      })
-      .filter((path) => path.length > 2);
-    const all = outline.flat();
-    if (all.length) {
-      const xs = all.map((p) => p[0]);
-      const ys = all.map((p) => p[1]);
-      const ends = [];
-      outline.reduce((sum, path) => {
-        ends.push(sum + path.length - 1);
-        return sum + path.length;
-      }, 0);
-      const words = [outline.length, Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys), ...ends, 0];
-      const body = Buffer.alloc(words.length * 2 + all.length * 5);
-      for (const [i, v] of words.entries()) body.writeInt16BE(v, 2 * i);
-      all.forEach((p, i) => {
-        body[words.length * 2 + i] = p[2];
-        body.writeInt16BE(p[0] - (all[i - 1]?.[0] ?? 0), words.length * 2 + all.length + 2 * i);
-        body.writeInt16BE(p[1] - (all[i - 1]?.[1] ?? 0), words.length * 2 + all.length * 3 + 2 * i);
-      });
-      const padding = Buffer.alloc(-body.length & 3);
-      glyphs.push(body, padding);
-      total += body.length + padding.length;
-      points = Math.max(points, all.length);
-      contours = Math.max(contours, outline.length);
-    }
-    offsets.push(total);
-  }
-  const loca = Buffer.alloc(4 * offsets.length);
-  const maxp = Buffer.alloc(32);
-  const head = Buffer.from(tables.get("head"));
-  const post = Buffer.alloc(32);
-  put32(loca, 0, offsets);
-  maxp.writeUInt32BE(0x10000, 0);
-  put16(maxp, 4, [count, points, contours, 0, 0, 2]);
-  head.writeInt16BE(1, 50);
-  tables.get("post").copy(post, 0, 0, 32);
-  post.writeUInt32BE(0x30000, 0);
-  for (const tag of ["CFF ", "CFF2", "VORG"]) tables.delete(tag);
-  tables.set("glyf", Buffer.concat(glyphs)).set("loca", loca).set("maxp", maxp).set("head", head).set("post", post);
 }

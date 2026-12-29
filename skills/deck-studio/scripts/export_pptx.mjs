@@ -7,7 +7,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { parseArgs, promisify } from "node:util";
 import { captureDeck, DESKTOP, safeError } from "./capture_runtime.mjs";
 import { isSealed, replaceFile, seal } from "./proof_identity.mjs";
-import { embedFont, officeName, openFont, outlineText, restyled } from "./pptx/fonts.mjs";
+import { embedFont, officeName, openFont, restyled } from "./pptx/fonts.mjs";
 import { writeDeck } from "./pptx/pptx.mjs";
 
 const usage = "node export_pptx.mjs DECK.html DECK.pptx [--report FILE.json]";
@@ -96,7 +96,11 @@ async function checkWords(file, slides, report) {
       throw new Error(`PowerPoint inspection failed: ${error.stdout || error.code || "interrupted"}`);
     });
   const words = (s) => s.normalize("NFC").replaceAll("\u00ad", "").match(/\S+/gu) ?? [];
-  for (const { slide, text } of JSON.parse(stdout).slides) {
+  for (const { slide, text, chartData } of JSON.parse(stdout).slides) {
+    const expectedCharts = slides[slide - 1].items.filter((item) => item.kind === "chart").map(({ categories, series }) =>
+      series.map(({ name, values }) => [name, categories, values]));
+    if (JSON.stringify(chartData) !== JSON.stringify(expectedCharts))
+      report.errors.push(`Slide ${slide}: chart labels or values differ from the hidden table`);
     const have = Map.groupBy(words(text), (word) => word);
     const expected = words(slides[slide - 1].visible);
     const missing = expected.filter((word) => !have.get(word)?.pop());
@@ -164,26 +168,12 @@ async function readDeck(path) {
             holder.media = taken.get(shot.id);
           } else if (holder?.url) {
             if (!pictures.has(holder.url)) {
-              const data = holder.decode
-                ? Buffer.from(await page.evaluate(decodePicture, holder.url), "base64")
-                : await asset(page, holder.url);
+              let data = holder.decode ? null : await asset(page, holder.url);
+              if (!data || !/^(?:89504e470d0a1a0a|474946383[79]61|ffd8ff)/.test(data.toString("hex", 0, 8)))
+                data = Buffer.from(await page.evaluate(decodePicture, holder.url), "base64");
               pictures.set(holder.url, store(data, data[0] === 0xff ? "jpg" : data[0] === 0x47 ? "gif" : "png"));
             }
             holder.media = pictures.get(holder.url);
-          }
-        }
-        if (item.svg || item.svgUrl) {
-          const vector = item.svg ? letters(item.svg, faces) : (await asset(page, item.svgUrl)).toString("utf8");
-          // Office prefers an SVG to its preview even when that SVG can no longer find its photograph.
-          if (vector && !/<(?:\w+:)?(?:image|script|foreignObject)\b|<!DOCTYPE|@import|xml:base|(?:href|src)\s*=\s*["'](?!#)|url\(\s*["']?(?!["']?#)/i.test(vector))
-            item.svg = store(Buffer.from(vector), "svg");
-          else {
-            delete item.svg;
-            const what = "SVG with linked resources or unavailable lettering";
-            const note = slide.notes.find((n) => n.what === what);
-            const el = item.alt || "SVG";
-            if (!note) slide.notes.push({ what, how: "Kept the browser picture only", elements: [el] });
-            else if (!note.elements.includes(el)) note.elements.push(el);
           }
         }
         for (const child of [...(item.items ?? []), ...(item.cells ?? [])]) await settle(child);
@@ -248,6 +238,14 @@ async function snapshot(cdp, index) {
     }
     if (layout.text[i] >= 0) row.text = (row.text ?? "") + strings[layout.text[i]];
   }
+  // Blink gives a styled initial a separate paint record before the remaining text.
+  for (const [i, row] of result.entries()) {
+    const initial = row["first-letter"]?.text;
+    if (initial) {
+      const rest = result.slice(i + 1).find((next) => next.name === "#text");
+      if (rest) rest.text = initial + (rest.text ?? "");
+    }
+  }
   return result;
 }
 
@@ -272,18 +270,13 @@ async function takeShot(page, cdp, { id, area, bare, solid, blend, scale, level 
   const clear =
     "color: transparent !important; -webkit-text-fill-color: transparent !important; text-shadow: none !important";
   const plain = "border-color: transparent !important; box-shadow: none !important";
-  // Keep currentColor for the wanted ink. Suppress the letter faces,
-  // not the stroke, when printing an outline under native text.
-  const unpaint = "background: none !important; outline: none !important; border-color: transparent !important; -webkit-text-fill-color: transparent !important; text-shadow: none !important";
-  const isolate = bare === "outline" ? `${unpaint}; box-shadow: none !important`
-    : bare === "shadow" ? `${unpaint}; -webkit-text-stroke-color: transparent !important`
-    : `${clear}; ${plain}`;
   // A universal visibility rule also matches inside SVG <use> shadow trees.
   // Hide siblings instead when printing an intact drawing on its paper.
   const content = blend ? `
     html, body, .deck-viewport, .deck-stage { background: transparent !important; box-shadow: none !important; }
-    .slide.active *:not(${it}, ${it} *, :has(${it})) { visibility:hidden !important; }
-    ${solid ? "" : `.slide.active { background:${blend === "paper" ? "black" : "transparent"} !important; }`}
+    ${blend === "paper" ? `.slide.active :is(${it}, :has(${it})) ~ :not(${it}, :has(${it})) { visibility:hidden !important; }`
+      : `.slide.active { background:${blend === "overprint" ? "black" : "transparent"} !important; }
+        .slide.active *:not(${it}, ${it} *, :has(${it})) { visibility:hidden !important; }`}
     .slide.active, .slide.active * { -webkit-text-fill-color:transparent !important; -webkit-text-stroke-color:transparent !important; text-shadow:none !important; }
     .slide.active svg text, .slide.active svg text * { visibility:hidden !important; }
   ` : `
@@ -296,7 +289,7 @@ async function takeShot(page, cdp, { id, area, bare, solid, blend, scale, level 
     svg:has(image${it}) { visibility: visible !important; }
     /* never drawn themselves, but used by what is */
     :is(defs, pattern, clipPath, mask, marker, symbol) * { visibility: visible !important; }
-    ${bare ? `${it} { ${isolate}; }` : ""}
+    ${bare ? `${it} { ${clear}; ${plain}; }` : ""}
   `;
   const style = await page.addStyleTag({ content: content + level });
   const clip = { x: area.x, y: area.y, width: Math.max(1, area.w), height: Math.max(1, area.h), scale };
@@ -306,7 +299,7 @@ async function takeShot(page, cdp, { id, area, bare, solid, blend, scale, level 
     if (solid) return await capture("jpeg");
     await cdp.send("Emulation.setDefaultBackgroundColorOverride", { color: { r: 0, g: 0, b: 0, a: 0 } });
     let data = await capture("png");
-    if (blend === "paper") {
+    if (blend === "overprint") {
       // A white multiply layer can be opaque on transparency but invisible
       // over the title. Measure how much backdrop passes through each pixel
       // on black and white, then keep the ink as printed on its actual paper.
@@ -378,11 +371,18 @@ async function fontsDrawn(cdp, page, drawn, notes) {
     selector: ".slide.active[data-ds-pptx-type], .slide.active [data-ds-pptx-type]",
   });
   for (const [i, nodeId] of nodeIds.entries()) {
-    const { fonts } = await cdp.send("CSS.getPlatformFontsForNode", { nodeId });
+    // Parent counts can include a longer run in a different typeface.
+    let ids = [nodeId];
+    if (wanted[i].mixed && wanted[i].chars.trim()) {
+      const { node } = await cdp.send("DOM.describeNode", { nodeId, depth: 1 });
+      const backendNodeIds = node.children.filter((child) => child.nodeType === 3).map((child) => child.backendNodeId);
+      ids = (await cdp.send("DOM.pushNodesByBackendIdsToFrontend", { backendNodeIds })).nodeIds;
+    }
+    const fonts = [];
+    for (const id of ids) fonts.push(...(await cdp.send("CSS.getPlatformFontsForNode", { nodeId: id })).fonts);
     const key = JSON.stringify(wanted[i].font);
     const [main, ...others] = fonts.sort((a, b) => b.glyphCount - a.glyphCount || b.isCustomFont - a.isCustomFont);
     if (!main) continue;
-    if (wanted[i].mixed) main.glyphCount /= 1000; // counts the elements inside it too
     const previous = drawn.get(key);
     const chars = previous?.chars ?? new Set();
     const strings = previous?.strings ?? new Set();
@@ -398,7 +398,7 @@ async function fontsDrawn(cdp, page, drawn, notes) {
       if (prior) prior.elements.push(wanted[i].text);
       else notes.push({ what, how: "The export follows the browser's choice of font", elements: [wanted[i].text] });
     }
-    for (const other of wanted[i].mixed ? [] : others) notes.push({
+    for (const other of wanted[i].mixed ? [] : others) if (other.familyName !== main.familyName) notes.push({
       elements: [wanted[i].text],
       what: `The browser used ${other.familyName} for ${other.glyphCount} character(s) alongside ${main.familyName}`,
       how: "PowerPoint picks its own substitute for them",
@@ -473,27 +473,13 @@ function instanceOf(face, { weight, width, axes, optical, italic }) {
     fake: { bold: weight >= 600 && heavy < 600, italic: italic && !slanted },
   };
 }
-// Lettering inside a drawing, written into its SVG as outlines.
-function letters({ text, letters: list }, faces) {
-  const paths = list.map((letter) => {
-    const face = matchFace(faces, letter.font, new Set([...letter.text].map((c) => c.codePointAt(0))));
-    return face?.font && outlineText(face.font, instanceOf(face, letter.font).axes, letter);
-  });
-  // When the source font isn't available, keep the browser's bitmap rather
-  // than risk dropping a label from the Office SVG.
-  return paths.every(Boolean) ? text.replace(/@(\d+)@/g, (match, i) => paths[i] ?? match) : null;
-}
-
 // Gives every piece of text a typeface PowerPoint can name, and embeds the ones whose license allows it.
 async function chooseFonts({ faces, drawn }) {
   const names = new Map();
   const embedded = new Map();
   const missing = new Map();
-  const asked = [...drawn]
-    .map(([key, used]) => ({ key, used, font: JSON.parse(key) }))
-    .sort((a, b) => (a.font.word === undefined) - (b.font.word === undefined));
-  const along = ({ word, features }) =>
-    word || features ? "; the deck's word spacing or style of figures goes with it" : "";
+  const asked = [...drawn].map(([key, used]) => ({ key, used, font: JSON.parse(key) }));
+  const along = ({ features }) => features ? "; the deck's alternate glyphs need it too" : "";
   for (const { key, used, font } of asked) {
     const face = used.isCustomFont && matchFace(faces, font, used.chars);
     if (!face?.font) {
@@ -516,18 +502,18 @@ async function chooseFonts({ faces, drawn }) {
     const absent = [...used.chars].filter((c) => !face.font.glyphs.has(c));
     const mapped = restyled(face.font, one.axes, font.features, font.language);
     const features = mapped.size ? font.features : undefined;
-    const variant = mapped.size ? JSON.stringify([...mapped]) : "";
+    const variant = JSON.stringify([one.axes, [...mapped]]);
     const slot = one.bold ? (one.italic ? "boldItalic" : "bold") : one.italic ? "italic" : "regular";
     // Even a regular face has new metrics after embedding. An installed
     // font can override it in PowerPoint for Mac, even with a suffix.
     const family = face.font.embeddable ? `DS ${one.family}` : one.family;
-    let typeface = family;
+    let typeface = family.slice(0, 31);
     // Two files can claim one name, as when a family is split by script or set with two kinds of figures; the second gets its own.
     for (let n = 2; ; n++) {
       const other = embedded.get(`${typeface}|${slot}`);
-      if (!other || (other.face === face && other.kern === font.kern && other.variant === variant &&
-          (font.word === undefined || font.word === other.word))) break;
-      typeface = `${family} ${n}`;
+      if (!other || (other.face === face && other.variant === variant)) break;
+      const suffix = ` ${n}`;
+      typeface = family.slice(0, 31 - suffix.length) + suffix;
     }
     if (face.font.embeddable) {
       if (!embedded.has(`${typeface}|${slot}`))
@@ -535,8 +521,6 @@ async function chooseFonts({ faces, drawn }) {
           typeface,
           slot,
           face,
-          word: font.word,
-          kern: font.kern,
           variant,
           one,
           features,
@@ -546,7 +530,7 @@ async function chooseFonts({ faces, drawn }) {
       const instance = embedded.get(`${typeface}|${slot}`);
       for (const text of used.strings) instance.strings.add(text);
     } else
-      missing.set(typeface, `its license does not allow embedding in an editable file${along({ ...font, features })}`);
+      missing.set(typeface, !face.font.truetype ? "PowerPoint needs TrueType outlines for editable type" : `its license does not allow embedding in an editable file${along({ ...font, features })}`);
     if (face.font.embeddable && absent.length) {
       const file = embedded.get(`${typeface}|${slot}`);
       file.missingGlyphs = [...new Set([...(file.missingGlyphs ?? []),
@@ -565,7 +549,7 @@ async function chooseFonts({ faces, drawn }) {
     file.data = await embedFont(face.font, one.axes, typeface, { ...one, ...file });
   }
   const spare = { typeface: "Arial" };
-  // A font that only appears in outlined lettering has no use in the file, and PowerPoint wants every embedded one used.
+  // PowerPoint wants every embedded face used.
   const nameOf = (font) => {
     const name = names.get(JSON.stringify(font)) ?? spare;
     if (font && name === spare)

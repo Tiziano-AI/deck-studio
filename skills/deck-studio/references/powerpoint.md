@@ -44,8 +44,13 @@ labels:
 
 Series run across, categories down, all in one unit. Give each series' heading cell
 the color its series has in the drawing; in a pie or doughnut, which take one
-series, each category's heading cell. If a cell shows something other than the
-plain number, give it `data-value`. The types are `column`, `bar`, `line`, `area`,
+series, each category's heading cell. Use ordinary numbers in the deck's language
+with the same unit throughout. Keep negative values out of pies and doughnuts.
+Put any other visible words in a caption above or below the drawing. Otherwise
+the drawing stays a drawing. The exporter checks both the chart and its editable
+worksheet against the table.
+
+The types are `column`, `bar`, `line`, `area`,
 `pie`, `doughnut`, `stacked-column`, `stacked-bar` and `stacked-area`.
 
 ## Look at it
@@ -72,7 +77,7 @@ opened it in PowerPoint.
 
 ## Typefaces
 
-The file carries the fonts that lie beside the deck, if their license allows
+The file carries fonts with TrueType outlines supplied by the deck if their license allows
 editing with them. It names them `DS …`, so that PowerPoint doesn't take another
 version from the computer. PowerPoint for Mac uses them; nobody has tried
 PowerPoint for Windows yet.

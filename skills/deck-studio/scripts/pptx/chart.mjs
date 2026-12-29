@@ -6,16 +6,11 @@ const column = (i) => String.fromCharCode(65 + i);
 
 /** The chart part and its workbook. PowerPoint opens the workbook when someone chooses Edit Data. */
 export function chartParts(item, look, nameOf, lang) {
-  const { type, stacked, categories, tints, format, axisFormat, series, run, w, h, widest, paper } = item;
+  const { type, stacked, categories, tints, format, axisFormat, series, run, direct, paper } = item;
   const last = categories.length + 1;
   const round = type === "pie" || type === "doughnut";
   const many = series.length > 1;
   const across = type === "bar";
-  // Use one numbered scale instead of overlapping point labels. Keep direct
-  // labels on round charts and on single bars/columns with room between them.
-  const slot = (across ? h : w) / categories.length;
-  const fits = across ? slot >= 2 * run.size : type === "column" && slot >= Math.max(4 * run.size, widest + run.size);
-  const direct = round || (!many && !stacked && fits);
   const color = (hex) =>
     look.names.has(hex) ? `<a:schemeClr val="${look.names.get(hex)}"/>` : `<a:srgbClr val="${hex}"/>`;
   const fill = (inner) => `<a:solidFill>${inner}</a:solidFill>`;

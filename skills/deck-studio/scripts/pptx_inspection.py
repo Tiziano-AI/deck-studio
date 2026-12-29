@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import posixpath
 import re
@@ -158,6 +159,44 @@ def check_archive_size(path: Path) -> None:
         raise ValueError("PPTX must be a local file no larger than 100 MiB")
 
 
+def _chart_data(chart, workbook):
+    """The caches Office plots and the cells it opens for editing must describe the same series."""
+    with zipfile.ZipFile(io.BytesIO(workbook)) as book:
+        sheet = book.getinfo("xl/worksheets/sheet1.xml")
+        if sheet.file_size > MAX_PART:
+            raise ValueError("oversized chart worksheet")
+        rows = _xml(book.read(sheet), sheet.filename).findall(".//{*}c")
+        cells = {c.attrib["r"]: "".join(c.itertext()) for c in rows}
+        if len(cells) != len(rows):
+            raise ValueError("duplicate chart worksheet cells")
+
+    def points(series, tag, column, start):
+        cache = series.find(f"c:{tag}/*/*/c:ptCount", NS)
+        count = int(cache.attrib["val"])
+        if not 1 <= count <= MAX_ENTRIES or (tag == "tx" and count != 1):
+            raise ValueError("invalid chart series length")
+        ref = f"Sheet1!${column}${start}"
+        if tag != "tx":
+            ref += f":${column}${start + count - 1}"
+        if series.findtext(f"c:{tag}/*/c:f", namespaces=NS) != ref:
+            raise ValueError("chart points at the wrong worksheet cells")
+        values = [None] * count
+        for pt in series.findall(f"c:{tag}/*/*/c:pt", NS):
+            i = int(pt.attrib["idx"])
+            if not 0 <= i < count or values[i] is not None:
+                raise ValueError("invalid chart point index")
+            values[i] = pt.findtext("c:v", namespaces=NS)
+        if values != [cells.get(f"{column}{start + i}") for i in range(count)]:
+            raise ValueError("chart cache and editable worksheet disagree")
+        return [float(v) if tag == "val" and v is not None else v for v in values]
+
+    series = chart.findall(".//c:ser", NS)
+    if not 1 <= len(series) <= 25:
+        raise ValueError("invalid number of chart series")
+    return [[points(s, "tx", col, 1)[0], points(s, "cat", "A", 2), points(s, "val", col, 2)]
+            for s, col in zip(series, "BCDEFGHIJKLMNOPQRSTUVWXYZ")]
+
+
 def inspect_pptx(path: Path, expected_slides: int | None = None, *, text: bool = False) -> dict:
     """Return stable structural facts, rejecting corrupt or unsafe Office packages.
 
@@ -195,14 +234,12 @@ def inspect_pptx(path: Path, expected_slides: int | None = None, *, text: bool =
         try:
             for name in sorted(names):
                 if text and name.endswith(".svg"):
-                    svg = _xml(archive.read(name), name)
-                    for node in svg.iter():
-                        for key, value in node.attrib.items():
-                            if key.rsplit("}", 1)[-1] in {"src", "href"} and not value.startswith("#"):
-                                raise ValueError(f"{name}: linked SVG resource")
-                        for value in [*node.attrib.values(), node.text or ""]:
-                            if re.search(r"""@import|url\(\s*['"]?(?!['"]?#)""", value, re.I):
-                                raise ValueError(f"{name}: linked SVG resource")
+                    raise ValueError(f"{name}: unexpected SVG part")
+                if text and name.startswith("ppt/media/") and not name.endswith("/"):
+                    signature = {".png": b"\x89PNG\r\n\x1a\n", ".jpg": b"\xff\xd8\xff", ".gif": b"GIF8"}.get(Path(name).suffix)
+                    with archive.open(name) as media:
+                        if not signature or not media.read(8).startswith(signature):
+                            raise ValueError(f"{name}: unexpected picture format")
                 if name.endswith((".xml", ".rels")):
                     documents[name] = _xml(archive.read(name), name)
                     if text and name.startswith("ppt/"):
@@ -280,6 +317,15 @@ def inspect_pptx(path: Path, expected_slides: int | None = None, *, text: bool =
             })
             if text:
                 slides[-1]["text"] = _slide_text(document)
+                slides[-1]["chartData"] = []
+                for ref in document.findall(".//c:chart", NS):
+                    try:
+                        chart = relationships[part][ref.attrib[f"{{{NS['r']}}}id"]]["target"]
+                        data = documents[chart].find("c:externalData", NS)
+                        book = relationships[chart][data.attrib[f"{{{NS['r']}}}id"]]["target"]
+                        slides[-1]["chartData"].append(_chart_data(documents[chart], archive.read(book)))
+                    except (AttributeError, KeyError, zipfile.BadZipFile) as exc:
+                        raise ValueError("invalid chart data or workbook") from exc
         keys = ("textShapes", "textRuns", "nativeShapes", "tables", "charts", "pictures")
         return {
             "slideCount": len(slides),
