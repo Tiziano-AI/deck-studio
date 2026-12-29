@@ -423,7 +423,7 @@ test("QA's summary names what fails on a slide, where it belongs and by how much
   ]);
 });
 
-test("QA's warnings name what covers a text and tell an unused font from a broken one", async (t) => {
+test("QA's warnings name what covers a text, which letters a font lacks and which font nothing uses", async (t) => {
   const font = await readFile(join(producer, "styles/tulip-beds/fonts", (await readdir(join(producer, "styles/tulip-beds/fonts"))).find(name => /\.(?:ttf|woff2)$/.test(name))));
   const { said } = await renderQa(t, [
     `<style>${[["Shown", ""], ["Shown", ";font-weight:900"], ["Shown", ";unicode-range:U+400-4FF"], ["Forgotten", ""]].map(([family, more]) => `@font-face{font-family:${family};src:url(face.ttf)${more}}`).join("")}</style>
@@ -432,8 +432,12 @@ test("QA's warnings name what covers a text and tell an unused font from a broke
       + '<p style="position:absolute;margin:0;left:100px;top:500px;font-size:40px">Behind a drawing</p><svg aria-label="Cover art" width="900" height="100" style="position:absolute;left:0;top:480px"><rect width="900" height="100" fill="#eee"/></svg>'
       + '<p style="margin:600px 0 0;font-size:18px">Small</p><p style="font-size:20px">Less small</p>',
     `<p style="font-size:24px">${"word ".repeat(181)}</p>`,
+    '<p style="font:40px Shown,Arial">April → May</p><p style="font:40px Shown">Up ↗</p><p style="font:40px Shown">平</p><p style="font:40px Arial">April → May</p>',
   ], { "face.ttf": font });
-  assert.deepEqual(said.warnings, [
+  const loans = said.warnings.filter(warning => warning.startsWith("Slide 4: "));
+  assert.match(loans.join("\n"), /^Slide 4: Shown lacks a letter, drawn here in [^:]+: “(?:Up ↗|平)”/);
+  assert.doesNotMatch(loans.join("\n"), /April/);
+  assert.deepEqual(said.warnings.filter(warning => !loans.includes(warning)), [
     "Slide 2: type under 24 px, the smallest 18 px: “Small”, and 1 more",
     "Slide 2: “Hidden words” is covered by <div> scrim",
     "Slide 2: “Behind a drawing” is covered by <rect> in <svg> Cover art",

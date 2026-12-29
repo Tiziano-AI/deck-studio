@@ -67,7 +67,7 @@ typeface, a table or label that broke, something in front that belongs behind. A
 word can move to the next line, because PowerPoint spaces letters a little
 differently; that matters only where the slide suffers from it. A good picture
 doesn't prove the file is editable, so also check that text is text and tables are
-tables. Repair the HTML, not the PowerPoint, so the three files keep saying the
+tables: `native.slides` in the command's report counts both. Repair the HTML, not the PowerPoint, so the three files keep saying the
 same thing.
 
 LibreOffice is only a stand-in, and it draws some things worse than PowerPoint

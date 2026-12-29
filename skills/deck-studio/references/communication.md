@@ -85,6 +85,10 @@ a workshop, find what participants will produce or learn to do and how the
 session draws it out. A deadline can justify an assumption you state; it cannot
 turn absent evidence into a fact.
 
+A deck that was presented and is now to be read has lost its speaker. Whatever
+only they said, in the notes or in the room, moves onto the slides where the
+reader needs it.
+
 ## Build the argument, then its sequence
 
 A narrative spine joins what the audience understands now to what it should

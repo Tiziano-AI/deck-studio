@@ -46,4 +46,4 @@ Every slide is a printed chart: things sit where they belong, are as large as th
 
 ## Craft notes
 The sample's sky is real: Yale Bright Star Catalogue and Tycho-2 positions, contours counted from 284,000 stars. To crop closer, scale the chart about the pole and leave the graduated borders at their own size. Ternholm 117, its observatory and its people are invented.
-Fonts: Old Standard TT and Routed Gothic, both SIL OFL 1.1, unmodified; licenses are in `fonts/`.
+Fonts: Old Standard TT and Routed Gothic, both SIL OFL 1.1; licenses are in `fonts/`. The published Old Standard TT has no Greek; its star letters were added from Old Standard 2.7.

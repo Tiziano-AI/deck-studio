@@ -56,10 +56,11 @@ sparse slide is a few elements at full strength, held by scale, proportion,
 framing or an area of color, not small copy left on an empty page.
 
 Lettering carries a subject as much as color does, and a safe system sans is a
-choice too. Ship a licensed font file beside the deck
-(the PowerPoint [carries it along](powerpoint.md#typefaces) if its license allows
-editing). Check that the face has
-the letters the deck's language needs.
+choice too. Ship a licensed font file beside the deck (the PowerPoint
+[carries it along](powerpoint.md#typefaces) if its license allows editing).
+Without a download, the ready-made styles' `fonts/` folders hold openly licensed
+ones; take the license file too. Check that the face has the letters the deck's
+language needs, and signs such as → and ≥.
 
 Let rhythm follow the argument: a section change may need a pause; a comparison
 needs stable structure; a sequence may reuse a layout so the changing element is

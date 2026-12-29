@@ -402,6 +402,31 @@ async function inspectPage(page, index, slideCount) {
   }, { index, slideCount, ...DESKTOP });
 }
 
+// Letters the deck's font doesn't have. This computer draws them in a font nobody chose, the next one in another.
+// A font the element names itself is a choice, not a loan.
+async function borrowedLetters(cdp, declared) {
+  const plain = (name) => name.trim().replace(/^["']|["']$/g, "");
+  const { root } = await cdp.send("DOM.getDocument", { depth: -1 });
+  const { nodeId } = await cdp.send("DOM.querySelector", { nodeId: root.nodeId, selector: ".slide.active" });
+  const find = (node) => (node.nodeId === nodeId ? node : node.children?.reduce((found, child) => found ?? find(child), undefined));
+  const loans = [];
+  const visit = async (node, parent) => {
+    for (const child of node.children ?? []) await visit(child, node);
+    if (node.nodeType !== 3 || !node.nodeValue.trim()) return;
+    const { fonts } = await cdp.send("CSS.getPlatformFontsForNode", { nodeId: node.nodeId });
+    if (fonts.every((font) => font.isCustomFont)) return;
+    const { computedStyle } = await cdp.send("CSS.getComputedStyleForNode", { nodeId: parent.nodeId });
+    const families = computedStyle.find(({ name }) => name === "font-family").value.split(",").map(plain);
+    // A text wholly in a system font shows only which fonts this computer has, unless the deck brought its own.
+    if (fonts.length === 1 && !declared.includes(families[0])) return;
+    for (const { familyName, isCustomFont } of fonts)
+      if (!isCustomFont && !families.some((name) => name.toLowerCase() === familyName.toLowerCase()))
+        loans.push({ text: node.nodeValue.trim().replace(/\s+/g, " "), family: families[0], drawnIn: familyName });
+  };
+  await visit(find(root));
+  return loans;
+}
+
 // What the command prints: somebody who reads only the summary must know what to repair, and must not take
 // a collision for silence.
 const place = ({ within }) => (within ? ` in ${within}` : "");
@@ -436,6 +461,8 @@ function sayWarnings({ index, probe }) {
   const [small, ...others] = probe.smallFontWarnings.toSorted((a, b) => a.fontSizePx - b.fontSizePx);
   return [
     ...(small ? [`type under 24 px, the smallest ${small.fontSizePx} px: ${quote(small)}${others.length ? `, and ${others.length} more` : ""}`] : []),
+    ...[...Map.groupBy(probe.borrowedLetters, ({ family, drawnIn }) => `${family} lacks a letter, drawn here in ${drawnIn}`)]
+      .map(([what, [first, ...more]]) => `${what}: ${quote(first)}${more.length ? `, and ${more.length} more` : ""}`),
     ...probe.overlapWarnings.map(({ a, b }) => `${quote(a)} and ${quote(b)} overlap`),
     ...probe.coveredTextWarnings.map(({ element, coveredBy }) => `${quote(element)} is covered by ${quote(coveredBy)}`),
     ...probe.densityWarnings.map(({ textWords, textChars, reason }) => `${textWords} words, ${textChars} characters: ${reason}`),
@@ -445,7 +472,7 @@ function sayWarnings({ index, probe }) {
 function buildContactSheet(slides) {
   const cards = slides.map(({ ok, index, screenshot, probe }) => {
     const failures = probe.hardFailures.join(", ") || "none";
-    const warnings = probe.smallFontWarnings.length + probe.overlapWarnings.length + probe.coveredTextWarnings.length +
+    const warnings = probe.smallFontWarnings.length + probe.borrowedLetters.length + probe.overlapWarnings.length + probe.coveredTextWarnings.length +
       probe.densityWarnings.length;
     const bleeds = probe.bleedElements.length ? ` · <strong>declared bleeds:</strong> ${probe.bleedElements.length}` : "";
     return `<article class="card ${ok ? "pass" : "fail"}">
@@ -513,9 +540,14 @@ async function run() {
     report.source = await captureDeck(deck, DESKTOP, "qa", async (page, slideCount, screenshotAt) => {
       if (slideCount !== structure.slide_count) throw new Error("slide_count_mismatch");
       report.viewports.push({ name: "desktop", ...DESKTOP, slideCount, slides });
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send("DOM.enable");
+      await cdp.send("CSS.enable");
+      const declared = await page.evaluate(() => [...document.fonts].map((face) => face.family.replace(/^["']|["']$/g, "")));
       for (let index = 0; index < slideCount; index++) {
         const frame = await screenshotAt(index);
         const probe = await inspectPage(page, index, slideCount);
+        probe.borrowedLetters = await borrowedLetters(cdp, declared);
         const screenshot = `screenshots/desktop-slide-${String(index + 1).padStart(2, "0")}.png`;
         const screenshotBytes = await record(screenshot, frame);
         if (!screenshotBytes) probe.hardFailures.push("empty_screenshot");

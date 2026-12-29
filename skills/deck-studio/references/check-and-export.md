@@ -34,9 +34,9 @@ what, on which slide.
 | `source_changed_during_rendering`, `empty_screenshot` | Save, then render again. |
 
 Its `warnings` don't fail the check: type under 24 px, text that overlaps or is
-covered, slides with more than 180 words or 1,200 characters, and fonts that
-nothing uses. Look at each one and decide: repair it, or know why it is right for
-this audience.
+covered, letters a font lacks (every computer draws them in another one), slides
+with more than 180 words or 1,200 characters, and fonts that nothing uses. Look at
+each one and decide: repair it, or know why it is right for this audience.
 
 ## Look
 
@@ -48,9 +48,9 @@ text over a gradient or a photograph, list markers, text made by `::before` and
 Open every screenshot at full size; the contact sheet is only for rhythm. Then
 use the deck: arrow keys, every link and control it has, one slide opened by its
 address (`#slide-3`). Without a browser at hand, drive the package's own from a
-short script with `launchBrowser()` from `browser_runtime.mjs`; if you can't,
-say in the review that nobody has used the deck. It is ready when all of this is
-true:
+short script: `launchBrowser()` from `browser_runtime.mjs` takes nothing and
+resolves to a Playwright browser. If you can't, say in the review that nobody has
+used the deck. It is ready when all of this is true:
 
 - It says what the source says. Nothing was dropped, strengthened or turned
   around, and what the person locked is intact.
@@ -109,7 +109,7 @@ When you have looked at all three, as they now are, write
   "verdict": "accepted",
   "inspected": ["html", "pdf", "pptx"],
   "look": "What the look takes from the subject, or which look the deck keeps.",
-  "hardest_slide": "Which slide was hardest, what else you tried on it, and why this version won.",
+  "hardest_slide": "Which slide was hardest, why it is arranged this way, and what else you tried, if anything.",
   "tradeoff": "The strongest weakness that remains. A real one.",
   "unchecked": "What nobody has checked, for example PowerPoint for Windows."
 }

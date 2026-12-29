@@ -48,6 +48,9 @@ runs. `--stage-bg` colors the area around the slide, `--slide-bg` and
 For one file that travels alone, put the stylesheet, script, fonts and images
 inside the HTML. Otherwise deliver the whole folder.
 
+When you change an existing deck, give it the package's current `runtime/` too: it
+carries every repair since the deck was made.
+
 ## What the deck may load
 
 **Everything a deck uses sits beside it or inside it.** Nothing comes from the
@@ -65,7 +68,9 @@ same without a connection, and next year.
 ## Rules for slides
 
 - Keep `.deck-stage` and every `.slide` at 1920×1080. Slides sit on top of each
-  other, one visible at a time; never hide one with `display: none`.
+  other, one visible at a time; never hide one with `display: none`. The runtime
+  positions them, and what is absolute inside a slide starts at its corner. A
+  `position` of your own on `.slide` breaks the stack from the second slide on.
 - Don't let content run past the slide or be cut by its box. A picture or shape
   that bleeds off the edge on purpose gets `data-bleed`, and holds no text.
 - Every animation ends. One that repeats forever, or anything else that keeps
@@ -80,7 +85,9 @@ same without a connection, and next year.
   it disappears while its slide is hidden.
 - Write words as HTML text, not as outlines, pictures or SVG text; make tables
   with `<table>` and lists with `<ul>` or `<ol>`. That is what stays editable in
-  PowerPoint. Don't hold back a drawing for PowerPoint's sake.
+  PowerPoint. Don't hold back a drawing for PowerPoint's sake, but give each
+  thing somebody may want to move an `<svg>` of its own: one very intricate
+  `<svg>` becomes one picture.
 - Give each slide one heading, set `lang` on the page and on any passage in
   another language, and give images an `alt`, meaningful SVG a `role="img"` with
   an `aria-label`.
