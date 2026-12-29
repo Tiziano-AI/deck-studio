@@ -19,10 +19,15 @@ const startTimeout = 60000;
 // library can lie under a similar one.
 const sandboxMarks = ["Chromium sandboxing failed!", "No usable sandbox", "crbug.com/357670", "crbug.com/638180",
   "Failed to move to new namespace", "Zygote process exited prematurely", "message from zygote", ":FATAL:sandbox/"];
-export const sandboxRefused = (text) => sandboxMarks.some((mark) => String(text).includes(mark));
+const sandboxRefused = (text) => sandboxMarks.some((mark) => text.includes(mark));
 
 // Errors about the browser's files carry the reason that setup_runtime.mjs --check reports.
 const failure = (reason, message) => Object.assign(new Error(message), { reason });
+
+// Only the lines that report the refusal. The rest is a crash dump, with advice from Chromium and
+// Playwright to switch the sandbox off, which nobody may follow here.
+const refusal = (text) => failure("sandbox_refused", `The operating system refused the browser's sandbox, and only this computer's administrator can change that. ${
+  text.split("\n").filter(sandboxRefused).map((line) => line.trim()).join(" ")}`);
 
 /** The path of the browser, once it is a file in this package that this user can run. Starts nothing. */
 export function requireBrowserFile() {
@@ -41,7 +46,7 @@ function requireBrowserVersion() {
   const version = spawnSync(browserPath, ["--version"], { encoding: "utf8", timeout: startTimeout });
   const output = [version.stderr, version.stdout].filter(Boolean).join("").trim();
   // Before anything else: a refusal can come on either stream, with any exit status.
-  if (sandboxRefused(output)) throw failure("sandbox_refused", output);
+  if (sandboxRefused(output)) throw refusal(output);
   if (version.error || version.status !== 0) {
     const cause = version.error?.message ?? (version.signal ? `signal ${version.signal}` : `exit ${version.status}`);
     throw new Error(`Chrome for Testing ${browserVersion} did not run (${cause}): ${output}`);
@@ -54,5 +59,7 @@ function requireBrowserVersion() {
 export async function launchBrowser() {
   requireBrowserFile();
   requireBrowserVersion();
-  return chromium.launch({ executablePath: browserPath, headless: true, chromiumSandbox: true });
+  try {
+    return await chromium.launch({ executablePath: browserPath, headless: true, chromiumSandbox: true });
+  } catch (error) { throw sandboxRefused(error.message) ? refusal(error.message) : error; }
 }

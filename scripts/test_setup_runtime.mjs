@@ -277,6 +277,20 @@ test("npm is found beside this Node.js, under it or on PATH, and a shell shim is
 
 const broken = { launchError: "libgbm.so.1: cannot open" };
 const refused = { launchError: "No usable sandbox!" };
+// From Ubuntu 24.04, shortened: Playwright's report of a refusal, with Chromium's own inside it.
+const ubuntuRefusal = `Target page, context or browser has been closed
+Browser logs:
+Chromium sandboxing failed!
+================================
+To avoid the sandboxing issue, do either of the following:
+  - (preferred): Configure your environment to support sandboxing
+  - (alternative): Launch Chromium without sandbox using 'chromiumSandbox: false' option
+================================
+Call log:
+  - [pid=7][err] [7:7:1229/002515.699799:FATAL:content/browser/zygote_host/zygote_host_impl_linux.cc:145] No usable sandbox!
+  - [pid=7][err] If you want to live dangerously and need an immediate workaround, you can try using --no-sandbox.
+  - [pid=7][err] Received signal 6
+  - [pid=7][err] #0 0x63fb93f38afa (chrome+0x5b59af9)`;
 
 describe("--check", { concurrency: 4 }, () => {
   test("reports a complete runtime ready, and starts its browser wherever the package lies", async (t) => {
@@ -305,6 +319,15 @@ describe("--check", { concurrency: 4 }, () => {
       assert.match(result.note, /or one was cut off: \S+\.runtime-setup \(its process is not known\)\. If one is running, let it finish\./);
       assert.match(result.note, end);
       assert.match(String(result.next), next);
+    }
+  });
+
+  test("repeats a refusal, but neither its crash dump nor the advice to switch the sandbox off", async (t) => {
+    for (const chrome of [{ launchError: ubuntuRefusal }, { versionError: ubuntuRefusal }]) {
+      const result = await check(fixture(t, { chrome }));
+      assert.equal(result.reason, "sandbox_refused");
+      assert.match(result.error, /administrator.*FATAL:.*No usable sandbox!$/);
+      assert.doesNotMatch(result.error, /no-sandbox|chromiumSandbox|dangerously|signal 6|0x63fb/);
     }
   });
 
