@@ -463,6 +463,7 @@
         under && under.textDecorationColor !== clipped ? color(under.textDecorationColor, alpha) : undefined,
       strike: Boolean(decor("line-through")) || undefined,
       caps: s.textTransform === "uppercase" ? "all" : s.fontVariantCaps === "small-caps" ? "small" : undefined,
+      direction: s.direction,
       lang: el.closest("[lang]")?.lang || undefined,
       link: link?.getAttribute("href") || undefined,
       shadow: strongest(shadowsOf(s.textShadow, alpha)),
@@ -500,7 +501,8 @@
   const range = document.createRange();
   const outOfFlow = (s) => s.position === "absolute" || s.position === "fixed" || s.float !== "none";
   const isInline = (s) => s.display.startsWith("inline") || s.display.startsWith("ruby") || s.display === "contents";
-  // An inline element with a life of its own: PowerPoint has no objects inside a line, so it is placed over a gap.
+  // PowerPoint has no inline objects. The text on either side gets its own measured position.
+  const margin = (s, side) => isInline(s) && px(s["margin" + side]) > 1;
   const isAtom = (el, s) =>
     raster.has(el) || el.matches("svg,img,video,canvas,iframe,input,button,select,textarea,math,table,meter,progress") ||
     (s.display !== "inline" &&
@@ -525,14 +527,14 @@
   // Words the container cuts off are not on the slide; where the browser ends them with an ellipsis, so does this.
   function trimText(chars, el, s, clip) {
     const middle = (c) => ({ x: (c.left + c.right) / 2, y: c.base - 0.3 * c.t.run.size, w: 0, h: 0 });
-    const shown = chars.filter((c) => c.stop || c.base === null || inside(middle(c), clip, 0));
+    const shown = chars.filter((c) => c.stop || c.boundary || inside(middle(c), clip, 0));
     if (shown.length === chars.length) return;
-    note(el, "text cut off by its box", "only the part that shows is kept");
+    note(el, "Text cut off by its box", "PowerPoint keeps whole letters; the last letter can cross the edge");
     if (s.textOverflow === "ellipsis" || !/none|undefined/.test(s.webkitLineClamp)) {
       ink.font = s.font;
       const ellipsis = ink.measureText("…").width || 0.8 * px(s.fontSize);
       const wide = (c) => c.right + ellipsis > clip.x + clip.w;
-      while (shown.length && (shown.at(-1).stop || shown.at(-1).c === " " || wide(shown.at(-1)))) shown.pop();
+      while (shown.length && (!shown.at(-1).node || wide(shown.at(-1)))) shown.pop();
       const last = shown.at(-1);
       if (last) {
         shown.push({ ...last, c: "…", left: last.right, right: last.right + ellipsis, gap: false });
@@ -609,16 +611,7 @@
         return;
       }
       if (outOfFlow(cs) || isAtom(node, cs) || cs.visibility === "hidden") {
-        const q = box(node);
-        if (!outOfFlow(cs) && q.w)
-          chars.push({
-            c: "\u00a0",
-            room: q.w,
-            t: runOf(node.parentElement, scale),
-            left: q.x,
-            right: q.x + q.w,
-            base: null,
-          });
+        if (!outOfFlow(cs)) chars.push({ boundary: true });
         beside.push(node);
         return;
       }
@@ -632,7 +625,9 @@
               (ctx.alpha * opacityOf(node)) / opacityOf(el),
             ),
           );
+      if (margin(cs, "Left")) chars.push({ boundary: true });
       for (const child of node.childNodes) visit(child);
+      if (margin(cs, "Right")) chars.push({ boundary: true });
     };
     const baselineInSvg = (node, i) => {
       const owner = node.parentElement.closest("text");
@@ -660,18 +655,29 @@
         items.push(item);
       }
     }
-    if (!chars.some((c) => c.c && c.base !== null)) return [...behind, ...items];
+    if (!chars.some((c) => c.node)) return [...behind, ...items];
 
     // A column break moves the next line back UP the page. Divide the measured
     // characters before finding lines; a paragraph can cross a column boundary.
     const fragments = [];
-    for (const c of chars) {
+    // Office does not isolate a change of direction within a paragraph, even
+    // with an explicit run direction. Break only at actual word boundaries.
+    const separate = (c, prev) => c.boundary || (c.t && prev?.t && c.t.run.direction !== prev.t.run.direction &&
+      (c.gap || c.c === " " || prev.c === " "));
+    const splitFlow = chars.some((c, i) => separate(c, chars[i - 1]));
+    let start = true;
+    for (const [i, c] of chars.entries()) {
+      if (separate(c, chars[i - 1])) start = true;
+      if (c.boundary) continue;
+      if (start && splitFlow && !c.node) continue;
       const col = columns && c.c && c.c !== " " ? Math.max(0, Math.min(columns.n - 1, Math.floor(((c.left + c.right) / 2 - columns.x) / columns.step))) : null;
-      if (!fragments.length || (col !== null && fragments.at(-1).col !== col)) fragments.push({ col, chars: [] });
+      if (start || (col !== null && fragments.at(-1).col !== col)) fragments.push({ col, chars: [] });
+      start = false;
       fragments.at(-1).chars.push(c);
     }
     const boxes = fragments.flatMap(({ chars, col }, i) => {
-      if (!chars.some((c) => c.c?.trim() && c.base !== null)) return [];
+      if (!chars.some((c) => c.node)) return [];
+      if (splitFlow) while (chars.length && !chars.at(-1).node) chars.pop();
       const sides = col === null ? null : { left: columns.x + col * columns.step, right: columns.x + col * columns.step + columns.width };
       return compose(chars, sides, title && !i);
     });
@@ -695,14 +701,13 @@
         }
         if (
           line.base !== null &&
-          c.base !== null &&
           c.c !== " " &&
           c.base - line.base > 0.5 * Math.max(c.t.run.size, line.size)
         ) {
           line.hard = svg;
           line = start(!svg);
         } // lines in a drawing never reflow
-        if (c.base !== null && (line.base === null || c.t.run.size > line.size)) {
+        if (line.base === null || c.t.run.size > line.size) {
           line.base = c.base;
           line.size = Math.max(line.size, c.t.run.size);
           line.descent = c.t.descent;
@@ -710,8 +715,9 @@
         }
         line.chars.push(c);
       }
-      // A rectangle cannot wrap around a float. Keep each line where Chrome placed it.
-      if (lines.length > 1 && floats.some((f) => overlaps(f, r))) {
+      // Neither a float nor the space reserved for an inline object reflows with editable text.
+      if (lines.length > 1 && (splitFlow || floats.some((f) => overlaps(f, r))) &&
+          lines.every((l, i) => !i || !l.soft || l.chars[0]?.gap || lines[i-1].chars.at(-1)?.c === " ")) {
         return lines.flatMap((line, i) => line.chars.length ? compose(line.chars, {
           left: Math.min(...line.chars.map((c) => c.left)), right: Math.max(...line.chars.map((c) => c.right)),
           top: line.base - line.ascent, bottom: line.base + line.descent,
@@ -728,19 +734,17 @@
       };
       lines.forEach((line, i) => {
         // A paragraph has one line spacing, so a break between lines of different size, or further apart than the rest, starts a new one.
-        line.leading = Math.max(0, ...line.chars.filter((c) => c.base !== null).map((c) => c.t.leading));
+        line.leading = Math.max(0, ...line.chars.map((c) => c.t.leading));
         if (
           !i ||
           (!line.soft &&
-            (line.chars[0]?.base === null ||
-              !near(line.size, lines[i - 1].size, 0.03 * line.size) ||
+            (!near(line.size, lines[i - 1].size, 0.03 * line.size) ||
               !near(line.base - lines[i - 1].base, line.leading, 0.04 * line.size)))
         )
           parts.push({ runs: [], lines: [] });
         else if (!line.soft)
           parts.at(-1).runs.push({ stop: true, ...(lines[i - 1].chars.at(-1)?.t.run ?? line.chars[0]?.t.run) });
         parts.at(-1).lines.push(line);
-        if (parts.at(-1).lines.length === 1) while (line.chars[0]?.base === null) line.chars.shift(); // after a picture the words just start further in
         while (line.chars.at(-1)?.c === " ") {
           line.chars.pop();
           line.spaced = true;
@@ -759,17 +763,17 @@
             lines[i - 1].width + (line.chars[0].gap || lines[i - 1].spaced ? line.chars[0].t.space : 0) + (Math.max(...word.map((c) => c.right)) - Math.min(...word.map((c) => c.left)));
         }
         line.chars.forEach((c, j) => {
-          // a margin between two inline elements widens the letter before it
+          // Other measured gaps, e.g. padding inside an inline highlight.
           const next = line.chars[j + 1];
           const space = next ? next.left - c.right : 0;
           if (space > 0.03 * line.size && !rtl) c.room = (c.room ?? c.right - c.left) + space;
         });
         for (const c of line.chars) {
-          const rise = c.base === null ? 0 : line.base - c.base;
+          const rise = line.base - c.base;
           const space = c.tab ? c.right - c.left - c.t.space : /[ \u00a0]/.test(c.c) ? c.t.word : 0;
           say(c.c, c.t, {
             ...(space ? { spacing: c.t.run.spacing + space } : {}),
-            ...(c.room ? { spacing: c.room - (c.base === null ? c.t.space : c.right - c.left) + c.t.run.spacing } : {}),
+            ...(c.room ? { spacing: c.room - (c.right - c.left) + c.t.run.spacing } : {}),
             ...(Math.abs(rise) > 0.12 * line.size ? { rise } : {}),
           });
         }
@@ -802,9 +806,30 @@
           const base = first.base ?? own.find((l) => l.base !== null).base;
           const [lead, ...rest] = own.filter((l) => l.chars.length).map((l) => l.left);
           const edge = rest.length ? Math.min(...rest) : lead;
+          const live = runs.filter((run) => run.text?.trim());
+          const bidi = rtl || live.some((run) => run.direction === "rtl" || /[\u0590-\u08ff]/u.test(run.text) ||
+            /^(ar|he|fa|ur|ps|yi|dv|syr)(-|$)/i.test(run.lang));
+          // A cell containing only a left-to-right isolate keeps the cell's alignment,
+          // not the surrounding paragraph direction. Never reorder the source characters.
+          const direction = live.every((r) => r.direction === live[0].direction) ? live[0]?.direction : s.direction;
+          if (bidi && live.some((r) => r.direction !== direction || (direction === "rtl" && /[\p{N}\p{Sc}()%a-z]/iu.test(r.text))))
+            note(el, "Mixed reading directions", "Check the order of numbers, signs and punctuation in PowerPoint");
+          // Measure the stand-in while the browser is still available. Whether it
+          // will actually be used is known only after the font inventory is in.
+          let fit;
+          if (!bidi && own.length === 1 && live.length && !svg) {
+            const width = live.reduce((sum, run) => {
+              ink.font = `${run.font.italic ? "italic " : ""}${run.font.weight >= 600 ? 700 : 400} ${run.size}px Arial`;
+              const value = run.caps === "all" ? run.text.toUpperCase() : run.text;
+              return sum + ink.measureText(value).width + [...value].length * run.spacing;
+            }, 0);
+            const limit = Math.min(first.width, ctx.clip ? ctx.clip.x + ctx.clip.w - first.left : Infinity);
+            if (width > limit + 2 && limit > 0) fit = { width, limit, element: describe(el) };
+          }
           return {
             edge,
-            rtl: rtl || undefined,
+            fit,
+            rtl: bidi ? direction === "rtl" : undefined,
             runs: runs.map(({ id, ...run }) => run),
             align,
             sizes: own.map((l) => l.size),
@@ -823,7 +848,7 @@
       const orders = new Set(letters.map((c) => painted.get(c.node)?.order));
       const [order] = orders;
       const ends = { l: Math.min(...full.map((l) => l.left)), r: Math.max(...full.map((l) => l.right)) };
-      if (svg || /flex|grid/.test(s.display)) Object.assign(sides, { left: ends.l, right: ends.r });
+      if (svg || splitFlow || /flex|grid/.test(s.display)) Object.assign(sides, { left: ends.l, right: ends.r });
       else if (align === "l" && !near(ends.l, sides.left)) sides.left = ends.l;
       else if (align === "ctr" && !near((ends.l + ends.r) / 2, (sides.left + sides.right) / 2)) {
         const middle = (ends.l + ends.r) / 2;
@@ -847,7 +872,7 @@
           h: bottom - top,
           least: Math.max(...full.map((l) => reach(l) + l.width)),
           most: Math.min(...full.map((l) => reach(l) + (l.next ?? Infinity))),
-          loose: ctx.loose || svg || Boolean(column),
+          loose: ctx.loose || svg || splitFlow || Boolean(column),
         },
       ];
     }
@@ -2514,12 +2539,12 @@
       const separate = !isInline(s) || isAtom(node, s) || s.visibility === "hidden" ||
         node.matches("br,text,tspan[x],tspan[y]") ||
         outOfFlow(s) || (!node.hasChildNodes() && node.getBoundingClientRect().width > 0);
-      if (separate) pieces.push({ text: " " });
+      if (separate || margin(s, "Left")) pieces.push({ text: " " });
       generated(node, "marker");
       generated(node, "before");
       for (const child of node.childNodes) visit(child);
       generated(node, "after");
-      if (separate) pieces.push({ text: " " });
+      if (separate || margin(s, "Right")) pieces.push({ text: " " });
       // A positioned annotation above an inline word does not separate its
       // punctuation from it. Check the annotation as its own block.
       if (outOfFlow(s) && node !== slide) floating.push(...pieces.splice(start));

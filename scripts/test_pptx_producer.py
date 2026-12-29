@@ -424,6 +424,58 @@ class NativeProducerIntegrationTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         return target, json.loads(result.stdout)
 
+    def test_inline_objects_isolates_and_fallback_stay_in_their_own_space(self):
+        target, report = self.convert("runs", """
+          <section class="slide"><p style="width:390px">All fares include
+            <b style="display:inline-block;background:navy;color:white">return travel</b> after noon</p>
+            <s style="margin-right:60px">Old</s>New</section>
+          <section class="slide" dir="rtl" lang="ar"><p>العام <bdi dir="ltr">$42.3M</bdi> البنك</p>
+            <table><tr><td><span dir="ltr">+18.5%</span></td></tr></table></section>
+          <section class="slide"><p style="font:60px Arial">North ↗ South ⚠</p>
+            <div style="display:flex"><b style="font:800 48px system-ui">Estimated results reached a new record</b>
+            <span>Note</span></div></section>""")
+        ns = inspection.NS
+        with zipfile.ZipFile(target) as deck:
+            a, b, c = [ET.fromstring(deck.read(f"ppt/slides/slide{i}.xml")) for i in (1, 2, 3)]
+        boxes = ["".join(t.text or "" for t in s.findall(".//a:t", ns)) for s in a.findall(".//p:sp", ns)]
+        for label in ("return travel", "after", "noon", "Old", "New"):
+            self.assertIn(label, boxes)
+        self.assertNotIn("\u00a0", "".join(boxes))
+        for value in ("$42.3M", "+18.5%"):
+            p = next(p for p in b.findall(".//a:p", ns) if value in "".join(p.itertext()))
+            self.assertEqual(p.find("a:pPr", ns).get("rtl"), "0")
+            self.assertEqual(p.find("a:r/a:rPr", ns).get("lang"), "en-US")
+            self.assertEqual(p.find("a:r/a:rPr/a:rtl", ns).get("val"), "0")
+        for r in c.findall(".//a:r", ns):
+            value = r.findtext("a:t", namespaces=ns)
+            if value in ("↗", "⚠"):
+                self.assertEqual(r.find("a:rPr/a:latin", ns).get("typeface"), "Segoe UI Symbol")
+            elif "Estimated" in value and "system interface font" in json.dumps(report["fonts"]):
+                self.assertLess(int(r.find("a:rPr", ns).get("spc", "0")), 0)
+        self.assertEqual(sum(r.text in ("↗", "⚠") for r in c.findall(".//a:t", ns)), 2)
+
+    def test_unicode_ranges_can_change_in_the_middle_of_an_editable_word(self):
+        make = """import subset from 'subset-font'; import fs from 'node:fs';
+          for (const [file, text] of [['west','Lódz'], ['east','Łź']])
+            fs.writeFileSync(process.argv[2]+'/'+file+'.woff2',
+              await subset(fs.readFileSync(process.argv[1]), text, {targetFormat:'woff2'}));"""
+        subprocess.run(["node", "--input-type=module", "-e", make, self.root / "regular.woff2", self.root],
+                       cwd=SKILL, check=True, timeout=30)
+        target, report = self.convert("ranges", """
+          <section class="slide" style="font-family:Places"><style>
+            @font-face {font-family:Places;src:url(west.woff2);unicode-range:U+0-FF}
+            @font-face {font-family:Places;src:url(east.woff2);unicode-range:U+01??}
+          </style><h1 style="font:inherit">Łódź</h1><table><tr><td>Łódź</td></tr></table></section>""")
+        ns = inspection.NS
+        with zipfile.ZipFile(target) as deck:
+            slide = ET.fromstring(deck.read("ppt/slides/slide1.xml"))
+        faces = {f["typeface"] for f in report["fonts"]["embedded"] if not f.get("missingGlyphs")}
+        self.assertEqual(len(faces), 2)
+        for box in (".//p:sp", ".//a:tc"):
+            runs = slide.findall(box + "//a:r", ns)
+            self.assertEqual([r.findtext("a:t", namespaces=ns) for r in runs], ["Ł", "ód", "ź"])
+            self.assertEqual({r.find("a:rPr/a:latin", ns).get("typeface") for r in runs}, faces)
+
     def test_lining_figures_in_a_font_with_no_default_script_features(self):
         # Remove the default script's feature list in memory, leaving Latin's
         # intact. The reference is a digit shaped *in a Latin word*.

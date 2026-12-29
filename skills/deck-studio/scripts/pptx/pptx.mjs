@@ -659,8 +659,14 @@ function paragraphs(text, { look, nameOf, click, lang }, cell) {
         const raised = run.rise !== undefined;
         const size = raised ? Math.min(run.size * 1.5, Math.max(...p.sizes)) : run.size; // shown at two thirds, but lines are spaced by the full size
         const link = text.wholeLink || tag === "a:endParaRPr" ? "" : click(run.link);
+        // Office uses the proofing language even for signs with no strong direction.
+        // An explicit rtl="0" alone still reverses percentages in an Arabic paragraph.
+        const ltr = p.rtl !== undefined && run.direction === "ltr" && !/[\u0590-\u08ff]/u.test(run.text);
+        const language = locale(run.lang ?? lang);
+        const latin = ltr && /^(ar|he|fa|ur|ps|yi|dv|syr)-/i.test(language);
         const set = {
-          lang: locale(run.lang ?? lang),
+          lang: latin ? "en-US" : language,
+          altLang: latin ? language : undefined,
           sz: Math.max(100, Math.round(size * 50)),
           b: font.bold ? 1 : 0,
           i: font.italic ? 1 : 0,
@@ -678,11 +684,17 @@ function paragraphs(text, { look, nameOf, click, lang }, cell) {
           ${run.shadow ? shadowXml(run.shadow, { w: 1, h: 1 }, look) : ""}
           ${run.underlineColor ? `<a:uFill>${paint(run.underlineColor, look)}</a:uFill>` : ""}
           ${["latin", "ea", "cs"].map((script) => `<a:${script} typeface="${esc(font.typeface)}"/>`).join("")}
-          ${link && `${link}>${OWN_COLOR}</a:hlinkClick>`}</${tag}>
+          ${link && `${link}>${OWN_COLOR}</a:hlinkClick>`}${ltr ? '<a:rtl val="0"/>' : ""}</${tag}>
         `;
       };
       const line = (run) => `<a:br>${style(run)}</a:br>`;
-      const say = (run, words) => (words ? `<a:r>${style(run)}<a:t>${esc(words)}</a:t></a:r>` : "");
+      const say = (run, words) => {
+        if (!words) return "";
+        // Even in an LTR run, Office can put a currency sign after the digits.
+        if (p.rtl !== undefined && run.direction === "ltr") words = words.replace(/\p{Sc}(?=\p{N})/gu,
+          (sign) => sign === "$" ? sign : `\u200e${sign}\u200e`);
+        return `<a:r>${style(run)}<a:t>${esc(words)}</a:t></a:r>`;
+      };
       const runs = p.runs
         .map((run) =>
           run.stop
@@ -696,7 +708,7 @@ function paragraphs(text, { look, nameOf, click, lang }, cell) {
         )
         .join("");
       return xml`
-        <a:p><a:pPr${attrs({ marL: emu(p.left), indent: emu(p.indent ?? 0), algn: p.align, rtl: p.rtl && 1 })}>
+        <a:p><a:pPr${attrs({ marL: emu(p.left), indent: emu(p.indent ?? 0), algn: p.align, rtl: p.rtl === undefined ? undefined : +p.rtl })}>
         <a:lnSpc><a:spcPct val="${Math.round(p.spacing * 1e5)}"/></a:lnSpc><a:spcBef>
         <a:spcPts val="${Math.round(p.before * 50)}"/></a:spcBef>${mark}</a:pPr>
         ${runs}${style(p.runs.at(-1), "a:endParaRPr")}</a:p>
