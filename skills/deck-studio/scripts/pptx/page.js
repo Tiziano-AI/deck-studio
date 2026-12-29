@@ -1076,7 +1076,7 @@
       // What no shape can show becomes a small picture in its place among the shapes.
       for (const [leaf, why] of odd) {
         if (leaf.matches("text,foreignObject")) exceptions.add(leaf);
-        note(leaf, why, leaf.matches("text,foreignObject") ? "Kept as a picture, including its lettering" : "Kept as a picture");
+        if (!leaf.matches("image")) note(leaf, why, leaf.matches("text,foreignObject") ? "Kept as a picture, including its lettering" : "Kept as a picture");
       }
       return pieces.flatMap((piece) => (piece.leaves ? portrait(piece.leaves) : piece));
     }
@@ -1179,7 +1179,7 @@
 
   // One SVG element as a shape, or the reason it cannot be one.
   function trace(el) {
-    if (el.matches("image,foreignObject")) return "Embedded image";
+    if (el.matches("image,foreignObject")) return "HTML inside a drawing";
     const s = getComputedStyle(el);
     const m = el.getScreenCTM();
     const alpha = opacityOf(el);
@@ -1680,9 +1680,7 @@
     const vector = vectorImage(source);
     const round = cornersOf(s, r).map((radius) => Math.max(0, radius - edge("Left")));
     const native = /^data:image\/(png|jpe?g|gif)|\.(png|jpe?g|gif)(?:[?#]|$)/i.test(source);
-    if (!native) note(el, "An image PowerPoint cannot use directly", vector
-      ? "Kept as a picture of the visible drawing"
-      : "Decoded at its original size, with a reversible crop");
+    if (vector) note(el, "An image PowerPoint cannot use directly", "Kept as a picture of the visible drawing");
     const area = vector ? cut(seen, SLIDE) : seen;
     if (area.w <= 0 || area.h <= 0) return frame;
     const media = vector ? shot([el], area) : { url: source, decode: !native };
@@ -2460,6 +2458,9 @@
     "text-transform": (v) => ["uppercase", "lowercase", "capitalize"].includes(v),
     "font-variant-caps": (v) => v === "small-caps",
     "text-decoration-line": (v) => !v.includes("overline"),
+    // PowerPoint sets its own underline; so near the one in the page nobody sees the difference.
+    "text-underline-offset": (v, s) => px(v) <= 0.2 * px(s.fontSize),
+    "text-decoration-thickness": (v, s) => px(v) <= 0.12 * px(s.fontSize),
     "writing-mode": (v) => v.startsWith("vertical"),
     "empty-cells": (v) => v === "hide",
     "border-image-source": (v) => v === "none",
