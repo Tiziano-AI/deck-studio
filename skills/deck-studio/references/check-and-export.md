@@ -16,7 +16,8 @@ names of secrets. The second opens the deck in the package's own browser and
 writes `proof/report.json`, one screenshot a slide in `proof/screenshots/` and
 `proof/contact-sheet.html`.
 
-`"ok": false` in the report means something certain is wrong.
+`"ok": false` means something certain is wrong; the command's own summary says
+what, on which slide.
 
 | In the report | What to do |
 | --- | --- |
@@ -25,7 +26,7 @@ writes `proof/report.json`, one screenshot a slide in `proof/screenshots/` and
 | `page_javascript_error`, `browser_console_error` | Open the deck in a browser and read its console. |
 | `failed_font`, `failed_image` | The file is damaged or isn't what its name says. |
 | `continuous_animation_has_no_final_frame`, `render_frame_did_not_stabilize`, `render_readiness_timeout` | Something never stops moving or loading. |
-| `slide_bounds_overflow` | An element, or its text, runs past the slide. If a picture is meant to, mark it `data-bleed`. |
+| `slide_bounds_overflow` | An element, or its text, runs past the slide. If a picture is meant to, or a clip already hides that part of a drawing, mark the picture or drawing `data-bleed`. |
 | `internal_clipping` | A box cuts off its own text. |
 | `hard_microtype` | Text is under 16 px on the 1920-pixel slide. If it only imitates texture, not something to read, mark it `aria-hidden="true"` or `data-decorative`. |
 | `stage_not_fitted`, `viewport_scrollbars`, `capture_slide_state_mismatch` | The deck's own CSS or script changes the stage or which slide shows. |
@@ -45,8 +46,10 @@ text over a gradient or a photograph, list markers, text made by `::before` and
 
 Open every screenshot at full size; the contact sheet is only for rhythm. Then
 use the deck: arrow keys, every link and control it has, one slide opened by its
-address (`#slide-3`). If you can't open a browser, say in the review that nobody
-has. The deck is ready when all of this is true:
+address (`#slide-3`). Without a browser at hand, drive the package's own from a
+short script with `launchBrowser()` from `browser_runtime.mjs`; if you can't,
+say in the review that nobody has used the deck. It is ready when all of this is
+true:
 
 - It says what the source says. Nothing was dropped, strengthened or turned
   around, and what the person locked is intact.
@@ -115,8 +118,8 @@ When you have looked at all three, as they now are, write
 python3 "$S/review_deck.py" . --bind
 ```
 
-This adds the SHA-256 of every file you looked at. From then on the review holds
-for exactly those files: change one, and look again, delete the record and write
+This adds the SHA-256 of the three reports, which hold those of the deck, the PDF
+and the PowerPoint. From then on the review holds for exactly those files: change one, and look again, delete the record and write
 a new one. The same command without `--bind` tells you whether it still holds. A
 gallery's library refuses a deck without it. If the person wanted fewer than
 three formats, there is nothing to bind: say in your answer what you looked at.

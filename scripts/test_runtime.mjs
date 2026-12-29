@@ -348,13 +348,26 @@ const srOnly = "position:absolute;width:1px;height:1px;margin:-1px;padding:0;ove
 async function renderQa(t, slides, assets = {}) {
   const root = await files(t, { local: true, slides, assets });
   const proof = join(root, "proof");
-  const passed = await execute(process.execPath, [join(producer, "scripts/render_qa.mjs"), join(root, "deck.html"), "--out", proof]).then(() => true, () => false);
+  const { code = 0, stdout } = await execute(process.execPath, [join(producer, "scripts/render_qa.mjs"), join(root, "deck.html"), "--out", proof]).catch(error => error);
   const report = JSON.parse(await readFile(join(proof, "report.json"), "utf8"));
   assert.deepEqual(report.errors, [], "the capture itself completes");
-  assert.equal(passed, report.ok);
+  assert.equal(code === 0, report.ok);
   assert.deepEqual(report.viewports.map(viewport => viewport.slides.length), [slides.length]);
-  return { report, sheet: await readFile(join(proof, "contact-sheet.html"), "utf8") };
+  return { report, said: JSON.parse(stdout), sheet: await readFile(join(proof, "contact-sheet.html"), "utf8") };
 }
+
+test("QA's summary names what fails on a slide, where it belongs and by how much", async (t) => {
+  const { said } = await renderQa(t, [
+    '<svg aria-label="Thirty turns of wool" width="400" height="400" style="position:absolute;left:0;top:20px;overflow:visible"><g><rect y="-24" width="80" height="80"/></g></svg>'
+      + '<p style="position:absolute;margin:0;left:1820px;top:600px;width:160px;height:80px;font-size:40px">Out</p>',
+    '<p style="font-size:24px">Fine</p>',
+    `<p>${Array.from({ length: 7 }, (_, index) => `<b style="font-size:14px">Tiny ${index}</b>`).join(" ")}</p>`,
+  ]);
+  assert.deepEqual(said.failures, [
+    { slide: 1, errors: ["slide_bounds_overflow"], found: ["<g> in <svg> Thirty turns of wool: 4 px past the top", "<rect> in <svg> Thirty turns of wool: 4 px past the top", "“Out”: 60 px past the right"] },
+    { slide: 3, errors: ["hard_microtype"], found: [0, 1, 2, 3, 4].map(index => `“Tiny ${index}” is 14 px`).concat("and 2 more in the report") },
+  ]);
+});
 
 test("QA checks bare slide text, visible labels and the fitted stage", async t => {
   const { report } = await renderQa(t, [

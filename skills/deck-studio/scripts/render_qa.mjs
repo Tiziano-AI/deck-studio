@@ -267,11 +267,21 @@ async function inspectPage(page, index, slideCount) {
     const bleedElements = bleeds.map((element) => describeElement(element));
 
     if (activeSlide && activeRect) {
-      const outside = (rect) =>
-        rect.left < activeRect.left - BOUNDS_TOLERANCE ||
-        rect.top < activeRect.top - BOUNDS_TOLERANCE ||
-        rect.right > activeRect.right + BOUNDS_TOLERANCE ||
-        rect.bottom > activeRect.bottom + BOUNDS_TOLERANCE;
+      const past = (rect) => ({
+        left: activeRect.left - rect.left, top: activeRect.top - rect.top,
+        right: rect.right - activeRect.right, bottom: rect.bottom - activeRect.bottom,
+      });
+      const outside = (rect) => Object.values(past(rect)).some((px) => px > BOUNDS_TOLERANCE);
+      // Which edges it crosses and by how much, and the nearest named thing on the slide that it belongs to.
+      const whereOutside = (element, rects) => {
+        const owner = element.parentElement?.closest("[id], [class], [aria-label]");
+        const sides = ["left", "top", "right", "bottom"].map((side) => [side, Math.round(Math.max(...rects.map((rect) => past(rect)[side])))]);
+        return {
+          past: Object.fromEntries(sides.filter(([, px]) => px > BOUNDS_TOLERANCE)),
+          within: owner && owner !== activeSlide && activeSlide.contains(owner)
+            ? `<${owner.tagName.toLowerCase()}> ${owner.getAttribute("aria-label") || owner.id || owner.getAttribute("class")}`.slice(0, 80) : null,
+        };
+      };
       // Text is never exempt: a visible upright line of an element's own text past the slide fails, even
       // from a box inside it, where nothing short of the slide may hide it.
       const textOutside = (element, text) =>
@@ -285,7 +295,9 @@ async function inspectPage(page, index, slideCount) {
         const visible = rect.width > 0 && rect.height > 0;
         const text = ownText(element);
         const boxOutside = visible && outside(rect) && !bleeds.some((bleed) => bleed.contains(element));
-        if (boxOutside || textOutside(element, text)) overflowElements.push(describeElement(element));
+        if (boxOutside || textOutside(element, text)) {
+          overflowElements.push(describeElement(element, whereOutside(element, boxOutside ? [rect] : text.lines)));
+        }
         if (!visible) continue;
         const style = window.getComputedStyle(element);
 
@@ -390,9 +402,22 @@ async function inspectPage(page, index, slideCount) {
   }, { index, slideCount, ...DESKTOP });
 }
 
-// What the command prints: an agent that reads only the summary must not take a collision for silence.
+// What the command prints: somebody who reads only the summary must know what to repair, and must not take
+// a collision for silence.
+const quote = ({ text, tag }) => (text ? `“${text.length > 60 ? `${text.slice(0, 60)}…` : text}”` : `<${tag}>`);
+
+function sayFailures({ index, probe }) {
+  const sides = (past) => Object.entries(past).map(([side, px]) => `${px} px past the ${side}`).join(", ");
+  const found = [
+    ...probe.overflowElements.map((element) => `${quote(element)}${element.within ? ` in ${element.within}` : ""}: ${sides(element.past)}`),
+    ...probe.clippingElements.map((element) => `${quote(element)} is cut off by its own box`),
+    ...probe.smallFontElements.map((element) => `${quote(element)} is ${element.fontSizePx} px`),
+  ];
+  const more = found.length > 5 ? [`and ${found.length - 5} more in the report`] : [];
+  return { slide: index, errors: probe.hardFailures, found: [...found.slice(0, 5), ...more] };
+}
+
 function sayWarnings({ index, probe }) {
-  const quote = ({ text, tag }) => (text ? `“${text.length > 60 ? `${text.slice(0, 60)}…` : text}”` : `<${tag}>`);
   const small = probe.smallFontWarnings.toSorted((a, b) => a.fontSizePx - b.fontSizePx)[0];
   return [
     ...(small ? [`type under 24 px, the smallest ${small.fontSizePx} px: ${quote(small)}`] : []),
@@ -493,7 +518,7 @@ async function run() {
   report.contactSheet = "contact-sheet.html";
   await record(report.contactSheet, buildContactSheet(slides));
   await save();
-  const failures = slides.filter(slide => !slide.ok).map(({ index, probe }) => ({ slide: index, errors: probe.hardFailures }));
+  const failures = slides.filter(slide => !slide.ok).map(sayFailures);
   console.log(JSON.stringify({ ok: report.ok, report: path, errors: report.errors, failures, warnings: report.warnings }, null, 2));
   if (!report.ok) process.exitCode = 1;
 }

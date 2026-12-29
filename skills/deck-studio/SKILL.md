@@ -59,9 +59,11 @@ never by stating its negation.
 
 Take the look from the subject before any ready-made style. When the deck
 already has a look, the person names a style or the audience requires its house
-template, keep that look unless a concrete conflict needs discussion. Of the
-steps below, only step 4 then applies: build the hardest slide in that look
-first, to test it. Before step 4 read
+template, keep that look unless a concrete conflict needs discussion. A
+[ready-made style](references/styles.md) explains itself in its own `style.md`.
+Of the steps below, only step 4 then applies, with that one look: build the
+hardest slide first, arranged in two ways if one leaves you in doubt. Before
+step 4 read
 [composition.md](references/composition.md),
 [deck-runtime.md](references/deck-runtime.md) and
 [check-and-export.md](references/check-and-export.md).
