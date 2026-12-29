@@ -126,7 +126,10 @@ test("current-profile HTML/PDF history stays readable but cannot be newly select
   await f.start();
   assert.equal((await f.request("/decks/historical/r1/")).status, 200);
   assert.equal((await f.request("/decks/historical/r1/deck.pdf")).status, 200);
-  assert.equal((await f.request("/decks/historical/r1/deck.pptx")).status, 404);
+  const missing = "/decks/historical/r1/deck.pptx";
+  assert.equal((await f.request(missing)).status, 404);
+  const { cookie } = await f.login((await f.api("keys", { label: "Reader", scope: "all" })).json.data.secret);
+  assert.equal((await f.request(`/login?return_to=${missing}`, { cookie })).headers.get("location"), missing, "no page calls it ready");
   const before = (await f.api("decks/historical/access")).json.data;
   assert.equal((await f.api("decks/historical/publish", { release_id: "r1" })).status, 409);
   assert.deepEqual((await f.api("decks/historical/access")).json.data, before);

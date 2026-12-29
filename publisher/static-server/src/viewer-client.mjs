@@ -54,7 +54,9 @@ function followLink(event) {
   if (href == null || link.hasAttribute('download') || !['', '_self'].includes((link.getAttribute('target') || '').toLowerCase())) return;
   const child = presentationWindow();
   if (!child) return;
-  const target = new URL(href, child.document.baseURI);
+  let target;
+  // For a mistyped address a browser would put an empty page in the place of the slides.
+  try { target = new URL(href, child.document.baseURI); } catch { event.preventDefault(); return; }
   // Keep in-deck fragments (including slide links) inside the presentation.
   if (target.origin === child.location.origin && target.pathname === child.location.pathname && target.search === child.location.search && target.hash) {
     if (!slideHash(target.hash)) return;
@@ -122,15 +124,18 @@ if (frame) {
   frame.src = source.href;
   window.addEventListener('hashchange', restoreSlide);
   window.addEventListener('popstate', restoreSlide);
+  // This page holds nothing but the slides, and they take the keys. Not at once: the browser is still moving the focus here.
+  window.addEventListener('focus', () => setTimeout(() => presentationWindow()?.focus()));
 }
 
 // Signing out closes a private deck in every tab, and so does a new key that doesn't open it.
-// An expired session, or a server that can't be reached, leaves a talk alone.
+// An expired session, or a server that can't be reached, leaves a talk alone. So does either change in a public deck.
+const isPublic = frame?.hasAttribute('data-public');
 onSessionChange(async visit => {
   if (!visit) return;
   const { status } = await fetch(location.pathname, { method: 'HEAD' }).catch(() => ({}));
   if (status === 200) return;
   // 404: a newer release has taken this one's place, so nobody can say whether the key would open it.
-  if (visit === 'out' || [401, 403, 404].includes(status)) location.reload();
+  if ([401, 403].includes(status) || (!isPublic && (visit === 'out' || status === 404))) { location.reload(); return; }
   return false;
 });

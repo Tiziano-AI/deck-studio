@@ -420,8 +420,19 @@ test("a visitor's tabs agree after a sign-out, a new key and a download, and Bac
   assert.equal((await Promise.all(answers))[1].status(), 200);
   await currentSlide(talk, 2);
   await talk.unrouteAll();
-  await talk.evaluate(() => window.dispatchEvent(new Event("focus")));
+  // While the page loads again, coming back to its tab once more doesn't start that over.
+  const checks = [];
+  talk.on("request", request => { if (checked(request)) checks.push(request.url()); });
+  await talk.route("**/decks/talk/r1/", async route => {
+    if (!checked(route.request())) await new Promise(resolve => setTimeout(resolve, 400));
+    await route.continue();
+  });
+  await talk.evaluate(() => {
+    window.dispatchEvent(new Event("focus"));
+    setTimeout(() => window.dispatchEvent(new Event("focus")), 200);
+  });
   await shows(talk, "Open this deck.");
+  assert.equal(checks.length, 1);
   await talk.getByText("The key you used opens One, but not this deck.").waitFor();
   await currentSlide(other, 3);
   assert.equal(await other.evaluate(() => window.sameTalk), true, "a talk the new key opens is never interrupted");
@@ -435,12 +446,20 @@ test("a visitor's tabs agree after a sign-out, a new key and a download, and Bac
   await other.evaluate(() => new Promise(resolve => setTimeout(resolve, 200)));
   assert.deepEqual(asked, []);
 
-  // The next key can't open it any more, because another release has taken its place.
-  writeRelease(f.libraryRoot, "other", "r2");
-  assert.equal((await f.api("decks/other/publish", { release_id: "r2" })).status, 200);
+  // The next key can't open it any more, because another release has taken its place. That ends no public talk.
+  for (const deck of ["other", "open"]) {
+    writeRelease(f.libraryRoot, deck, "r2");
+    assert.equal((await f.api(`decks/${deck}/publish`, { release_id: "r2" })).status, 200);
+  }
   await list.goto(`${f.base}/login`);
+  let answered = open.waitForEvent("response", answer => checked(answer.request()));
   await enter(list, "Open your collection", team.secret);
   await shows(other, "There's nothing at this address.");
+  assert.equal((await answered).status(), 404);
+  await open.route("**/decks/open/r1/", route => route.abort());
+  answered = open.waitForEvent("requestfailed", checked);
+  await list.getByRole("button", { name: "Sign out", exact: true }).click();
+  await answered;
   await currentSlide(open, 2);
   assert.equal(await open.evaluate(() => window.sameTalk), true, "a public deck stays open throughout");
   assert.deepEqual(errors, []);
@@ -476,13 +495,11 @@ test("the key page follows its address and the other tabs, and says when nothing
   await first.goto(`${f.base}/decks/talk/r1/#slide-3`);
   await context.setOffline(true);
   await enter(first, team.secret);
-  await alert(first, "This site can’t be reached, so your key wasn’t checked.");
+  await alert(first, "This site isn’t answering, so your key couldn’t be checked.");
   assert.equal(await first.getByLabel("Your access key", { exact: true }).inputValue(), team.secret, "the key is still there for the next try");
   await context.setOffline(false);
   await enter(first, "half a key");
-  await first.waitForURL(`${f.base}/login#slide-3`);
   await alert(first, "That key doesn't work.");
-  assert.equal(await first.title(), "Error: Open this deck · Decks");
 
   // The key opens the slide in the address, not the one the page was loaded with. The tab that failed then follows.
   await second.goto(`${f.base}/decks/talk/r1/#slide-3`);
@@ -495,13 +512,66 @@ test("the key page follows its address and the other tabs, and says when nothing
   await second.goto(`${f.base}/collection`);
   await context.setOffline(true);
   await second.getByRole("button", { name: "Sign out", exact: true }).click();
-  await alert(second, "You’re still signed in: this site can’t be reached.");
+  const unsure = "This site isn’t answering, so you may still be signed in.";
+  await alert(second, unsure);
   await context.setOffline(false);
-  assert.equal((await context.request.get(`${f.base}/collection`)).status(), 200);
-  await second.getByRole("button", { name: "Sign out", exact: true }).click();
+  const signOut = second.getByRole("button", { name: "Sign out", exact: true });
+  const status = async () => (await context.request.get(`${f.base}/collection`)).status();
+  await second.route("**/logout", route => route.fulfill({ status: 503, contentType: "text/html", body: "" }));
+  await signOut.click();
+  await alert(second, unsure);
+  await second.unrouteAll();
+  assert.equal(await status(), 200);
+
+  // Whatever part of an answer is lost, nobody is told what the page can't know.
+  let lost;
+  f.server.prependListener("request", (request, response) => {
+    if (request.url === lost) response.end = () => request.socket.destroy();
+  });
+  lost = "/logout";
+  await signOut.click();
+  await alert(second, unsure);
+  assert.equal(await status(), 401);
+  lost = "";
+  await signOut.click();
   await second.waitForURL(`${f.base}/?signed_out`);
-  assert.equal((await context.request.get(`${f.base}/collection`)).status(), 401);
+
+  // On a slow connection a second press changes nothing.
+  await second.goto(`${f.base}/login?return_to=%2Fdecks%2Ftalk%2Fr1%2F#slide-2`);
+  let sent = 0;
+  await second.route("**/login", async route => { sent += 1; await new Promise(resolve => setTimeout(resolve, 300)); await route.continue(); });
+  await enter(second, team.secret);
+  await second.keyboard.press("Enter");
+  await currentSlide(second, 2);
+  assert.equal(sent, 1);
+  await second.goto(`${f.base}/collection`);
+  lost = "/?signed_out";
+  await signOut.click();
+  await second.getByRole("button", { name: "Open your collection", exact: true }).waitFor();
+  assert.equal(await status(), 401);
   assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test("a browser without JavaScript finds a way into every deck, and out again", async t => {
+  const f = await fixture(t);
+  await selected(f, "talk");
+  const key = (await f.api("keys", { label: "Team", scope: "collection" })).json.data;
+  await f.api("decks/talk/grant", { key_id: key.key_id });
+  const browser = await launchBrowser();
+  t.after(() => browser.close());
+  const context = await browser.newContext({ viewport: { width: 320, height: 480 }, javaScriptEnabled: false });
+  const page = await context.newPage();
+  await page.goto(`${f.base}/login`);
+  await page.getByLabel("Your access key", { exact: true }).fill(key.secret);
+  await page.getByRole("button", { name: "Open your collection", exact: true }).click();
+  await page.waitForURL(`${f.base}/decks/talk/r1/`);
+  await page.getByRole("heading", { name: "Title-talk", exact: true }).waitFor();
+  const links = await page.getByRole("link").evaluateAll(all => all.map(link => link.getAttribute("href")));
+  assert.deepEqual(links, ["/decks/talk/r1/deck.pdf", "/decks/talk/r1/deck.pptx", "/collection"]);
+  await page.getByRole("link", { name: "Back to collection", exact: true }).click();
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await page.getByRole("status").getByText("You’re signed out.").waitFor();
   await context.close();
 });
 
@@ -538,6 +608,7 @@ test("ordinary evidence links leave the viewer while slide, popup and download l
         ["modified", "/", {}],
         ["download", "assets/deck.js", { download: "evidence.txt" }],
         ["prevented", "/", {}],
+        ["broken", "http://[no", {}],
       ]) {
         const link = document.createElement("a");
         link.id = `test-${id}`;
@@ -563,6 +634,14 @@ test("ordinary evidence links leave the viewer while slide, popup and download l
   await frame.locator("#test-drawn").click();
   await currentSlide(page, 3);
   await frame.locator("#test-fragment").click();
+  await currentSlide(page, 2);
+  await frame.locator("#test-broken").click();
+  // Whoever ends up on the page around the slides still turns them.
+  await page.evaluate(() => document.querySelector("[data-deck-frame]").blur());
+  await page.waitForFunction(() => document.activeElement?.matches("[data-deck-frame]"));
+  await page.keyboard.press("PageUp");
+  await currentSlide(page, 1);
+  await page.keyboard.press("PageDown");
   await currentSlide(page, 2);
   await frame.locator("#test-prevented").click();
   assert.equal(await frame.locator("#test-prevented").getAttribute("data-handled"), "true");

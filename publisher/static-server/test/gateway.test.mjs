@@ -359,6 +359,13 @@ test("a visitor's browser gets a page and a way on where a program gets JSON", a
     assert.equal(await asks(target, member.cookie), target);
     assert.equal(await asks(target), 200, target);
   }
+  // A lost last slash comes back, any letter travels, and an address where nothing is explains itself.
+  for (const [target, address] of [["/decks/beta/r1", "/decks/beta/r1/"], ["/decks/beta/r1/café€.png", "/decks/beta/r1/caf%C3%A9%E2%82%AC.png"],
+    ["/decks/beta/r1/%2e%2e/%2e%2e/collection", "/decks/beta/r1/%252e%252e/%252e%252e/collection"]]) {
+    assert.equal(await asks(target, member.cookie), address);
+    assert.equal((await f.login(north.secret, { returnTo: target })).headers.get("location"), address);
+    if (target !== "/decks/beta/r1") assert.equal((await visit(address, { cookie: member.cookie })).status, 404);
+  }
   assert.equal(await asks("/decks/beta/r1/", cookie), 200, "the key of another collection");
   for (const target of ["", "/decks/beta/r2/", "/decks/unknown/r1/", "https://evil.invalid/", "//evil.invalid/decks/beta/r1/"]) assert.equal(await asks(target, member.cookie), 200, target);
 

@@ -1,4 +1,4 @@
-import { onSessionChange } from './session.mjs';
+import { onSessionChange, visit } from './session.mjs';
 
 // Only display preferences live here. Access keys and sessions belong to the server.
 const root = document.documentElement;
@@ -46,43 +46,61 @@ for (const button of layoutButtons) {
   });
 }
 
-// A form leaves only once the server answers. Without a connection a browser shows a page of its own, or nothing at all.
-const keyForm = document.querySelector('.key-form');
-let asking = false;
+// This page sends its forms itself and leaves once the server has answered. A browser whose request is lost shows a page
+// of its own, or nothing at all, and nobody learns whether this device is still signed in.
+const key = document.getElementById('access-key');
+const keyForm = key?.form;
+let asking = null;
+function wait(form) {
+  (form ?? asking)?.toggleAttribute('data-asking', Boolean(form));
+  asking = form;
+}
 async function submit(event) {
   event.preventDefault();
   if (asking) return;
-  asking = true;
   const form = event.currentTarget;
+  const before = visit();
+  wait(form);
   document.querySelector('[role="alert"]')?.remove();
+  let refusal;
   try {
-    await fetch('/healthz', { method: 'HEAD', signal: AbortSignal.timeout(8000) });
-    // The key opens the slide this address names now: a browser carries the form's fragment through the redirect.
-    if (form === keyForm) form.action = `/login${/^#slide-[1-9]\d*$/.test(location.hash) ? location.hash : ''}`;
-    form.submit();
-  } catch {
-    const message = document.createElement('p');
-    message.setAttribute('role', 'alert');
-    if (form === keyForm) {
-      message.className = 'error';
-      message.textContent = 'This site can’t be reached, so your key wasn’t checked. Look at your connection and try again.';
-      form.querySelector('.keybox').after(message);
-    } else {
-      message.className = 'notice';
-      message.textContent = 'You’re still signed in: this site can’t be reached. Don’t hand back this device yet. Look at your connection and sign out again.';
-      (document.querySelector('.entry') ?? document.querySelector('main > section')).prepend(message);
+    const answer = await fetch(form.action, { method: 'POST', body: new URLSearchParams(new FormData(form)), signal: AbortSignal.timeout(15000) });
+    if (answer.redirected) {
+      // The key opens the slide this address names now.
+      const slide = form === keyForm && /^#slide-[1-9]\d*$/.test(location.hash) ? location.hash : '';
+      if (slide && answer.url === location.href.slice(0, -slide.length)) location.reload();
+      else location.assign(answer.url + slide);
+      return;
     }
-    message.scrollIntoView({ block: 'nearest' });
-  } finally {
-    asking = false;
+    refusal = new DOMParser().parseFromString(await answer.text(), 'text/html').querySelector('[role="alert"]')?.textContent;
+  } catch { /* No answer, or only half of one. */ }
+  // The server did as it was asked, and the page after that got lost.
+  if (visit() !== before) { showSession(); return; }
+  wait(null);
+  const message = document.createElement('p');
+  message.setAttribute('role', 'alert');
+  if (form === keyForm) {
+    message.className = 'error';
+    message.id = 'key-error';
+    message.textContent = refusal ?? 'This site isn’t answering, so your key couldn’t be checked. Look at your connection and try again.';
+    form.querySelector('.keybox').after(message);
+    key.setAttribute('aria-describedby', message.id);
+    key.ariaInvalid = refusal ? 'true' : null;
+    if (refusal) {
+      key.value = '';
+      key.focus();
+    }
+  } else {
+    message.className = 'notice';
+    message.textContent = 'This site isn’t answering, so you may still be signed in. Don’t hand back this device yet. Look at your connection and sign out again.';
+    (document.querySelector('.entry') ?? document.querySelector('main > section')).prepend(message);
   }
+  message.scrollIntoView({ block: 'nearest' });
 }
 for (const form of document.querySelectorAll('form')) form.addEventListener('submit', submit);
-// In a page zoomed in on a phone, the reason a key failed lies below the screen.
-document.querySelector('.error')?.scrollIntoView({ block: 'nearest' });
+window.addEventListener('pageshow', event => { if (event.persisted) wait(null); });
 
 const reveal = document.querySelector('[data-reveal-key]');
-const key = document.getElementById('access-key');
 if (reveal && key) {
   reveal.addEventListener('click', () => {
     const show = key.type === 'password';
@@ -107,10 +125,14 @@ if (file && performance.getEntriesByType('navigation')[0]?.type === 'navigate') 
   window.addEventListener('load', () => location.replace(file.href));
 }
 
-onSessionChange(() => {
-  if (key?.value) return false; // Someone is typing, and this form still works.
+/** Load this page again as whoever is signed in now. */
+function showSession() {
   // At /login itself this page may be the answer to a key, and reloading it would send that key again.
   if (location.pathname === '/login' && !location.search) {
     location.replace(`/login?return_to=${encodeURIComponent(keyForm?.elements.return_to.value ?? '')}${location.hash}`);
   } else location.reload();
+}
+onSessionChange(() => {
+  if (key?.value) return false; // Someone is typing, and this form still works.
+  showSession();
 });

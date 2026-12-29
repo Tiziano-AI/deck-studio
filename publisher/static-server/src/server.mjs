@@ -39,6 +39,7 @@ function visitCookie(value, production) {
 function returnPath(path, fallback = "/collection") {
   if (typeof path !== "string" || path.length > 1500 || path.includes("?") || path.includes("#") || path.includes("\\") || /[\x00-\x20\x7f]/.test(path)) return fallback;
   if (path === "/" || path === "/collection") return path;
+  if (/^\/decks\/[^/]+\/[^/]+$/.test(path)) path += "/";
   const normalized = path.endsWith("/") ? path.slice(0, -1) : path;
   return normalized.startsWith("/decks/") && artifactPath(normalized.slice(1)) ? path : fallback;
 }
@@ -204,7 +205,11 @@ export function createGateway({ libraryRoot, policyPath, managementToken, origin
     const deck = deckId ? policy.deck(deckId) : null;
     return deck !== null && deck.release_id === releaseId && policy.canRead(deck, session);
   }
-  const isFile = target => /^\/decks\/[^/]+\/[^/]+\/deck\.(?:pdf|pptx)$/.test(target);
+  /** A page says that a file is ready before fetching it. Without the file, its own address tells what is wrong. */
+  function isFile(target) {
+    const [, deckId, releaseId, file] = /^\/decks\/([^/]+)\/([^/]+)\/(deck\.(?:pdf|pptx))$/.exec(target) ?? [];
+    try { return Boolean(file) && library.release(deckId, releaseId).artifacts.has(file); } catch { return false; }
+  }
 
   async function publish(request, deckId) {
     // Reserve the deck before reading the body. A lost connection does not
@@ -287,7 +292,7 @@ export function createGateway({ libraryRoot, policyPath, managementToken, origin
         if (!opens(target, state.session)) { loginForm(request, response, 200, target); return; }
         if (isFile(target)) { html(response, 200, renderFile({ ...readerOf(state), href: target })); return; }
         // Another tab has entered the key meanwhile.
-        response.writeHead(303, { location: target }); response.end(); return;
+        response.writeHead(303, { location: encodeURI(target) }); response.end(); return;
       }
       if (request.method === "POST") {
         sameOrigin(request);
@@ -314,8 +319,8 @@ export function createGateway({ libraryRoot, policyPath, managementToken, origin
           const decks = policy.collection(key);
           target = decks.length === 1 ? presentationBase(decks[0].deck_id, decks[0].release_id) : "/collection";
         }
-        if (isFile(target) && opens(target, key)) target = `/login?return_to=${encodeURIComponent(target)}`;
-        response.writeHead(303, { location: target, "set-cookie": [cookie(value, production), visitCookie(randomBytes(6).toString("hex"), production)] });
+        const location = isFile(target) && opens(target, key) ? `/login?return_to=${encodeURIComponent(target)}` : encodeURI(target);
+        response.writeHead(303, { location, "set-cookie": [cookie(value, production), visitCookie(randomBytes(6).toString("hex"), production)] });
         response.end(); return;
       }
       throw new GatewayError("method_not_allowed", "Use GET or POST for login.", 405);
@@ -390,7 +395,7 @@ export function createGateway({ libraryRoot, policyPath, managementToken, origin
           return;
         }
         const query = new URL(request.url, actualOrigin()).searchParams;
-        const page = renderViewer({ deck: entry, authenticated: reader.authenticated,
+        const page = renderViewer({ deck: entry, isPublic: deck.is_public, authenticated: reader.authenticated,
           returnTo: query.get("return_to"), site: siteInfo });
         html(response, 200, request.method === "HEAD" ? "" : page); return;
       }

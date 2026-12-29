@@ -1,16 +1,16 @@
 // The server renews this cookie at every sign-in and sign-out. It names nobody and opens nothing.
-const current = () => /(?:^|; )decks_visit=([^;]*)/.exec(document.cookie)?.[1] ?? '';
+export const visit = () => /(?:^|; )decks_visit=([^;]*)/.exec(document.cookie)?.[1] ?? '';
 
 /** Tell this tab when another one signs in or out. `act` receives "out" after a sign-out.
     Each change is told once, and again when someone returns to the tab if `act` answers false. */
 export function onSessionChange(act) {
-  let seen = current();
+  let seen = visit();
   const check = async () => {
-    const visit = current();
-    if (visit === seen) return;
+    const now = visit();
+    if (now === seen) return;
     const before = seen;
-    seen = visit;
-    if (await act(visit) === false && seen === visit) seen = before;
+    seen = now;
+    if (await act(now) === false && seen === now) seen = before;
   };
   for (const type of ['focus', 'pageshow', 'storage']) window.addEventListener(type, check);
   document.addEventListener('visibilitychange', check);

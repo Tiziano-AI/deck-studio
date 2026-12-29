@@ -1,6 +1,8 @@
 html, body.viewer { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #070707; }
 .viewer-content { position: fixed; inset: 0; }
 .viewer-content iframe { display: block; width: 100%; height: 100%; border: 0; }
+.viewer-content noscript { position: absolute; inset: 0; overflow: auto; box-sizing: border-box; padding: 10vmin; background: #070707; color: #ededed; font: 1rem/1.6 system-ui, sans-serif; }
+.viewer-content noscript a { color: inherit; }
 .print-note { display: none; }
 @media print {
   html, body.viewer { background: #fff; }
