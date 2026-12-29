@@ -444,7 +444,7 @@ class NativeProducerIntegrationTests(unittest.TestCase):
             <s style="margin-right:60px">Old</s>New
             <style>.tick::before{content:"✓";margin-right:22px}</style><p class="tick">Done</p></section>
           <section class="slide" dir="rtl" lang="ar"><p>العام <bdi dir="ltr">$42.3M</bdi> البنك</p>
-            <table><tr><td><span dir="ltr">+18.5%</span></td></tr></table></section>
+            <p>جناح 4B · 5 وحدات، €45 و 15% خصم</p><p>€45</p><table><tr><td><span dir="ltr">+18.5%</span></td></tr></table></section>
           <section class="slide"><p style="font:60px Arial">North ↗ South ⚠</p>
             <div style="display:flex"><b style="font:800 48px system-ui">Estimated results reached a new record</b>
             <span>Note</span></div></section>""")
@@ -460,6 +460,9 @@ class NativeProducerIntegrationTests(unittest.TestCase):
             self.assertEqual(p.find("a:pPr", ns).get("rtl"), "0")
             self.assertEqual(p.find("a:r/a:rPr", ns).get("lang"), "en-US")
             self.assertEqual(p.find("a:r/a:rPr/a:rtl", ns).get("val"), "0")
+        # Between Arabic words the browser itself turns "€45" and "15%" round; only what it doesn't is marked.
+        marked = [r.findtext("a:t", namespaces=ns) for r in b.iterfind(".//a:r", ns) if r.find("a:rPr/a:rtl", ns) is not None]
+        self.assertEqual([t.replace("\u200e", "|") for t in marked], ["$42.3M", "|4B · 5|", "|€|45", "+18.5%"])
         for r in c.findall(".//a:r", ns):
             value = r.findtext("a:t", namespaces=ns)
             if value in ("↗", "⚠"):
@@ -533,6 +536,49 @@ class NativeProducerIntegrationTests(unittest.TestCase):
             self.assertEqual(set(by_weight[-1]), faces)
         self.assertEqual(*by_weight)
         self.assertEqual(slide.find(".//a:tc//a:defRPr/a:latin", ns).get("typeface"), by_weight[1][0])
+
+    def test_each_script_keeps_the_typeface_the_browser_drew_it_in(self):
+        make = """import subset from 'subset-font'; import fs from 'node:fs';
+          for (const [file, name, text] of [['west','Raleway','Lódz Kyoto. '], ['east','VictorMono','Łź12']])
+            fs.writeFileSync(process.argv[2]+'/'+file+'.woff2',
+              await subset(fs.readFileSync(process.argv[1]+'/'+name+'-wght.ttf'), text, {targetFormat:'woff2'}));"""
+        subprocess.run(["node", "--input-type=module", "-e", make, SKILL / "styles/smooth-operator/fonts", self.root],
+                       cwd=SKILL, check=True, timeout=30)
+        target, report = self.convert("scripts", """
+          <section class="slide"><style>@font-face {font-family:West;src:url(west.woff2)}
+            @font-face {font-family:East;src:url(east.woff2)} .slide {font-size:48px}</style>
+          <div style="font-family:West,East"><h2>Łódź</h2><ol><li>ód</li></ol></div>
+          <p dir="rtl" lang="ar" style="font-family:East,West">12.1</p></section>
+          <section class="slide" lang="ja" style="font-family:West,Arial"><h2>ód Łź 4.2 Łź</h2><h3>ód ✓</h3>
+          <p>Kyoto עברית</p><p lang="zh-CN">简体</p></section>""")
+        ns = inspection.NS
+        with zipfile.ZipFile(target) as deck:
+            slides = [ET.fromstring(deck.read(f"ppt/slides/slide{n}.xml")) for n in (1, 2)]
+        lines = [[[(r.findtext("a:t", namespaces=ns), r.find("a:rPr/a:latin", ns).get("typeface"), r.find("a:rPr", ns).get("lang"))
+                   for r in p.iterfind("a:r", ns)] for p in slide.iterfind(".//a:p", ns)] for slide in slides]
+        words = lambda line: [text for text, *_ in line]
+        with self.subTest("a second font of the deck travels too, and numbers a list"):
+            title, item, number = lines[0]
+            self.assertEqual([words(title), words(item), words(number)], [["Ł", "ód", "ź"], ["\u200b", "ód"], ["12.1"]])
+            self.assertEqual({face for _, face, _ in title}, {f["typeface"] for f in report["fonts"]["embedded"]})
+            self.assertEqual([face for _, face, _ in item], [face for _, face, _ in title[:2]])
+            self.assertEqual({c for f in report["fonts"]["embedded"] for c in f.get("missingGlyphs") or ()}, {"\u2713"})
+            self.assertNotIn("lacks", json.dumps(report["slides"][0]))
+        with self.subTest("letters from a font of the computer name it, and lone symbols stay with their text"):
+            title, mark, mixed, chinese = lines[1]
+            self.assertEqual([words(title), words(mark)], [["ód ", "Łź 4.2 Łź"], ["ód \u2713"]])
+            here = {f["typeface"] for f in report["fonts"]["notEmbedded"] if "of this computer" in f["why"]}
+            self.assertIn(title[1][1], here)
+            self.assertNotIn(title[0][1], here)
+        with self.subTest("only what the file names no typeface for is left to PowerPoint"):
+            [note] = [note for note in report["slides"][1]["notes"] if "some of these characters" in note["what"]]
+            self.assertEqual(note["elements"], ['<h3> "ód \u2713" (h3 1)'])
+        with self.subTest("Hebrew in a Japanese deck reads from right to left, in one line with the words beside it"):
+            self.assertEqual([lang for _, _, lang in mixed], ["ja-JP", "he-IL"])
+            self.assertIsNone(slides[1].find(".//a:rtl", ns))
+        with self.subTest("Apple's own Chinese typeface is out of PowerPoint's reach, and one of Office's stands in"):
+            if sys.platform == "darwin":
+                self.assertEqual([face for _, face, _ in chinese], ["Microsoft YaHei"])
 
     def test_layout_paint_and_notes_follow_the_visible_objects(self):
         pages = [
@@ -1157,7 +1203,8 @@ class NativeProducerIntegrationTests(unittest.TestCase):
                 <table style="border-spacing:0;font:40px Arial"><tr><td><s style="text-decoration-color:#dd0000">Hall</s></td><td>Yard</td></tr></table>""",
             "scripts": '<p style="font:40px Arial">Ward \u0645\u0631\u062d\u0628\u0627 \u0628\u0643\u0645 open, \u05e9\u05dc\u05d5\u05dd too</p>',
             "square": '<ul style="list-style:square;font:40px Arial"><li>Point</li></ul>',
-            "faces": '<p style="font:40px Nowhere,Arial">Go \u2197 up</p>' + '<p style="font:20px Normal;margin:0">Go \u2197</p>' * 12,
+            "faces": '<p style="font:40px Nowhere,Arial">Go \u2197 up</p>' + '<p style="font:20px Normal;margin:0">Go \u2197</p>' * 12
+            + '<p style="font:20px Arial">a \u2197\u2197\u2197</p>',
         }
         target, report = self.convert("lines", "".join(f'<section class="slide">{body}</section>' for body in cases.values()))
         ns = inspection.NS

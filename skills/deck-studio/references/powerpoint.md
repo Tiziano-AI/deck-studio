@@ -30,10 +30,9 @@ A number after an element, such as `(input 3)`, counts that kind of element on
 the slide in HTML order. A piece of a drawing has its place there instead. Of more
 than ten elements, a note names eight and counts the rest.
 
-In Arabic or Hebrew text, PowerPoint can set a letter or sign on the other side of
-its number: “4B” reads “B4”, and a “98.2%” standing alone “%98.2”. Wrap such a piece
-in `<span dir="ltr">` and convert again. Where another font stands in, check the
-space between labels.
+In Arabic or Hebrew text, compare the order of numbers, letters and signs. Where
+PowerPoint turns a piece such as “4B” round, wrap it in `<span dir="ltr">` and convert
+again. Where another font stands in, check the space between labels.
 
 The command also draws the finished file again in the browser and compares it with
 the page. A difference it finds becomes a note as well, whatever its cause, with the

@@ -104,7 +104,7 @@ async function checkWords(file, slides, report) {
     { encoding: "utf8", maxBuffer: 32 << 20, timeout: 60000, signal: stop.signal }).catch((error) => {
       throw new Error(`PowerPoint inspection failed: ${error.stdout || error.code || "interrupted"}`);
     });
-  const words = (s) => s.normalize("NFC").replace(/[\u00ad\u200b]/gu, "").replace(/\u200e(\p{Sc})\u200e(?=\p{N})/gu, "$1").match(/\S+/gu) ?? [];
+  const words = (s) => s.normalize("NFC").replace(/[\u00ad\u200b\u200e]/gu, "").match(/\S+/gu) ?? [];
   for (const { slide, text, chartData } of JSON.parse(stdout).slides) {
     const expectedCharts = slides[slide - 1].items.filter((item) => item.kind === "chart").map(({ categories, series }) =>
       series.map(({ name, values }) => [name, categories, values]));
@@ -204,6 +204,7 @@ async function readDeck(path) {
       await settle(slide);
       slides.push(slide);
     }
+    await sortCharacters(cdp, page, drawn);
     deck = {
       title: await page.title(),
       lang: await page.evaluate(() => document.documentElement.lang || "en"),
@@ -357,9 +358,10 @@ async function fontsDrawn(cdp, page, drawn, notes) {
     const chars = previous?.chars ?? new Set();
     const strings = previous?.strings ?? new Set();
     strings.add(wanted[i].chars);
-    for (const c of wanted[i].chars) if (!/[\s\p{Cf}]/u.test(c)) chars.add(c.codePointAt(0));
+    for (const c of wanted[i].chars + wanted[i].number) if (!/[\s\p{Cf}]/u.test(c)) chars.add(c.codePointAt(0));
+    const lacking = previous?.lacking ?? [];
     if (!previous || (main.isCustomFont !== previous.isCustomFont ? main.isCustomFont : previous.glyphCount < main.glyphCount))
-      drawn.set(key, { ...main, chars, strings });
+      drawn.set(key, { ...main, chars, strings, lacking });
 
     if (wanted[i].markOnly) continue; // Chrome can't tell the mark of a list from the words after it.
     // A web font's CSS alias need not be its family name, and a weight of a computer's font can have a name of its own.
@@ -368,20 +370,41 @@ async function fontsDrawn(cdp, page, drawn, notes) {
     const weight = /^( (thin|hairline|extra|ultra|semi|demi|light|book|regular|medium|bold|heavy|black))*$/i;
     const isAsked = (name) => name.toLowerCase().startsWith(asked.toLowerCase()) && weight.test(name.slice(asked.length));
     const names = [...new Set([main, ...others].map((font) => font.familyName))];
-    const instead = names.filter((name) => !isAsked(name)).join(" and ");
-    if (instead && names.some(isAsked))
-      addNote(notes, wanted[i].text, `The browser drew some of these characters in ${instead}, which ${asked} lacks`,
-        "PowerPoint can choose different substitutes for missing letters or symbols");
-    else if (instead)
-      addNote(notes, wanted[i].text, `The browser used ${instead} for text set in ${asked}`,
+    const instead = names.filter((name) => !isAsked(name));
+    if (instead.length && names.some(isAsked)) lacking.push({ notes, element: wanted[i].text, asked, instead, words: wanted[i].chars });
+    else if (instead.length)
+      addNote(notes, wanted[i].text, `The browser used ${instead.join(" and ")} for text set in ${asked}`,
         "Check the replacement font and line breaks in PowerPoint");
+  }
+}
+
+// The deck's own fonts are told apart by their files; a computer's by name.
+const sourceOf = (font) => font.isCustomFont ? "" : font.familyName;
+
+// One CSS font can need several typefaces. Find out which of them drew each character.
+async function sortCharacters(cdp, page, drawn) {
+  for (const [key, used] of drawn) {
+    used.by = new Map();
+    const ask = async (codes) => {
+      await page.evaluate(([font, words]) => sample(font, words), [JSON.parse(key), String.fromCodePoint(...codes)]);
+      const { root } = await cdp.send("DOM.getDocument", { depth: 0 });
+      const { nodeId } = await cdp.send("DOM.querySelector", { nodeId: root.nodeId, selector: "ds-pptx-sample" });
+      const sources = new Set((await cdp.send("CSS.getPlatformFontsForNode", { nodeId })).fonts.map(sourceOf));
+      if (sources.size > 1 && codes.length > 1) {
+        const half = codes.length >> 1;
+        await ask(codes.slice(0, half));
+        await ask(codes.slice(half));
+      } else for (const code of codes) used.by.set(code, [...sources][0]);
+    };
+    await ask([...used.chars].sort((a, b) => a - b));
   }
 }
 
 // ---------- fonts ----------
 
-// The declared face CSS would pick for this family, weight and style.
+// The declared faces CSS would pick for this weight and style, from each family in turn.
 function matchingFaces(faces, { families, weight, italic }) {
+  const found = [];
   for (const name of families.split(",").map((part) =>
     part
       .trim()
@@ -403,9 +426,9 @@ function matchingFaces(faces, { families, weight, italic }) {
       );
     };
     const best = Math.min(...pool.map(cost));
-    return pool.filter((face) => cost(face) === best).reverse();
+    found.push(...pool.filter((face) => cost(face) === best).reverse());
   }
-  return [];
+  return found;
 }
 function instanceOf(face, { weight, width, axes, optical, italic }) {
   const own = face.font.axes;
@@ -438,6 +461,13 @@ function instanceOf(face, { weight, width, axes, optical, italic }) {
     fake: { bold: weight >= 600 && heavy < 600, italic: italic && !slanted },
   };
 }
+// Typefaces of a Mac that PowerPoint doesn't find there, or finds in too bold a cut, and what stands in for them.
+const STAND_INS = [
+  [/^(PingFang SC|[苹蘋]方-[简簡])$/u, "Microsoft YaHei"],
+  [/^(PingFang |[苹蘋]方-)/u, "Microsoft JhengHei"],
+  [/^Hiragino Kaku Gothic Pro/, "Hiragino Sans"],
+];
+
 // Gives every piece of text a typeface PowerPoint can name, and embeds the ones whose license allows it.
 async function chooseFonts({ faces, drawn, slides }) {
   const names = new Map();
@@ -456,7 +486,7 @@ async function chooseFonts({ faces, drawn, slides }) {
     for (const face of pool) {
       const ranges = [...face.range.matchAll(/U\+([\da-f?]+)(?:-([\da-f]+))?/gi)].map(([, lo, hi]) =>
         [parseInt(lo.replaceAll("?", "0"), 16), parseInt(hi ?? lo.replaceAll("?", "F"), 16)]);
-      const chars = new Set([...used.chars].filter((c) => !route.has(c) && face.font?.glyphs.has(c) &&
+      const chars = new Set([...used.chars].filter((c) => !route.has(c) && !used.by.get(c) && face.font?.glyphs.has(c) &&
         (!ranges.length || ranges.some(([lo, hi]) => c >= lo && c <= hi))));
       if (!chars.size) continue;
       files.set(face, chars);
@@ -464,14 +494,27 @@ async function chooseFonts({ faces, drawn, slides }) {
     }
     const [main = pool[0]] = [...files.keys()].sort((a, b) => files.get(b).size - files.get(a).size);
     const chars = new Set(used.chars);
-    for (const [face, subset] of files) if (face !== main) {
-      const sub = { ...font, part: faces.indexOf(face) };
-      asked.push({ key: JSON.stringify(sub), used: { ...used, chars: subset }, font: sub, face });
+    const part = (subset, sub, drawer, face) => {
+      asked.push({ key: JSON.stringify(sub), used: { ...used, ...drawer, chars: subset }, font: sub, face });
       if (!parts.has(key)) parts.set(key, new Map());
       for (const code of subset) {
         parts.get(key).set(code, sub);
         chars.delete(code);
       }
+    };
+    for (const [face, subset] of files) if (face !== main) part(subset, { ...font, part: faces.indexOf(face) }, {}, face);
+    // Another script in a typeface of this computer. PowerPoint would choose its own, such as a serif for English in
+    // Arabic. Lone symbols stay with their text: which typeface has them differs between computers.
+    for (const [familyName, codes] of Map.groupBy([...chars], (c) => used.by.get(c)))
+      if (familyName && !familyName.startsWith(".") && familyName !== used.familyName &&
+          /[\p{L}\p{Nd}]/u.test(String.fromCodePoint(...codes)))
+        part(new Set(codes), { ...font, computer: familyName }, { familyName, isCustomFont: false });
+    // The file names no typeface for what is left of the others' characters.
+    for (const { notes, element, asked: first, instead, words } of used.lacking) {
+      const left = new Set([...words].map((c) => c.codePointAt(0)).filter((c) => chars.has(c)).map((c) => used.by.get(c)));
+      const others = instead.filter((name) => name !== used.familyName && left.has(name)).join(" and ");
+      if (others) addNote(notes, element, `The browser drew some of these characters in ${others}, which ${first} lacks`,
+        "PowerPoint can choose different substitutes for them");
     }
     asked.push({ key, used: { ...used, chars }, font, face: main });
   }
@@ -479,11 +522,13 @@ async function chooseFonts({ faces, drawn, slides }) {
   for (const { key, used, font, face } of asked) {
     if (!face?.font || (!face.font.embeddable && used.familyName.startsWith("."))) {
       const system = used.familyName.startsWith(".") || used.familyName === "System Font";
-      const typeface = system ? (/mono/i.test(used.familyName) ? "Courier New" : "Arial") : used.familyName;
+      const standIn = system ? (/mono/i.test(used.familyName) ? "Courier New" : "Arial")
+        : !used.isCustomFont && STAND_INS.find(([name]) => name.test(used.familyName))?.[1];
+      const typeface = standIn || used.familyName;
       const earlier = missing.get(typeface);
       missing.set(
         typeface,
-        system ? `the system interface font, which PowerPoint cannot name; ${typeface} stands in`
+        standIn ? `${system ? "the system interface font" : used.familyName}, which PowerPoint cannot use; ${typeface} stands in`
           : used.isCustomFont ? "the deck's font file could not be read" : "a font of this computer, not supplied by the deck",
       );
       if (earlier && !along(font)) missing.set(typeface, earlier);
@@ -551,20 +596,26 @@ async function chooseFonts({ faces, drawn, slides }) {
     const symbols = names.get(key)?.typeface === "Arial" && /\p{Extended_Pictographic}/u.test(run.text);
     if (run.stop || !(route || symbols)) return [run];
     if (route) p.splitFont = true;
+    const mixed = /[\u0590-\u08ff]/u.test(run.text);
     const out = [];
     for (const { segment } of clusters.segment(run.text)) {
       const font = symbols && /^[\u2000-\u2bff]\ufe0e?$/u.test(segment) && /\p{Emoji}/u.test(segment) &&
         (!/\p{Emoji_Presentation}/u.test(segment) || segment.endsWith("\ufe0e"))
         ? symbol : route?.get(segment.codePointAt(0)) ?? run.font;
-      if (route && [...segment].some((c) => (route.get(c.codePointAt(0)) ?? run.font) !== font))
+      if (route && !font.computer && [...segment].some((c) => (route.get(c.codePointAt(0)) ?? run.font) !== font))
         addNote(slide.notes, p.element, "One character spans font files",
           "Kept together in the base letter’s font; a combining mark may change or disappear");
       if (font === symbol) {
         names.set(JSON.stringify(symbol), { typeface: symbol.families });
         missing.set(symbol.families, "Keeps text symbols monochrome; without it PowerPoint may show colored emoji");
       }
+      const [before, between] = out.slice(-2);
       if (out.at(-1)?.font === font) out.at(-1).text += segment;
-      else out.push({ ...run, text: segment, font });
+      // "98.2" or two words stay whole where only the point or the space came from the other typeface. In Arabic,
+      // PowerPoint would put the pieces of such a number in the wrong order.
+      else if (before?.font === font && /^[\s!-/:;?]+$/.test(between.text) &&
+          (font.computer || (p.rtl && /\p{Nd}$/u.test(before.text) && /^\p{Nd}/u.test(segment)))) before.text += out.pop().text + segment;
+      else out.push({ ...run, text: segment, font, mixed });
     }
     return out;
   }
@@ -576,8 +627,8 @@ async function chooseFonts({ faces, drawn, slides }) {
         const route = parts.get(JSON.stringify(item.run.font));
         if (route && [...item.categories, ...item.series.map((s) => s.name)].some((word) =>
           [...word].some((c) => route.has(c.codePointAt(0)))))
-          addNote(slide.notes, item.element, "Chart labels span font files",
-            "The chart uses one typeface; PowerPoint may substitute letters from the other files");
+          addNote(slide.notes, item.element, "Chart labels need more than one typeface",
+            "The chart names one; PowerPoint chooses the others");
       }
       const text = item.kind === "text" ? item : item.text;
       for (const p of text?.paragraphs ?? []) {
@@ -590,7 +641,13 @@ async function chooseFonts({ faces, drawn, slides }) {
             addNote(slide.notes, p.element, "Arial is wider than the system font",
               "Letter spacing tightened; check for overlap with neighboring text");
         }
+        const first = p.runs.find((run) => !run.stop);
         p.runs = p.runs.flatMap((run) => split(run, slide, p));
+        // PowerPoint numbers a paragraph in the type of its first letter, so one that nobody sees may have to go first.
+        const digit = first && p.bullet?.number && (parts.get(JSON.stringify(first.font))?.get(String(p.bullet.place).codePointAt(0)) ?? first.font);
+        if (digit && p.runs[0].text === "\u200b") p.runs[0].font = digit;
+        else if (digit && p.runs[0].font !== digit)
+          p.runs.unshift({ ...p.runs[0], text: "\u200b", font: digit, underline: undefined, strike: undefined });
       }
     };
     slide.items.forEach(visit);

@@ -17,8 +17,8 @@
     cxnLst rect pathLst path moveTo lnTo cubicBezTo arcTo close pt noFill solidFill gradFill gsLst gs lin blipFill blip
     alphaModFix srcRect stretch fillRect srgbClr schemeClr alpha ln lnL lnR lnT lnB prstDash custDash ds round bevel miter
     effectLst outerShdw innerShdw txBody bodyPr lstStyle spAutoFit noAutofit p pPr lnSpc spcBef spcPct spcPts buNone buClr
-    buFont buFontTx buChar buAutoNum r rPr rtl endParaRPr br t latin ea cs uFill graphic graphicData chart tbl tblPr tblGrid gridCol tr tc
-    tcPr`.split(/\s+/));
+    buFont buFontTx buChar buAutoNum r rPr defRPr rtl endParaRPr br t latin ea cs uFill graphic graphicData chart tbl tblPr tblGrid
+    gridCol tr tc tcPr`.split(/\s+/));
   const SHAPES = ["rect", "roundRect", "ellipse", "line"];
   let theme, media, count, unread, charts;
 

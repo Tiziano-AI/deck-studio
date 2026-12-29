@@ -972,6 +972,13 @@
           if (space > 0.03 * line.size && !rtl && !line.chars.some((o) => o.left > c.right - 1 && o.right < next.left + 1 && o.right > o.left))
             c.room = (c.room ?? c.right - c.left) + space;
         });
+        // PowerPoint turns "4B" round in Arabic, and a "98.2%" or "€45" on its own. Mark what the browser leaves as it is.
+        for (let from = 0, to; from < line.chars.length; from = to) {
+          to = from + 1;
+          while (line.chars[to] && !/[\u0590-\u08ff]/u.test(line.chars[to].c) && line.chars[to].left > line.chars[to - 1].left) to++;
+          const piece = line.chars.slice(from, to);
+          if (/^(?=.*\p{Nd}).*[^\p{Nd}\s.,:/]/u.test(piece.map((c) => c.c).join(""))) for (const c of piece) c.direction = "ltr";
+        }
         const tints = new Map();
         const tintOf = ({ ramp }) => {
           if (!tints.has(ramp)) {
@@ -997,6 +1004,7 @@
             ...(space ? { spacing: c.t.run.spacing + space } : {}),
             ...(c.room ? { spacing: c.room - (c.right - c.left) + c.t.run.spacing } : {}),
             ...(Math.abs(rise) > 0.12 * line.size ? { rise } : {}),
+            direction: c.direction ?? c.t.run.direction,
           });
         }
       });
@@ -3181,11 +3189,23 @@
       return {
         chars: words.trim() ? words : (painted.get(el)?.marker?.text ?? ""),
         font: styles.get(el).run.font,
+        number: painted.get(el)?.marker?.auto ? painted.get(el).marker.text.trim() : "",
         text: describe(el),
         mixed: words.trim() && deeper,
         markOnly: !words.trim() && deeper,
       };
     });
+  // These characters in this font and nothing else, for Chrome to say which typeface draws them.
+  globalThis.sample = (font, words) => {
+    const el = document.querySelector("ds-pptx-sample") ?? document.body.appendChild(document.createElement("ds-pptx-sample"));
+    el.textContent = words;
+    // Chrome picks a typeface for Chinese characters by the language, which "all" would reset.
+    const look = { all: "initial", "-webkit-locale": font.language ? JSON.stringify(font.language) : "auto", position: "fixed",
+      "font-family": font.families, "font-weight": font.weight, "font-style": font.italic ? "italic" : "normal",
+      "font-stretch": `${font.width}%` };
+    for (const [name, value] of Object.entries(look)) el.style.setProperty(name, value, "important");
+    el.getBoundingClientRect(); // Chrome names no typeface for text it hasn't laid out
+  };
   const plainStyle = (s) =>
     Object.fromEntries(
       [

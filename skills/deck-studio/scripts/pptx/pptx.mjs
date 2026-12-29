@@ -667,6 +667,7 @@ function paragraphs(text, { look, nameOf, click, lang }, cell) {
   return text.paragraphs
     .map((p) => {
       const mark = p.bullet ? bulletXml(p.bullet, look) : "<a:buNone/>";
+      const isLtr = (run) => p.rtl !== undefined && run.direction === "ltr" && !(run.mixed ?? /[\u0590-\u08ff]/u.test(run.text));
       const style = (run, tag = "a:rPr") => {
         const font = nameOf(run.font);
         const raised = run.rise !== undefined;
@@ -674,12 +675,15 @@ function paragraphs(text, { look, nameOf, click, lang }, cell) {
         const link = text.wholeLink || tag !== "a:rPr" ? "" : click(run.link);
         // Office uses the proofing language even for signs with no strong direction.
         // An explicit rtl="0" alone still reverses percentages in an Arabic paragraph.
-        const ltr = p.rtl !== undefined && run.direction === "ltr" && !/[\u0590-\u08ff]/u.test(run.text);
+        const ltr = isLtr(run);
         const language = locale(run.lang ?? lang);
         const latin = ltr && /^(ar|he|fa|ur|ps|yi|dv|syr)-/i.test(language);
+        // Under a Chinese, Japanese or Korean one it writes Arabic and Hebrew letters from left to right.
+        const semitic = /^(zh|ja|ko)-/i.test(language) && /[\u0590-\u08ff]/u.test(run.text);
+        const own = latin ? "en-US" : semitic ? (/\p{Script=Hebrew}/u.test(run.text) ? "he-IL" : "ar-SA") : language;
         const set = {
-          lang: latin ? "en-US" : language,
-          altLang: latin ? language : undefined,
+          lang: own,
+          altLang: own === language ? undefined : language,
           sz: Math.max(100, Math.round(size * 50)),
           b: font.bold ? 1 : 0,
           i: font.italic ? 1 : 0,
@@ -706,6 +710,8 @@ function paragraphs(text, { look, nameOf, click, lang }, cell) {
         // Even in an LTR run, Office can put a currency sign after the digits.
         if (p.rtl !== undefined && run.direction === "ltr") words = words.replace(/\p{Sc}(?=\p{N})/gu,
           (sign) => sign === "$" ? sign : `\u200e${sign}\u200e`);
+        // In some decks it reads "4B" from right to left without such marks, whatever the run says.
+        if (p.rtl && isLtr(run)) words = `\u200e${words}\u200e`;
         return `<a:r>${style(run)}<a:t>${esc(words)}</a:t></a:r>`;
       };
       const runs = p.runs

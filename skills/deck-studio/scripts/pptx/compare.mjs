@@ -218,7 +218,7 @@ export function look([selector, marks]) {
         [piece.x, piece.y] = [Math.min(piece.x, r.x), Math.min(piece.y, r.y)];
         [piece.w, piece.h] = [right - piece.x, bottom - piece.y];
         piece.text += c;
-        piece.signs.push([r.x, c]);
+        if (!/\p{M}/u.test(c)) piece.signs.push([r.x, c]); // a vowel mark has no place of its own
       }
     }
     for (const piece of pieces.filter((one) => one.ink)) {
