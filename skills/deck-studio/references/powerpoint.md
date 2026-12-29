@@ -78,13 +78,13 @@ settings of the computer decide between point and comma, so an Italian chart sho
 `4.8` on an English one. Keep negative values out of pies and doughnuts. In the
 drawing, show only the table's names and, in a pie, a doughnut or a plain column or
 bar chart with one series and room for the numbers, its values; every other chart
-gets a scale from PowerPoint instead. Everything else,
-such as the numbers along an axis, its title or a remark, goes into a caption above
-or below. Otherwise the drawing stays a drawing, and the report names the word or
-number in the way. A panel drawn inside the `<svg>` goes with the drawing: give the
-`<figure>` a background or border instead. The exporter checks both the chart and
-its editable worksheet against the table. PowerPoint for Mac sets the legend and the
-categories in a typeface of its own if the deck's travels in the file.
+gets a scale from PowerPoint instead. Everything else, such as the numbers along an
+axis, its title or a remark, goes into a caption above or below. Otherwise the
+drawing stays a drawing, and the report names the word or number in the way. A panel
+drawn inside the `<svg>` goes with the drawing: give the `<figure>` a background or
+border instead. The exporter checks both the chart and its editable worksheet
+against the table. PowerPoint for Mac sets the legend and the categories in a
+typeface of its own if the deck's travels in the file.
 
 The types are `column`, `bar`, `line`, `area`,
 `pie`, `doughnut`, `stacked-column`, `stacked-bar` and `stacked-area`.

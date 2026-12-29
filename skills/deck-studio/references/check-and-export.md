@@ -130,5 +130,6 @@ gallery's library refuses a deck without it. If the person wanted fewer than
 three formats, there is nothing to bind: say in your answer what you looked at.
 
 An optional `"evidence"` lists more files under `proof/`: PNG, JPEG, GIF or
-WebP, or UTF-8 text such as `.txt`, `.md`, `.json`, `.csv` or `.log`. Keep paths, secrets and private screens out of the record and
-its evidence: a published deck keeps them.
+WebP, or UTF-8 text such as `.txt`, `.md`, `.json`, `.csv` or `.log`. Keep
+paths, secrets and private screens out of the record and its evidence: a
+published deck keeps them.

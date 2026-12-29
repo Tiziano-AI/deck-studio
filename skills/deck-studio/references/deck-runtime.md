@@ -90,9 +90,10 @@ same without a connection, and next year.
   thing somebody may want to move an `<svg>` of its own: one very intricate
   `<svg>` becomes one picture.
 - Give each slide a heading. Its `h1`, or else its first `h2`, `h3` or
-  `role="heading"`, becomes the slide's title in PowerPoint; a slide without one names itself in the section's
-  `data-title`. Set `lang` on the page and on any passage in another language,
-  and give images an `alt`, meaningful SVG a `role="img"` with an `aria-label`.
+  `role="heading"`, becomes the slide's title in PowerPoint; a slide without one
+  names itself in the section's `data-title`. Set `lang` on the page and on any
+  passage in another language, and give images an `alt`, meaningful SVG a
+  `role="img"` with an `aria-label`.
 
 - Speaker notes go into `<aside class="notes" hidden>` inside their slide.
   PowerPoint shows them under the slide; the browser and the PDF don't show them.

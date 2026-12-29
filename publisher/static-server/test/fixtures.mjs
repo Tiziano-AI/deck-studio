@@ -101,7 +101,7 @@ export async function fixture(t, options = {}) {
   const libraryRoot = join(directory, "library");
   const policyPath = join(directory, "state", "policy.sqlite");
   mkdirSync(libraryRoot);
-  const managementToken = randomBytes(32).toString("base64url");
+  const managementToken = randomBytes(32).toString("hex");
   initializePolicy(policyPath, libraryRoot);
   let server;
   let base;

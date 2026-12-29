@@ -33,7 +33,7 @@ function policyFixture(t, populated) {
       });
     } finally { store.close(); }
   }
-  return { directory, libraryRoot, policyPath, config: { libraryRoot, policyPath, managementToken: randomBytes(32).toString("base64url") } };
+  return { directory, libraryRoot, policyPath, config: { libraryRoot, policyPath, managementToken: randomBytes(32).toString("hex") } };
 }
 
 function snapshot(path) {
