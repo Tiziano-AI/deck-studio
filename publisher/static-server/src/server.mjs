@@ -20,7 +20,8 @@ function equal(left, right) {
   return typeof left === "string" && typeof right === "string" && timingSafeEqual(Buffer.from(verifier(left)), Buffer.from(verifier(right)));
 }
 
-/** Of two cookies with one name the browser puts the closer one first, and so does `document.cookie`. */
+/** Of two cookies with one name the first counts, here as in src/session.mjs: a browser sends them in the order in which
+    `document.cookie` lists them. */
 function cookies(request) {
   const sent = new Map();
   for (const part of (request.headers.cookie ?? "").split(";")) {

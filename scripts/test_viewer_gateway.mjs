@@ -371,13 +371,18 @@ test("a visitor's tabs agree after a sign-out, a new key and a download, and Bac
   await first.getByRole("status").getByText("You’re signed out").waitFor();
   await shows(list, "Your collection.");
   await shows(talk, "Open this deck.");
-  assert.equal(await typing.getByLabel("Your access key", { exact: true }).inputValue(), "half a key", "what someone types stays");
+  // A key that was typed and never sent doesn't outlive the sign-out.
+  await typing.waitForFunction(() => document.getElementById("access-key")?.value === "");
+  await typing.getByLabel("Your access key", { exact: true }).fill("half a key");
 
   // Two tabs loaded their key forms at the same moment; either one works.
   await enter(talk, "Open deck");
   await currentSlide(talk, 2);
   await shows(list, "Team");
   await first.getByRole("status").waitFor({ state: "detached" });
+  // Nor does it close the talk behind somebody's back: the form says first what another key does.
+  await typing.getByText("You’re in Team. A new key replaces the old one in every tab and closes any presentation it doesn’t open.").waitFor();
+  assert.equal(await typing.getByLabel("Your access key", { exact: true }).inputValue(), "");
   await enter(typing, "Use this key");
   await shows(typing, "Team");
 
@@ -502,6 +507,8 @@ test("the key page follows its address and the other tabs, and says when nothing
   };
 
   await first.goto(`${f.base}/decks/talk/r1/#slide-3`);
+  await first.getByRole("heading", { name: "Open this deck." }).click();
+  assert.equal(await first.evaluate(() => document.activeElement.id), "", "Safari would come back to what has the focus, not to where someone was");
   await first.keyboard.press("Tab");
   await first.getByRole("link", { name: "Skip to content", exact: true }).press("Enter");
   assert.equal(await first.evaluate(() => document.activeElement.id), "main");
@@ -521,6 +528,7 @@ test("the key page follows its address and the other tabs, and says when nothing
     [{ status: 401, contentType: "text/html", body: '<p role="alert"></p>' }, "This site isn’t answering."],
     [{ status: 401, json: { message: "Unauthorized" } }, "This site isn’t answering."],
     [{ status: 401, json: { ok: false, error: { code: "proxy", message: "Proxy login required" } } }, "This site isn’t answering."],
+    [{ status: 502, json: { ok: false, error: { message: "Upstream down" } } }, "This site isn’t answering."],
     [{ status: 429, json: [] }, "This site isn’t answering."],
     [{ status: 429, json: { ok: false, error: { code: "busy", message: { retry: 60 } } } }, "This site isn’t answering."],
     [{ status: 503, json: { ok: false, error: { code: "busy", message: "Backend overloaded" } } }, "This site isn’t answering."],

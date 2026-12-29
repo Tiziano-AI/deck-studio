@@ -76,13 +76,17 @@ async function submit(event) {
     if (form === keyForm) forgetKey();
     if (!next) { showSession(); return; }
     if (form === keyForm) next.hash = location.hash; // The key opens the slide this address names now.
-    if (next.href === location.href) location.reload();
-    else location.assign(next);
+    if (next.href === location.href) {
+      // Not a reload: Safari then shows this page at the deck's magnification when someone comes back to it. And the
+      // way to the address a page already has is no way at all if it names a slide.
+      history.replaceState(null, '', '/login');
+      location.replace(next);
+    } else location.assign(next);
     return;
   }
   wait(null);
   const { code, message: reason } = (form === keyForm && answer.ok === false && answer.error) || {};
-  const refusal = { 401: 'key_refused', 429: 'busy' }[answer.status] === code && typeof reason === 'string' && reason.trim();
+  const refusal = code && { 401: 'key_refused', 429: 'busy' }[answer.status] === code && typeof reason === 'string' && reason.trim();
   const wrong = refusal && answer.status === 401;
   if (wrong && key.value !== body.get('key')) return; // Another key stands there by now, and nobody has checked that one.
   const message = document.createElement('p');
@@ -112,7 +116,12 @@ window.addEventListener('pageshow', event => { if (event.persisted) wait(null); 
 // Skipping to the content mustn't change the address: on a key page it names the slide to open.
 document.querySelector('.skip-link').addEventListener('click', event => {
   event.preventDefault();
-  document.getElementById('main').focus();
+  // It takes the focus for this once. If it always did, a tap on a card would leave the focus on all of the content, and
+  // Safari goes back to what has the focus: the top, not the card.
+  const main = document.getElementById('main');
+  main.tabIndex = -1;
+  main.addEventListener('blur', () => main.removeAttribute('tabindex'), { once: true });
+  main.focus();
 });
 
 const reveal = document.querySelector('[data-reveal-key]');
@@ -148,6 +157,8 @@ function showSession() {
   } else location.reload();
 }
 onSessionChange(() => {
-  if (asking || key?.value) return false; // This page is about to leave, or someone is typing and the form still works.
+  if (asking) return false; // This page is about to leave.
+  // A key typed here goes too. Nobody may find it after a sign-out, and after a sign-in the page has to say first
+  // that another key closes what is open.
   showSession();
 });

@@ -43,6 +43,15 @@ test('a page that comes back after a sign-out is told once, and not while Safari
     await pause(5);
   }
   assert.deepEqual(told.filter(said => said.startsWith('fourth')), ['fourth stuck', 'fourth next']);
+  // Where the page may store nothing, it can't tell that it has tried, and doesn't.
+  globalThis.sessionStorage = { getItem() { throw new Error('blocked'); } };
+  onSessionChange(visit => { told.push(`blocked ${visit}`); });
+  await pause(5);
+  assert.ok(!told.includes('blocked next'));
+  document.cookie = 'decks_visit=out';
+  comeBack();
+  await pause(5);
+  assert.equal(told.at(-1), 'blocked out', 'a change while it is open still counts');
   // The answer to a form names no visit: loading it again would send the form again.
   delete document.documentElement.dataset.visit;
   onSessionChange(() => { told.push('fifth'); });

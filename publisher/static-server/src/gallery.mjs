@@ -75,7 +75,7 @@ function shell({ site = {}, authenticated = false, visit, page, title, body }) {
       </div>
     </div>
   </header>
-  <main id="main" tabindex="-1">${body}</main>
+  <main id="main">${body}</main>
   <footer class="foot"><span>${escapeHtml(branded ? 'SMOOTHOPERATOR · DECKS' : name)}</span></footer>
 </body>
 </html>`;
@@ -120,7 +120,7 @@ export function renderProblem({ title, text, ...reader }) {
 export function renderFile({ href, ...reader }) {
   const pdf = href.endsWith('.pdf');
   const title = pdf ? 'Your PDF is ready' : 'Your PowerPoint file is ready';
-  const body = `<section class="empty-state message"><h1>${title}.</h1><p>${pdf ? 'It opens' : 'The download starts'} by itself. If it doesn’t, use the button.</p><div class="empty-actions"><a class="button primary" href="${escapeHtml(href)}" data-start>${pdf ? 'Open the PDF' : 'Download the file'} ${icon(pdf ? 'arrow' : 'download')}</a>${homeLink('text-link', reader)}</div></section>`;
+  const body = `<section class="empty-state message"><h1>${title}.</h1><p>${pdf ? 'Your browser opens it or saves it with your downloads. If neither happens, use the button.' : 'Look for it in your downloads. If it isn’t there, use the button.'}</p><div class="empty-actions"><a class="button primary" href="${escapeHtml(href)}" data-start>${pdf ? 'Open the PDF' : 'Download the file'} ${icon(pdf ? 'arrow' : 'download')}</a>${homeLink('text-link', reader)}</div></section>`;
   return shell({ ...reader, page: 'file', title, body });
 }
 

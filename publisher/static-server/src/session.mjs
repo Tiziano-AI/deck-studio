@@ -18,7 +18,7 @@ export function onSessionChange(act) {
     const tried = `${made} ${visit()}`;
     if (sessionStorage.getItem('decks.tried') === tried) seen = visit();
     sessionStorage.setItem('decks.tried', tried);
-  } catch { /* Without storage nobody can tell. */ }
+  } catch { seen = visit(); } // Without storage nobody can tell whether it was tried.
   // Not at once: Safari drops a reload asked for while it is still bringing back a page it kept.
   const check = () => setTimeout(async () => {
     const now = visit();
