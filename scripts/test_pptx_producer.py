@@ -1,10 +1,11 @@
 """Native producer/OOXML tests; rendering is an explicitly enabled integration."""
 from __future__ import annotations
 
+import base64
 import importlib.util
+import io
 import json
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -29,23 +30,8 @@ with patch.dict(sys.modules, {"pptx_inspection": inspection}):
     render_spec.loader.exec_module(renderer)
 
 
-def fixture(path: Path, *, target="slides/slide1.xml", external=False) -> None:
-    p = "http://schemas.openxmlformats.org/presentationml/2006/main"
-    a = "http://schemas.openxmlformats.org/drawingml/2006/main"
-    r = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
-    rel = "http://schemas.openxmlformats.org/package/2006/relationships"
-    parts = {
-        "[Content_Types].xml": '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>',
-        "_rels/.rels": f'<Relationships xmlns="{rel}"><Relationship Id="root" Type="{r}/officeDocument" Target="ppt/presentation.xml"/></Relationships>',
-        "ppt/presentation.xml": f'<p:presentation xmlns:p="{p}" xmlns:r="{r}"><p:sldIdLst><p:sldId id="256" r:id="slide"/></p:sldIdLst><p:sldSz cx="12192000" cy="6858000"/></p:presentation>',
-        "ppt/_rels/presentation.xml.rels": f'<Relationships xmlns="{rel}"><Relationship Id="slide" Type="{r}/slide" Target="{target}"/></Relationships>',
-        "ppt/slides/slide1.xml": f'<p:sld xmlns:p="{p}" xmlns:a="{a}"><p:cSld><p:spTree><p:sp><p:txBody><a:p><a:r><a:rPr><a:latin typeface="Arial"/></a:rPr><a:t>Editable text</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>',
-    }
-    if external:
-        parts["ppt/slides/_rels/slide1.xml.rels"] = f'<Relationships xmlns="{rel}"><Relationship Id="image" Type="{r}/image" Target="https://example.invalid/image.png" TargetMode="External"/></Relationships>'
-    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
-        for name, data in parts.items():
-            archive.writestr(name, data)
+sys.path.insert(0, str(REPO / "scripts"))
+from test_release_admission import fixture
 
 
 class NativeInspectionTests(unittest.TestCase):
@@ -63,6 +49,21 @@ class NativeInspectionTests(unittest.TestCase):
         self.assertEqual(result["fonts"], ["Arial"])
         self.assertNotIn(str(self.root), json.dumps(result))
         self.assertEqual(result, inspection.inspect_pptx(self.path))
+
+    def test_export_checks_sizes_outside_slides_and_refs_inside_svg(self):
+        for part, markup, issue in [
+            ("ppt/slideMasters/slideMaster1.xml", '<ext cx="30" cy="-1"/>', "invalid cy"),
+            ("ppt/slideLayouts/slideLayout2.xml", '<ext cy="30"/>', "invalid cx"),
+            ("ppt/slideLayouts/slideLayout2.xml", "<xfrm/>", "missing position or size"),
+            ("ppt/charts/chart1.xml", '<srgbClr val="undefined"/>', "invalid color"),
+            ("ppt/media/photo.svg", '<svg><image href="photo.png"/></svg>', "linked SVG"),
+        ]:
+            with self.subTest(part=part):
+                fixture(self.path)
+                with zipfile.ZipFile(self.path, "a") as doc:
+                    doc.writestr(part, markup)
+                with self.assertRaisesRegex(ValueError, part + ".*" + issue):
+                    inspection.inspect_pptx(self.path, text=True)
 
     def test_missing_file_has_its_own_message(self):
         with self.assertRaisesRegex(ValueError, r"\APPTX file not found\Z"):
@@ -152,6 +153,24 @@ class NativeRenderOutputTests(unittest.TestCase):
 
 
 class RenderFontTests(unittest.TestCase):
+    def test_inventory_includes_master_chart_and_only_used_theme_faces(self):
+        ns = inspection.NS
+        with tempfile.TemporaryDirectory(prefix="deck-studio-fonts-") as directory:
+            deck = Path(directory) / "fonts.pptx"
+            fixture(deck)
+            with zipfile.ZipFile(deck, "a") as z:
+                z.writestr("ppt/slideMasters/slideMaster1.xml",
+                           f'<p:sldMaster xmlns:p="{ns["p"]}" xmlns:a="{ns["a"]}"><p:cSld>'
+                           '<a:latin typeface="Master"/></p:cSld></p:sldMaster>')
+                z.writestr("ppt/charts/chart1.xml", f'<a:latin xmlns:a="{ns["a"]}" typeface="Chart"/>')
+                z.writestr("ppt/theme/theme1.xml",
+                           f'<a:theme xmlns:a="{ns["a"]}"><a:majorFont><a:latin typeface="Unused"/></a:majorFont>'
+                           '<a:minorFont><a:latin typeface="Body"/></a:minorFont></a:theme>')
+            self.assertEqual(renderer.fonts_used(deck), {"Arial", "Master", "Chart"})
+            with zipfile.ZipFile(deck, "a") as z:
+                z.writestr("ppt/slides/slide2.xml", f'<a:r xmlns:a="{ns["a"]}"><a:t>Unstyled</a:t></a:r>')
+            self.assertEqual(renderer.fonts_used(deck), {"Arial", "Master", "Chart", "Body"})
+
     def test_powerpoint_for_mac_typefaces_reach_the_renderer(self):
         with tempfile.TemporaryDirectory(prefix="deck-studio-fonts-") as temporary, \
                 patch.dict(os.environ), patch.object(renderer.Path, "is_dir", return_value=True):
@@ -198,191 +217,632 @@ class InstalledPackageTests(unittest.TestCase):
                     self.assertFalse((package / "__pycache__").exists())
 
 
-@unittest.skipUnless(os.environ.get("DECKS_TEST_NATIVE_PPTX") == "1", "set DECKS_TEST_NATIVE_PPTX=1 for the installed producer integration")
+@unittest.skipUnless(os.environ.get("DECKS_TEST_NATIVE_PPTX") == "1", "enable the installed producer with DECKS_TEST_NATIVE_PPTX=1")
 class NativeProducerIntegrationTests(unittest.TestCase):
-    def setUp(self):
-        self.temporary = tempfile.TemporaryDirectory(prefix="deck-studio-pptx-integration-")
-        self.addCleanup(self.temporary.cleanup)
-        self.root = Path(self.temporary.name)
+    """Run the actual command, including Chrome, once for the successful cases."""
 
-    def command(self, *args):
-        result = subprocess.run(list(args), capture_output=True, text=True, cwd=self.root, timeout=180)
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        return json.loads(result.stdout)
-
-    def test_real_upstream_export_retains_table_chart_workbook_and_diagram(self):
-        output = self.root / "deck.pptx"
-        built = self.command(shutil.which("node") or "node", str(SCRIPTS / "build_pptx.mjs"), str(SKILL / "examples/native-pptx/deck.mjs"), str(output))
-        native = inspection.inspect_pptx(output, 4)
-        self.assertEqual(built["native"], native)
-        self.assertEqual(native["slides"][2]["tables"], 1)
-        self.assertEqual(native["slides"][3]["charts"], 1)
-        self.assertEqual(native["embeddedWorkbookCount"], 1)
-        self.assertGreaterEqual(native["slides"][1]["nativeShapes"], 5)
-        self.assertEqual(native["rasterOnlySlides"], [])
-        self.assertEqual(native["totals"]["pictures"], 0)
-
-    def test_native_image_export_embeds_original_png_bytes(self):
-        image = SKILL / "assets/deck-studio.png"
-        author = self.root / "image-deck.mjs"
-        author.write_text("export default function build(pptx) {\n"
-                          "  pptx.layout = 'LAYOUT_WIDE';\n"
-                          "  const slide = pptx.addSlide();\n"
-                          "  slide.addText('An editable title with an embedded image', "
-                          "{x: 0.7, y: 0.7, w: 11.9, h: 0.8, fontFace: 'Arial', fontSize: 28});\n"
-                          f"  slide.addImage({{path: {json.dumps(str(image))}, x: 0.7, y: 2, w: 3, h: 3}});\n"
-                          "}\n")
-        output = self.root / "image-deck.pptx"
-        self.command(shutil.which("node") or "node", str(SCRIPTS / "build_pptx.mjs"), str(author), str(output))
-        native = inspection.inspect_pptx(output, 1)
-        self.assertEqual(native["totals"]["pictures"], 1)
-        self.assertEqual(native["totals"]["textShapes"], 1)
-        self.assertEqual(native["rasterOnlySlides"], [])
-        with zipfile.ZipFile(output) as archive:
-            pictures = [name for name in archive.namelist() if name.startswith("ppt/media/") and name.endswith(".png")]
-            self.assertEqual(len(pictures), 1)
-            self.assertEqual(archive.read(pictures[0]), image.read_bytes())
-
-    def test_builder_runs_through_a_symlinked_skill_directory(self):
-        # Installed hosts expose the skill through a linked directory; the
-        # builder must still treat that invocation as its own program.
-        linked = self.root / "linked-skill"
+    @classmethod
+    def setUpClass(cls):
+        temp = tempfile.TemporaryDirectory(prefix="deck-studio-pptx-")
+        cls.addClassCleanup(temp.cleanup)
+        cls.root = Path(temp.name)
+        linked = cls.root / "linked-skill"
         linked.symlink_to(SKILL.resolve(), target_is_directory=True)
-        output = self.root / "deck.pptx"
-        result = subprocess.run([shutil.which("node") or "node", str(linked / "scripts/build_pptx.mjs"),
-                                 str(linked / "examples/native-pptx/deck.mjs"), str(output)],
-                                capture_output=True, text=True, cwd=self.root, timeout=180)
+        cls.entry = linked / "scripts/export_pptx.mjs"
+        cls.output = cls.root / "deck.pptx"
+        cls.source = cls.root / "deck.html"
+        cls.report = cls.root / "conversion.json"
+        shutil.copyfile(SKILL / "assets/deck-studio.png", cls.root / "icon.png")
+        fonts = SKILL / "templates/house/_smoothoperator-assets/fonts"
+        shutil.copyfile(fonts / "raleway-400-normal.woff2", cls.root / "regular.woff2")
+        # A local test face sharing its typographic family with the regular face,
+        # with "Narrow" in the subfamily name only. No installed system font required.
+        unpack = """import f from 'fontverter'; import fs from 'node:fs';
+          process.stdout.write(await f.convert(fs.readFileSync(process.argv[1]), 'sfnt'));"""
+        font = subprocess.check_output(["node", "--input-type=module", "-e", unpack,
+                                        fonts / "raleway-600-normal.woff2"], cwd=SKILL, timeout=30)
+        (cls.root / "narrow.ttf").write_bytes(font.replace("SemiBold".encode("utf-16be"), "Narrow  ".encode("utf-16be")))
+        css = (SKILL / "runtime/deck-stage.css").read_text()
+        js = (SKILL / "runtime/deck-stage.js").read_text()
+        cls.source.write_text("""<!doctype html><html lang="en"><title>Weekly review</title>
+          <meta charset="utf-8"><style>""" + css + """
+          @font-face {font-family:Normal; src:url(regular.woff2)}
+          @font-face {font-family:Compact; src:url(narrow.ttf)}
+          .slide {padding:60px;font:42px/1.2 Normal;transition:none}
+          h1 {font:64px Compact} th, td {padding:12px}
+          .floating tr {display:flex;position:absolute;align-items:start;gap:40px}
+          .floating td:last-child {height:140px}
+          </style><body data-web-slides-studio><main class="deck-viewport"><div class="deck-stage">
+          <section class="slide" style="background:linear-gradient(gold 0 286px,teal 286px)">
+            <h1>Weekly review</h1><p style="width:5ch">must be</p>
+            <p>US -12% $8 1.25 2² once</p>
+            <ul><li>Count <b>each</b> box</li><li>Count each box</li></ul>
+            <p><a href="https://example.com/">Details</a> in <span lang="it">italiano</span></p>
+            <img src="icon.png" alt="The company logo" width="100">
+            <aside class="notes" hidden>First <strong>cue</strong><!-- not spoken --><p>Second cue</p></aside>
+          </section>
+          <section class="slide" data-title="Flow">
+            <p style="columns:2;column-gap:100px;width:1500px">
+              Left line<br>Left end<br>Right line<br>Right end</p>
+            <div style="display:flex;gap:70px"><strong>Before</strong>Between<span>After</span></div>
+            <p>H<sub>2</sub>O and <em>edi</em>table</p>
+          </section>
+          <section class="slide"><h1>Tables</h1>
+            <table><tr><th>Month</th><th>Rent</th></tr><tr><td>June</td><td>1250</td></tr></table>
+            <table class="floating"><tr style="top:500px"><td>One</td><td>Extra<br>lines</td></tr>
+              <tr style="top:680px"><td>Two</td><td>Short</td></tr></table>
+          </section>
+          <section class="slide" lang="it"><h1>Andamento</h1>
+            <figure data-chart="column" style="width:700px;height:340px" aria-label="Vendite">
+              <svg width="700" height="340"><rect width="300" height="100"/></svg>
+              <table hidden><tr><th>Mese</th><th>Ricavi</th></tr>
+                <tr><td>Marzo</td><td>1.200,5</td></tr><tr><td>Aprile</td><td>−12</td></tr></table>
+            </figure>
+            <figure data-chart="line"><svg width="800" height="220" aria-label="Saldo">
+              <rect x="30" y="10" width="300" height="110"/><circle cx="500" cy="50" r="30"/>
+              <text x="50" y="175">Totale</text></svg></figure>
+          </section>
+          <section class="slide"><h1>Inks</h1>
+            <svg width="600" height="300" aria-label="Overprint">
+              <defs><rect id="plate" width="400" height="300"/></defs>
+              <use href="#plate" fill="red"/><use href="#plate" x="200" fill="blue" style="mix-blend-mode:multiply"/>
+              <text x="220" y="170" fill="white">Label</text>
+            </svg>
+            <svg width="300" height="300">
+              <defs><linearGradient id="tint" gradientTransform="rotate(15)">
+                <stop stop-color="red"/><stop offset="1" stop-color="blue"/>
+              </linearGradient></defs><rect width="300" height="300" fill="url(#tint)"/>
+            </svg>
+            <div style="position:absolute;left:1150px;top:380px;width:400px;height:300px;background:cyan">Paper</div>
+            <div style="position:absolute;left:1350px;top:380px;width:400px;height:300px;background:magenta;
+                        mix-blend-mode:multiply;color:white;line-height:300px;padding-left:20px">Stamp</div>
+            <p style="font-family:AbsentFace,sans-serif;filter:blur(1px)">This effect is not portable</p>
+          </section>
+          </div></main><script>""" + js + "</script></body></html>", encoding="utf-8")
+        command = ["node", cls.entry, cls.source, cls.output, "--report", cls.report]
+        result = subprocess.run(command, cwd=cls.root, capture_output=True, text=True, timeout=100)
+        if result.returncode:
+            raise AssertionError(result.stdout + result.stderr)
+        cls.summary = json.loads(result.stdout)
+        with zipfile.ZipFile(cls.output) as z:
+            cls.parts = {n: z.read(n) for n in z.namelist()}
+        cls.slides = [ET.fromstring(cls.parts[f"ppt/slides/slide{i}.xml"]) for i in range(1, 6)]
+
+    def test_editable_words_list_title_links_notes_image_and_fonts(self):
+        self.assertEqual(self.summary, json.loads(self.report.read_text()))
+        self.assertTrue(all(s["wordsChecked"] for s in self.summary["slides"]))
+        self.assertTrue(any("Narrow" in f["typeface"] for f in self.summary["fonts"]["embedded"]))
+        self.assertTrue((self.root / "icon.png").read_bytes() in self.parts.values())
+        ns = inspection.NS
+        for slide in self.slides:
+            self.assertEqual(len(slide.findall(".//p:ph[@type='title']", ns)), 1)
+        first = self.slides[0]
+        self.assertIsNotNone(first.find(".//p:cNvPr[@descr='The company logo']", ns))
+        self.assertIsNotNone(first.find(".//a:rPr[@lang='it-IT']", ns))
+        self.assertIn(b'https://example.com/', self.parts["ppt/slides/_rels/slide1.xml.rels"])
+        self.assertTrue(any(len(box.findall("a:p", ns)) == 2 and len(box.findall(".//a:buChar", ns)) == 2
+                            for box in first.findall(".//p:txBody", ns)))
+        text = inspection.inspect_pptx(self.output, 5, text=True)["slides"][0]["text"]
+        self.assertRegex(text, r"must\s+be")
+        self.assertNotIn("cue", text)
+        notes = self.parts["ppt/notesSlides/notesSlide1.xml"]
+        self.assertIn(b"First cue", notes)
+        self.assertIn(b"Second cue", notes)
+        self.assertNotIn(b"not spoken", notes)
+        stops = first.findall(".//p:bg//a:gs", ns)
+        positions = [int(s.get("pos")) for s in stops]
+        self.assertEqual((positions[0], positions[-1]), (0, 100000))
+        self.assertGreaterEqual(positions[2] - positions[1], 100)  # Closer stops collapse on Office import.
+        self.assertAlmostEqual(sum(positions[1:3]) * 1080 / 200000, 286, delta=1)
+
+    def test_columns_and_anonymous_flex_item_have_their_own_positions(self):
+        boxes = {}
+        for shape in self.slides[1].findall(".//p:sp", inspection.NS):
+            text = "".join(t.text or "" for t in shape.findall(".//a:t", inspection.NS))
+            off = shape.find("p:spPr/a:xfrm/a:off", inspection.NS)
+            boxes[text] = int(off.get("x")) / 6350
+        def start(word):
+            return next(x for text, x in boxes.items() if word in text)
+        self.assertGreater(start("Right line") - start("Left line"), 700)
+        self.assertLess(start("Before"), start("Between"))
+        self.assertLess(start("Between"), start("After"))
+        self.assertTrue(any("H2O and editable" in text for text in boxes))
+
+    def test_only_real_grid_is_a_table_and_default_spacing_is_not_a_border(self):
+        slide = self.slides[2]
+        tables = slide.findall(".//a:tbl", inspection.NS)
+        self.assertEqual(len(tables), 1)
+        self.assertEqual(len(tables[0].findall(".//a:tc", inspection.NS)), 4)
+        self.assertNotIn("Extra", "".join(tables[0].itertext()))
+        self.assertTrue(any("Extra" in "".join(s.itertext()) for s in slide.findall(".//p:sp", inspection.NS)))
+        for props in tables[0].findall(".//a:tcPr", inspection.NS):
+            for line in props:
+                if line.tag.split("}")[-1].startswith("ln"):
+                    self.assertIsNotNone(line.find("a:noFill", inspection.NS))
+
+    def test_only_the_requested_chart_has_a_workbook_and_it_matches_its_labels(self):
+        native = inspection.inspect_pptx(self.output, 5)
+        self.assertEqual(native["totals"]["charts"], 1)
+        self.assertEqual(native["embeddedWorkbookCount"], 1)
+        self.assertTrue(any("Totale" in "".join(g.itertext())
+                            for g in self.slides[3].findall(".//p:grpSp", inspection.NS)))
+        chart = self.parts["ppt/charts/chart1.xml"]
+        self.assertIn(b'lang="it-IT"', chart)
+        with zipfile.ZipFile(io.BytesIO(self.parts["ppt/embeddings/chart1.xlsx"])) as book:
+            sheet = book.read("xl/worksheets/sheet1.xml")
+        for value in (b"Ricavi", b"Marzo", b"1200.5", b"-12"):
+            self.assertIn(value, sheet)
+            self.assertIn(value, chart)
+
+    def test_report_names_replaced_font_and_effects(self):
+        changes = json.dumps(self.summary["slides"][4]["notes"]).lower()
+        self.assertIn("blur", changes)
+        self.assertIn("gradient", changes)
+        self.assertIn("absentface", changes)
+
+    def test_overprint_in_svg_and_between_boxes_keeps_the_inks_together_and_labels_editable(self):
+        slide = self.parts["ppt/slides/slide5.xml"]
+        self.assertIn(b">Label<", slide)
+        self.assertIn(b">Paper<", slide)
+        self.assertIn(b">Stamp<", slide)
+        photos = [base64.b64encode(b).decode() for n, b in self.parts.items() if n.endswith(".jpg")]
+        self.assertEqual(len(photos), 2)
+        sample = """import {launchBrowser} from './scripts/browser_runtime.mjs';
+          import fs from 'node:fs';
+          await using browser = await launchBrowser();
+          const page = await browser.newPage();
+          const pixels = await page.evaluate(images => Promise.all(images.map(async data => {
+            const img = new Image(); img.src = 'data:image/jpeg;base64,' + data; await img.decode();
+            const ctx = new OffscreenCanvas(600,300).getContext('2d');
+            ctx.drawImage(img, 0, 0, 600, 300);
+            const overlap = ctx.getImageData(210, 80, 175, 120).data;
+            if (overlap.some((value, i) => i % 4 < 2 && value > 80))
+              throw new Error('The picture still contains the white label');
+            return [100,300,500].map(x => [...ctx.getImageData(x, 150, 1, 1).data].slice(0,3));
+          })), JSON.parse(fs.readFileSync(0, 'utf8')));
+          console.log(JSON.stringify(pixels));"""
+        pixels = subprocess.check_output(["node", "--input-type=module", "-e", sample], cwd=SKILL,
+                                         input=json.dumps(photos).encode(), timeout=40)
+        expected = [[(0, 255, 255), (0, 0, 255), (255, 0, 255)], [(255, 0, 0), (0, 0, 0), (0, 0, 255)]]
+        for actual, plate in zip(sorted(json.loads(pixels)), expected, strict=True):
+            for rgb, target in zip(actual, plate, strict=True):
+                for channel, want in zip(rgb, target):
+                    self.assertAlmostEqual(channel, want, delta=5)
+
+    def convert(self, name, html):
+        prefix, rest = self.source.read_text().split('<section class="slide"', 1)
+        suffix = "</div></main>" + rest.split("</div></main>", 1)[1]
+        source, target = self.root / f"{name}.html", self.root / f"{name}.pptx"
+        source.write_text(prefix + html + suffix, encoding="utf-8")
+        result = subprocess.run(["node", self.entry, source, target], capture_output=True, timeout=100)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertTrue(output.is_file(), f"no PPTX written; stdout={result.stdout!r} stderr={result.stderr!r}")
-        self.assertEqual(json.loads(result.stdout)["native"], inspection.inspect_pptx(output, 4))
+        return target, json.loads(result.stdout)
 
-    def test_text_takes_the_language_its_authoring_calls_name(self):
-        # PptxGenJS has no deck-wide language; untagged runs keep its en-US default.
-        author = self.root / "italian.mjs"
-        author.write_text("const lang = 'it-IT';\n"
-                          "export default function build(pptx) {\n"
-                          "  const slide = pptx.addSlide();\n"
-                          "  slide.addText('Una revisione collegata', {x: 0.7, y: 0.6, w: 11, h: 0.8, lang});\n"
-                          "  slide.addTable([[{text: 'Giudizio', options: {lang}}, {text: 'Domanda', options: {lang}}]], {x: 0.7, y: 2, w: 11});\n"
-                          "  slide.addChart(pptx.ChartType.bar, [{name: 'Voci', labels: ['A', 'B'], values: [1, 2]}], {x: 0.7, y: 3.5, w: 6, h: 3, lang});\n"
-                          "  pptx.addSlide().addText('Untagged text', {x: 0.7, y: 0.6, w: 11, h: 0.8});\n"
-                          "}\n")
-        output = self.root / "italian.pptx"
-        self.command(shutil.which("node") or "node", str(SCRIPTS / "build_pptx.mjs"), str(author), str(output))
-        with zipfile.ZipFile(output) as archive:
-            tags = {name: set(re.findall(r'\slang="([^"]+)"', archive.read(name).decode("utf-8")))
-                    for name in ("ppt/slides/slide1.xml", "ppt/charts/chart1.xml", "ppt/slides/slide2.xml")}
-        self.assertEqual(tags, {"ppt/slides/slide1.xml": {"it-IT"}, "ppt/charts/chart1.xml": {"it-IT"},
-                                "ppt/slides/slide2.xml": {"en-US"}})
+    def test_lining_figures_in_a_font_with_no_default_script_features(self):
+        # Remove the default script's feature list in memory, leaving Latin's
+        # intact. The reference is a digit shaped *in a Latin word*.
+        probe = """import {openFont, embedFont} from './scripts/pptx/fonts.mjs';
+          import * as hb from 'harfbuzzjs'; import fs from 'node:fs';
+          const source = await openFont(fs.readFileSync(process.argv[1]));
+          const face = bytes => new hb.Font(new hb.Face(new hb.Blob(bytes)));
+          const font = face(source.sfnt);
+          const g = Buffer.from(font.face.referenceTable('GSUB'));
+          const start = g.readUInt16BE(4);
+          const script = start + g.readUInt16BE(g.indexOf('DFLT') + 4);
+          source.sfnt.writeUInt16BE(0, source.sfnt.indexOf(g) + script + g.readUInt16BE(script) + 4);
+          const shape = text => {
+            const b = new hb.Buffer(); b.addText(text); b.guessSegmentProperties();
+            hb.shape(face(source.sfnt), b, [hb.Feature.fromString('lnum')]);
+            return b.getGlyphInfosAndPositions().at(-1).codepoint;
+          };
+          const eot = await embedFont(source, {}, 'Lining', {kern:true, language:'en', features:'lnum'});
+          const embedded = face(eot.subarray(-eot.readUInt32LE(4)));
+          console.log(JSON.stringify([shape('1'), shape('A1'), embedded.glyph(49)]));"""
+        plain, lining, actual = json.loads(subprocess.check_output(
+            ["node", "--input-type=module", "-e", probe, self.root / "regular.woff2"], cwd=SKILL, timeout=30))
+        self.assertNotEqual(plain, lining)
+        self.assertEqual(lining, actual)
 
-    def test_built_paragraphs_carry_their_settings_once_and_first(self):
-        author = self.root / "runs.mjs"
-        author.write_text("export default function build(pptx) {\n"
-                          "  const slide = pptx.addSlide();\n"
-                          "  const runs = () => [{text: 'One ', options: {bold: true}}, {text: 'two '}, {text: 'three', options: {softBreakBefore: true, breakLine: true}}, {text: 'Next'}];\n"
-                          "  slide.addText(runs(), {x: 1, y: 1, w: 8, h: 1, align: 'center', paraSpaceAfter: 6});\n"
-                          "  slide.addTable([[{text: runs()}]], {x: 1, y: 3, w: 8});\n"
-                          "}\n")
-        raw = self.root / "raw.mjs"
-        raw.write_text(f"import pptxgen from {json.dumps(str(SKILL / 'node_modules/pptxgenjs/dist/pptxgen.cjs.js'))};\n"
-                       f"import build from {json.dumps(str(author))};\n"
-                       "const pptx = new pptxgen(); build(pptx); await pptx.writeFile({fileName: process.argv[2]});\n")
-        node = shutil.which("node") or "node"
-        subprocess.run([node, str(raw), str(self.root / "raw.pptx")], check=True, capture_output=True, text=True, timeout=180)
-        self.command(node, str(SCRIPTS / "build_pptx.mjs"), str(author), str(self.root / "deck.pptx"))
+    def test_small_pages_use_the_painted_text_and_only_unambiguous_chart_data(self):
+        def plot(a, b):
+            return f"""<figure data-chart="column" style="width:650px;height:340px">
+                <p style="height:150px">Visible bars</p><figcaption>Monthly fees</figcaption>
+                <table hidden><tr><th>Plan</th><th>Fee</th></tr>
+                <tr><td>First</td><td data-value="">{a}</td></tr><tr><td>Second</td><td>{b}</td></tr></table></figure>"""
 
-        def paragraphs(name):
-            found = []
-            with zipfile.ZipFile(self.root / name) as archive:
-                for part in archive.namelist():
-                    if re.fullmatch(r"ppt/slides/[^/]+\.xml", part):
-                        root = ET.fromstring(archive.read(part))
-                        found += [[ET.tostring(child, encoding="unicode") for child in row] for row in root.iter(f"{{{inspection.NS['a']}}}p")]
-            return found
+        cases = [
+            ("""<style>body{counter-reset:chapter 3}.title{counter-set:chapter 7}
+                .title::before{content:counter(chapter) ". " / "summary"}
+                .title::after{content:"!";text-transform:uppercase}.tag::after{content:"Final"}</style>
+                <div style="position:absolute;right:60px"><span class="tag"></span></div>
+                <p class="title">See <q style="quotes:'[' ']'">here</q></p>
+                <ol reversed><li>Apple</li><li>Berry</li></ol><ol start="0"><li>None</li></ol>
+                <ol start="40000"><li>Many</li></ol><ul style="list-style-type:'Step '"><li>Next</li></ul>
+                <aside hidden class="notes">First note</aside><aside hidden class="notes">Last note</aside>""",
+             ["7. See [here]!", "Final", "2. Apple", "1. Berry", "0. None", "40000. Many", "Step Next"]),
+            ("""<p>edi<span style="display:contents">table</span></p>
+                <div style="display:contents;overflow:hidden"><p>Visible</p></div>
+                <p data-type="callout" data-shot="1" style="font-size:1px">Tiny</p>
+                <div style="font-size:0">HiddenZero</div><div style="transform:scale(0)">HiddenScale</div>
+                <span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)">HiddenSR</span>
+                <div style="opacity:.06"><p style="opacity:.06">HiddenInk</p></div>
+                <svg width="200" height="180"><text transform="rotate(30)"></text>
+                  <text x="0" y="40"><tspan>Top</tspan><tspan x="0" y="100">Bottom</tspan></text></svg>
+                <progress value="1" max="2"></progress><meter value=".5"></meter>""",
+             ["editable", "Visible", "Top", "Bottom", "Tiny"]),
+            ("""<h1 style="position:absolute;top:900px;margin:0">Low title</h1>
+                <div style="width:40px;height:40px;box-shadow:inset 0 0 0 60px red"></div>
+                <div style="width:40px;height:40px;outline:4px solid green;outline-offset:-50px"></div>
+                <p style="background:linear-gradient(-300deg,red,blue)">Band</p>
+                <p><a href="https://example.com/a b?q=café">Link</a> <a href="https://">Plain</a></p>
+                <div style="transform:rotate(5deg)">
+                <table style="border-collapse:collapse"><tr><td style="border:2px solid" colspan="2"
+                rowspan="2">Merged</td><td>B</td></tr><tr><td>C</td></tr>
+                <tr><td>D</td><td>E</td><td>F</td></tr></table><p>Under</p></div>""",
+             ["Low title", "Band", "Link", "Plain", "Merged", "Under"]),
+            ("""<p lang="en" style="width:180px;hyphens:auto">Internationalization representation</p>
+                <p dir="rtl" style="width:300px">שלום עולם זהו טקסט בעברית שצריך לעבור שורה אחת לפחות</p>""",
+             ["Internationalization representation", "שלום עולם"]),
+            ("""<style>@layer fonts {
+                  @font-face {font-family:Split;src:url(narrow.ttf);unicode-range:U+0400-04FF}
+                  @font-face {font-family:Split;src:url(regular.woff2);unicode-range:U+0000-00FF}
+                } #split {font-family:Split}</style>Direct text""", ["Direct text"]),
+            ("""<p style="position:absolute;z-index:1;background:white;width:500px;height:300px">Paper</p>
+                <figure style="margin:0"><svg style="position:relative;z-index:2" width="300" height="250">
+                <rect width="100" height="100" fill="blue"/><text y="60">Ink</text></svg></figure>
+                <svg width="200" height="200"><image href="icon.png" width="180" height="180"/></svg>""",
+             ["Paper", "Ink"]),
+            (plot("1.2m", "900k"), ["Visible bars", "Monthly fees"]),
+            (plot("($120)", "$10"), ["Visible bars", "Monthly fees"]),
+            (plot("-$50", "$80"), ["Monthly fees"]),
+            ("""<div style="isolation:isolate;position:relative">Front
+                <div style="position:absolute;inset:0;background:maroon;z-index:-1"></div></div>
+                <table><tr><td><span style="display:flex;position:relative;isolation:isolate;padding:12px">Key
+                  <i style="position:absolute;inset:0;z-index:-1;background:gold"></i></span></td><td>Help</td></tr>
+                <tr><td>Back</td><td>Desk</td></tr></table>""", ["Front", "Key"]),
+            ("""<img src="strip.webp" style="position:absolute;left:-100px;width:200px;height:200px;object-fit:cover">
+                <img src="strip.webp" style="width:300px;height:180px;object-fit:cover;object-position:right">""", []),
+            ("""<p style="font-variant-numeric:lining-nums">14678</p><p style="font-kerning:none">Stop</p>
+                <p style="font-size:100px;transform:rotate(-5deg) scaleX(1.3)">Wide</p>
+                <p style="font-size:100px;transform:scaleX(.65)">Tight</p><p>AV</p>""", ["14678", "Stop", "Wide", "Tight"]),
+            # Enlarging the final row of an opaque photograph must not fade to white.
+            ("""<svg style="position:absolute;left:1020px;top:332px;display:block"
+                       width="201" height="564" viewBox="0 0 201 564">
+                <svg width="201" height="564" viewBox="0 999 1000 1" preserveAspectRatio="none">
+                  <image id="edge" width="1000" height="1000" preserveAspectRatio="none"/></svg>
+                <path d="M0 10H201" stroke="white"/></svg>
+                <script>{
+                  const image = document.createElement('canvas');
+                  image.width = 975; image.height = 1300;
+                  const ctx = image.getContext('2d');
+                  ctx.fillRect(0, 0, image.width, image.height);
+                  document.getElementById('edge').setAttribute('href', image.toDataURL('image/jpeg'));
+                }</script>""", []),
+            ("""<svg width="720" height="400"><defs><linearGradient id="turned">
+                <stop stop-color="red"/><stop offset="1" stop-color="blue"/></linearGradient></defs>
+                <g transform="rotate(19 160 160)"><path d="M60 60h200v160H60Z" fill="url(#turned)"/></g>
+                <path d="M310 10L390 240L290 80H460L270 250Z" fill="blue"/>
+                <path d="M500 20L600 60L640 100L520 150Z" fill="red"/></svg>""", []),
+            ("""<table style="table-layout:fixed;width:336px;border-spacing:0">
+                <tr><td style="padding:0 0 0 30px">A</td></tr>
+                <tr><td style="padding:0 0 0 30px"><span style="font:40px monospace">ABCDEFGHIJKL</span></td></tr>
+                </table>
+                <table style="table-layout:fixed;width:616px;border-collapse:collapse;font:40px monospace">
+                  <thead style="border-bottom:5px solid">
+                    <tr><td style="text-align:right;padding:0 16px 0 0">Header<br>One two four</td><td>Item</td></tr>
+                  </thead><tbody><tr><td rowspan="2">Group</td><td>First</td></tr><tr><td>Second</td></tr>
+                    <tr><td style="border-top:6px solid">Next</td>
+                      <td style="text-align:right;padding-right:40px;white-space:nowrap">No more room</td>
+                    </tr></tbody>
+                </table>""", ["ABCDEFGHIJKL", "One two four", "Group", "Next"]),
+            ("""<style>#s16 {background:white}</style>
+                <p style="position:absolute;left:60px;top:60px;margin:0">Shadow</p>
+                <svg style="position:absolute;left:60px;top:60px" width="300" height="120">
+                  <defs><mask id="cut"><rect width="300" height="120" fill="white"/></mask></defs>
+                  <rect fill="black" opacity=".6" width="300" height="120"/>
+                  <g mask="url(#cut)"><rect style="mix-blend-mode:hard-light" fill="red" width="40" height="40"/></g>
+                </svg>""", ["Shadow"]),
+            ("""<div style="width:200px;height:120px;background:white;
+                box-shadow:0 0 0 8px navy,0 0 0 11px red,0 0 45px orange"></div>
+                <div style="width:200px;height:120px;background:#ffe00020;box-shadow:0 0 0 5px navy"></div>""", []),
+            ("""<p style="paint-order:stroke fill;-webkit-text-stroke:18px navy;
+                font-size:96px;color:gold">Verse</p>""", ["Verse"]),
+            # White multiply ink can be opaque in isolation but must not hide a title.
+            ("""<style>#s19 {background:white}</style>
+                <p style="position:absolute;left:60px;top:60px;margin:0">Title</p>
+                <svg style="position:absolute;left:60px;top:60px" width="300" height="120">
+                  <g style="mix-blend-mode:multiply">
+                    <rect fill="white" width="300" height="120"/>
+                    <rect fill="#80a0ff" width="300" height="80"/>
+                  </g>
+                </svg>""", ["Title"]),
+        ]
+        # 8 × 4 opaque WebP. Two different crops should share one original-size picture.
+        (self.root / "strip.webp").write_bytes(base64.b64decode("UklGRhwAAABXRUJQVlA4TA8AAAAvB8AAAAcQ0f/+ByKi/wEA"))
+        html = "".join(f'<section class="slide" id="{("split" if i == 5 else f"s{i}")}">{body}</section>'
+                       for i, (body, _) in enumerate(cases, 1))
+        target, report = self.convert("cases", html)
+        data = inspection.inspect_pptx(target, len(cases), text=True)
+        for i, ((_, expected), slide) in enumerate(zip(cases, data["slides"]), 1):
+            with self.subTest(slide=i):
+                text = " ".join(slide["text"].split())
+                for word in expected:
+                    self.assertIn(word, text)
+                self.assertNotIn("Hidden", text)
+        self.assertEqual(data["embeddedWorkbookCount"], 1)
+        for i in [7, 8]:
+            self.assertIn("Mixed units", json.dumps(report["slides"][i-1]["notes"]))
+        ns = inspection.NS
+        with zipfile.ZipFile(target) as deck:
+            slides = [ET.fromstring(deck.read(f"ppt/slides/slide{i}.xml")) for i in range(1, len(cases)+1)]
+            for note in [b"First note", b"Last note"]:
+                self.assertIn(note, deck.read("ppt/notesSlides/notesSlide1.xml"))
+            self.assertEqual(len(slides[1].findall(".//p:pic", ns)), 2)
+            self.assertIn(b"a%20b?q=caf%C3%A9", deck.read("ppt/slides/_rels/slide3.xml.rels"))
+            merged = slides[2].findall(".//a:tcPr", ns)
+            self.assertIsNotNone(merged[0].find("a:lnB/a:solidFill", ns))
+            for cell, side in [(1, "lnL"), (1, "lnB"), (3, "lnT"), (3, "lnR")]:
+                self.assertIsNotNone(merged[cell].find(f"a:{side}/a:noFill", ns))
+            self.assertIsNone(slides[3].find(".//a:br", ns))
+            face = slides[4].find(".//a:latin", ns).get("typeface")
+            self.assertTrue("Raleway" in face and "Narrow" not in face, face)
+            self.assertIn(face, [f["typeface"] for f in report["fonts"]["embedded"]])
+            drawing = "".join(slides[5].find("p:cSld/p:spTree", ns).itertext())
+            self.assertLess(drawing.index("Paper"), drawing.index("Ink"))
+            self.assertIsNotNone(slides[5].find(".//p:pic", ns))
+            for name in deck.namelist():
+                if name.endswith(".svg"):
+                    self.assertNotIn(b"icon.png", deck.read(name))
+            tree = list(slides[9].find("p:cSld/p:spTree", ns))
+            # The wide plate belongs behind Front. The narrow one sits in
+            # the cell below and must precede the native table, not cover it.
+            plates = [(int(n.find("p:spPr/a:xfrm/a:ext", ns).get("cx")), i)
+                      for i, n in enumerate(tree) if n.find("p:spPr/a:solidFill", ns) is not None]
+            (_, badge), (_, plate) = sorted(plates)
+            front = next(i for i, n in enumerate(tree) if "Front" in "".join(n.itertext()))
+            self.assertLess(plate, front)
+            self.assertIn("Key", "".join(slides[9].find(".//a:tbl", ns).itertext()))
+            self.assertLess(badge, next(i for i, n in enumerate(tree) if n.find(".//a:tbl", ns) is not None))
+            rels = ET.fromstring(deck.read("ppt/slides/_rels/slide11.xml.rels"))
+            targets = {r.get("Target") for r in rels if r.get("Type").endswith("/image")}
+            self.assertEqual(len(targets), 1)
+            media = deck.read("ppt/" + targets.pop().removeprefix("../"))
+            # JPEG start-of-frame: precision 8, height 4, width 8.
+            self.assertIn(b"\xff\xc0\x00\x11\x08\x00\x04\x00\x08", media)
+            crops = slides[10].findall(".//a:srcRect", ns)
+            self.assertEqual(len(crops), 2)
+            self.assertNotEqual(crops[0].attrib, crops[1].attrib)
+            faces = {r.find("a:t", ns).text: r.find("a:rPr/a:latin", ns).get("typeface")
+                     for r in slides[11].findall(".//a:r", ns) if r.find("a:rPr/a:latin", ns) is not None}
+            with self.subTest(case="custom names"):
+                for word in ["14678", "Stop"]:
+                    self.assertFalse(faces[word].startswith("Raleway"), faces)
+            with self.subTest(case="kerning"):
+                # The supplied Raleway has a negative AV pair in GPOS only.
+                # Check the final glyph IDs and the classic pair, not just
+                # the presence of a kern attribute on the paragraph.
+                pair = """import * as hb from 'harfbuzzjs'; import fs from 'node:fs';
+                  const eot = fs.readFileSync(0);
+                  const f = new hb.Font(new hb.Face(new hb.Blob(eot.subarray(-eot.readUInt32LE(4)))));
+                  if (f.face.getName(1,'en') === process.argv[1]) {
+                    const k = Buffer.from(f.face.referenceTable('kern') ?? []);
+                    for (let i=18; i+6<=k.length; i+=6)
+                      if (k.readUInt16BE(i) === f.glyph(65) && k.readUInt16BE(i+2) === f.glyph(86))
+                        console.log(k.readInt16BE(i+4));
+                  }"""
+                amounts = [subprocess.check_output(["node", "--input-type=module", "-e", pair, faces["AV"]],
+                                                   cwd=SKILL, input=deck.read(n), timeout=30)
+                           for n in deck.namelist() if n.endswith(".fntdata")]
+                self.assertTrue(any(int(x) < 0 for x in amounts if x))
+            with self.subTest(case="stretch"):
+                warped = [n for n in slides[11].findall(".//p:txBody", ns)
+                          if n.find("a:bodyPr/a:prstTxWarp[@prst='textPlain']", ns) is not None]
+                self.assertEqual(["".join(n.itertext()) for n in warped], ["Wide", "Tight"])
+                self.assertEqual([n.find(".//a:rPr", ns).get("sz") for n in warped], ["5000", "5000"])
 
-        def settings(child):
-            return re.match(r"<\w+:pPr\b", child) is not None
+            # Sample the stored artwork, not just its position in the file.
+            images = []
+            for number in (13, 16, 19):
+                rels = ET.fromstring(deck.read(f"ppt/slides/_rels/slide{number}.xml.rels"))
+                strip = next(r.get("Target") for r in rels if r.get("Type").endswith("/image"))
+                images.append(base64.b64encode(deck.read("ppt/" + strip.removeprefix("../"))).decode())
+            sample = """import {launchBrowser} from './scripts/browser_runtime.mjs';
+              import fs from 'node:fs'; await using browser = await launchBrowser();
+              const page = await browser.newPage();
+              const pixels = await page.evaluate(images => Promise.all(images.map(async data => {
+                const pic = await createImageBitmap(new Blob([Uint8Array.fromBase64(data)]));
+                const ctx = new OffscreenCanvas(2, 2).getContext('2d');
+                ctx.drawImage(pic, -pic.width/2, 2-pic.height);
+                const edge = [...ctx.getImageData(0, 0, 1, 1).data];
+                ctx.fillStyle = 'white'; ctx.fillRect(0, 0, 2, 2);
+                ctx.drawImage(pic, -pic.width/2, -pic.height/2);
+                return [edge, [...ctx.getImageData(0, 0, 1, 1).data]];
+              })), JSON.parse(fs.readFileSync(0,'utf8'))); console.log(JSON.stringify(pixels));"""
+            (edge, _), (shadow, _), (blank, ink) = json.loads(subprocess.check_output(
+                ["node", "--input-type=module", "-e", sample], cwd=SKILL,
+                input=json.dumps(images).encode(), timeout=40))
+            with self.subTest(case="photo edge"):
+                self.assertEqual(edge[3], 255)
+            with self.subTest(case="isolated blend"):
+                self.assertEqual(shadow, [0, 0, 0, 153])
+            with self.subTest(case="neutral ink"):
+                self.assertEqual(blank[3], 0)
+                # Repaint on white: partial ink must not be faded twice.
+                for channel, want in zip(ink, (128, 160, 255, 255), strict=True):
+                    self.assertAlmostEqual(channel, want, delta=1)
+            with self.subTest(case="stacked rings"):
+                lines = slides[16].findall(".//p:spPr/a:ln[@w]", ns)
+                self.assertEqual([int(line.get("w")) for line in lines[:2]], [11 * 6350, 8 * 6350])
+            with self.subTest(case="transparent ring"):
+                rings = slides[16].findall(f".//p:spPr/a:ln[@w='{5 * 6350}']/..", ns)
+                self.assertEqual(len(rings), 1)
+                self.assertIsNotNone(rings[0].find("a:noFill", ns))
+                self.assertEqual(len(slides[16].findall(".//a:outerShdw", ns)), 1)
+            with self.subTest(case="wide backstroke"):
+                self.assertIsNone(slides[17].find(".//a:rPr/a:ln", ns))
+                self.assertIsNotNone(slides[17].find(".//p:pic", ns))
+                self.assertIn("will not follow edits", json.dumps(report["slides"][17]["notes"]))
+            with self.subTest(case="tilted gradient"):
+                self.assertIsNone(slides[13].find(".//a:gradFill", ns))
+            with self.subTest(case="winding rule"):
+                self.assertIn("overlapping fill", json.dumps(report["slides"][13]["notes"]))
+                self.assertIsNotNone(slides[13].find(".//a:custGeom", ns))  # plain path stays native
+            with self.subTest(case="cell edge"):
+                left, right = slides[14].findall(".//a:tbl", ns)
+                margins = [int(x.get("marL")) for x in left.findall(".//a:tcPr", ns)]
+                self.assertEqual(margins, [30 * 6350] * 2)
+            cells = right.findall(".//a:tc", ns)
+            with self.subTest(case="explicit line breaks"):
+                self.assertEqual(int(cells[0].find("a:tcPr", ns).get("marR")), 16 * 6350)
+                final = cells[0].findall(".//a:rPr", ns)[-1]
+                self.assertLess(int(final.get("spc", "0")), 0)
+            with self.subTest(case="section border"):
+                self.assertEqual(int(cells[0].find("a:tcPr/a:lnB", ns).get("w")), 5 * 6350)
+            with self.subTest(case="merged cell meets a border"):
+                self.assertEqual(int(cells[2].find("a:tcPr/a:lnB", ns).get("w")), 6 * 6350)
+            with self.subTest(case="nowrap overflow"):
+                self.assertLess(int(cells[-1].find("a:tcPr", ns).get("marR")), 30 * 6350)
+            chart = deck.read("ppt/charts/chart1.xml")
+            labels = ET.fromstring(chart).find(".//c:dLbls", ns)
+            self.assertEqual(labels.find("c:showVal", ns).get("val"), "1")
+            self.assertIn('"$"', labels.find("c:numFmt", ns).get("formatCode"))
+            self.assertIn(b">-50<", chart)
+            with zipfile.ZipFile(io.BytesIO(deck.read("ppt/embeddings/chart1.xlsx"))) as book:
+                self.assertIn(b">-50<", book.read("xl/worksheets/sheet1.xml"))
 
-        def misplaced(rows):
-            return [row for row in rows if any(map(settings, row[1:]))]
+    def test_chart_amounts_units_and_series_are_visible_on_a_plain_slide(self):
+        # A legend alone cannot tell a reader the amount or unit. Placing labels
+        # on all three points at the same height would hide them on a line chart.
+        multi = ("stacked-column", "stacked-bar", "stacked-area", "line", "column", "area")
+        series = """<tr><th>Month</th><th>A</th><th>B</th><th>C</th></tr>
+                <tr><td>Jan</td><td>40 kg</td><td>30 kg</td><td>10 kg</td></tr>
+                <tr><td>Feb</td><td>20 kg</td><td>20 kg</td><td>20 kg</td></tr>"""
+        single = "<tr><th>Day</th><th>Weight</th></tr>" + "".join(
+            f"<tr><td>{day}</td><td>{day+8} kg</td></tr>" for day in range(1, 9))
+        plots = (*multi, "column", "pie", "doughnut")
+        charts = "".join(f"""<figure data-chart="{kind}" style="margin:0;width:560px;height:285px;font-size:24px">
+                <table hidden>{series if i < len(multi) else single}</table></figure>"""
+                         for i, kind in enumerate(plots))
+        html = f'<section class="slide" style="background:white;display:grid;grid-template-columns:repeat(3,570px)">{charts}</section>'
+        target, _ = self.convert("scales", html)
+        self.assertEqual(inspection.inspect_pptx(target, 1)["embeddedWorkbookCount"], len(plots))
+        ns = inspection.NS
+        with zipfile.ZipFile(target) as deck:
+            theme = ET.fromstring(deck.read("ppt/theme/theme1.xml"))
+            colors = {n.tag.split("}")[-1]: n[0].get("val") for n in theme.find(".//a:clrScheme", ns)}
+            colors.update(tx1=colors["dk1"], bg1=colors["lt1"])
+            stacked = ET.fromstring(deck.read("ppt/charts/chart1.xml"))
+            fills = [f[0].get("val") for f in stacked.findall(".//c:ser/c:spPr/a:solidFill", ns)]
+            paints = {colors.get(c, c) for c in fills}
+            self.assertEqual(len(paints), 3)
+            self.assertNotIn("FFFFFF", paints)
+            for i, kind in enumerate(plots):
+                with self.subTest(chart=kind):
+                    plot = ET.fromstring(deck.read(f"ppt/charts/chart{i+1}.xml"))
+                    self.assertEqual(len(plot.findall(".//c:ser", ns)), 3 if i < len(multi) else 1)
+                    labels = plot.find(".//c:dLbls", ns)
+                    if kind in ("pie", "doughnut"):
+                        self.assertEqual(labels.find("c:showVal", ns).get("val"), "1")
+                        self.assertIn("kg", labels.find("c:numFmt", ns).get("formatCode"))
+                        continue
+                    axis = plot.find(".//c:valAx", ns)
+                    self.assertEqual(axis.find("c:delete", ns).get("val"), "0")
+                    self.assertNotEqual(axis.find("c:tickLblPos", ns).get("val"), "none")
+                    self.assertIn("kg", axis.find("c:numFmt", ns).get("formatCode"))
+                    self.assertNotEqual(labels.find("c:showVal", ns).get("val"), "1")
 
-        # When this fails, PptxGenJS no longer repeats the settings and the builder's repair can go.
-        self.assertEqual(len(misplaced(paragraphs("raw.pptx"))), 2)
-        built = paragraphs("deck.pptx")
-        self.assertEqual(misplaced(built), [])
-        self.assertEqual(built, [[child for place, child in enumerate(row) if place == 0 or not settings(child)]
-                                 for row in paragraphs("raw.pptx")])
-        self.assertIn('algn="ctr"', built[0][0])
-        with zipfile.ZipFile(self.root / "deck.pptx") as archive:
-            self.assertEqual({row.compress_type for row in archive.infolist() if row.file_size}, {zipfile.ZIP_DEFLATED})
+    def test_lost_and_glued_words_in_the_written_file_block_promotion(self):
+        # Inject a faulty ZIP writer, not a fake inspector. The command must catch
+        # both a lost repeat and a missing separator in the artifact it would ship.
+        hook = self.root / "damage.cjs"
+        hook.write_text("""const JSZip = require('node:module').createRequire(process.argv[1])('jszip');
+            const original = JSZip.prototype.generateAsync;
+            JSZip.prototype.generateAsync = async function (...args) {
+              const slide = 'ppt/slides/slide1.xml';
+              if (this.file(slide)) this.file(slide, (await this.file(slide).async('string'))
+                .replace('Count each box', 'Counteach').replace('Weekly review', 'Weeklyreview')
+                .replace('US -12% $8 1.25 2² once', 'us 12 8 125 22 once once'));
+              return original.apply(this, args);
+            };""")
+        before = self.output.read_bytes()
+        result = subprocess.run(["node", "--require", hook, self.entry, self.source, self.output],
+                                capture_output=True, text=True, timeout=100)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        errors = " ".join(json.loads(result.stdout)["errors"])
+        self.assertRegex(errors, "Slide 1: .*Weekly, review")
+        for changed in ("box", "US", "-12%", "$8", "1.25", "2²"):
+            self.assertIn(changed, errors)
+        self.assertRegex(errors, "extra or duplicated words: .*once")
+        self.assertEqual(self.output.read_bytes(), before)
 
-    def test_shape_names_are_the_ones_office_defines(self):
-        author = self.root / "shapes.mjs"
-        output = self.root / "shapes.pptx"
-        command = [shutil.which("node") or "node", str(SCRIPTS / "build_pptx.mjs"), str(author), str(output)]
+    def test_interrupted_inspection_leaves_no_candidate_or_partial_deck(self):
+        # Signal only the Node process we started, after it writes its candidate.
+        hook = self.root / "stop.cjs"
+        hook.write_text("""const child = require('node:child_process');
+            const real = child.execFile;
+            child.execFile = function (file, args, ...rest) {
+              if (args[0].endsWith('pptx_inspection.py') && require('node:fs').existsSync(args[1]))
+                process.kill(process.pid, 'SIGTERM');
+              return real(file, args, ...rest);
+            };
+            require('node:module').syncBuiltinESMExports();""")
+        before = self.output.read_bytes()
+        result = subprocess.run(["node", "--require", hook, self.entry, self.source, self.output],
+                                text=True, capture_output=True, timeout=100)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("inspection failed", result.stdout)
+        self.assertEqual(self.output.read_bytes(), before)
+        self.assertFalse(list(self.root.glob(".pptx-*")))
 
-        def write(*names):
-            shapes = "".join(f"  slide.addShape({name}, {{x: 1, y: 1, w: 1, h: 1}});\n" for name in names)
-            author.write_text(f"export default function build(pptx) {{\n  const slide = pptx.addSlide();\n{shapes}}}\n")
+    def test_an_editor_preserving_the_export_comment_cannot_lose_its_changes(self):
+        target = self.root / "repacked.pptx"
+        with zipfile.ZipFile(self.output) as src, zipfile.ZipFile(target, "w") as edited:
+            edited.comment = src.comment
+            for name in src.namelist():
+                data = src.read(name)
+                if name == "ppt/slides/slide1.xml":
+                    data = data.replace(b"Weekly review", b"Approved review")
+                    self.assertIn(b"Approved review", data)
+                edited.writestr(name, data)
+        before = target.read_bytes()
+        result = subprocess.run(["node", self.entry, self.source, target], capture_output=True, timeout=20)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("edits", json.loads(result.stderr)["error"])
+        self.assertEqual(target.read_bytes(), before)
 
-        write("pptx.ShapeType.ellipse", "pptx.ShapeType.folderCorner", "'straightConnector1'")
-        self.command(*command)
-        with zipfile.ZipFile(output) as archive:
-            names = re.findall(r'prst="([^"]+)"', archive.read("ppt/slides/slide1.xml").decode("utf-8"))
-        self.assertEqual(names, ["ellipse", "foldedCorner", "straightConnector1"])
-        before = output.read_bytes()
-        write("'oval'")
-        refused = subprocess.run(command, capture_output=True, text=True, cwd=self.root, timeout=180)
-        self.assertEqual(refused.returncode, 1)
-        self.assertRegex(json.loads(refused.stderr)["error"], r'slide1\.xml: PowerPoint has no shape named "oval"')
-        self.assertEqual(output.read_bytes(), before)
+    def test_foreign_presentation_is_never_overwritten(self):
+        target = self.root / "edited.pptx"
+        target.write_bytes(b"edited")
+        result = subprocess.run(["node", self.entry, self.source, target], capture_output=True, timeout=20)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("edits", json.loads(result.stderr)["error"])
+        self.assertEqual(target.read_bytes(), b"edited")
 
-    @unittest.skipUnless(os.environ.get("DECKS_TEST_NATIVE_RENDER") == "1", "set DECKS_TEST_NATIVE_RENDER=1 for actual LibreOffice/Poppler rendering")
-    def test_real_render_binds_artifact_and_every_native_slide(self):
-        output = self.root / "deck.pptx"
-        self.command(shutil.which("node") or "node", str(SCRIPTS / "build_pptx.mjs"), str(SKILL / "examples/native-pptx/deck.mjs"), str(output))
-        report = self.command(shutil.which("python3") or "python3", str(SCRIPTS / "render_pptx.py"), str(output), "--expect-slides", "4")
+    def test_ambiguous_or_unrelated_report_is_not_overwritten(self):
+        other = self.root / "other.json"
+        other.write_text('{"kind":"pptx-conversion","work":"unrelated"}')
+        before = self.output.read_bytes()
+        for flags, problem in [(["--report", other], "not a conversion report"),
+                               (["--report", other, "--report", self.report], "DECK.html")]:
+            result = subprocess.run(["node", self.entry, self.source, self.output, *flags],
+                                    capture_output=True, timeout=20)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(problem, json.loads(result.stderr)["error"])
+            self.assertEqual(json.loads(other.read_text())["work"], "unrelated")
+            self.assertEqual(self.output.read_bytes(), before)
+
+    @unittest.skipUnless(os.environ.get("DECKS_TEST_NATIVE_RENDER") == "1", "enable LibreOffice/Poppler with DECKS_TEST_NATIVE_RENDER=1")
+    def test_real_render_binds_the_actual_file_and_every_slide_at_the_requested_dpi(self):
+        result = subprocess.check_output([sys.executable, SCRIPTS / "render_pptx.py", self.output,
+                                          "--expect-slides", "5", "--dpi", "96"], timeout=100)
+        report = json.loads(result)
         self.assertEqual(report["artifact"], report["source"]["files"][0])
-        self.assertEqual(report["native"], inspection.inspect_pptx(output, 4))
-        self.assertEqual([row["slide"] for row in report["slides"]], [1, 2, 3, 4])
-        self.assertEqual({(row["width"], row["height"]) for row in report["slides"]}, {(1920, 1080)})
+        self.assertEqual(report["native"], inspection.inspect_pptx(self.output, 5))
+        self.assertEqual([row["slide"] for row in report["slides"]], [1, 2, 3, 4, 5])
+        self.assertEqual({(row["width"], row["height"]) for row in report["slides"]}, {(1280, 720)})
         self.assertTrue(all((self.root / row["screenshot"]["path"]).is_file() for row in report["slides"]))
         self.assertTrue(report["renderer"]["pdfFonts"])
         self.assertFalse((self.root / "proof/pptx-visual-review.json").exists())
-
-    @unittest.skipUnless(os.environ.get("DECKS_TEST_NATIVE_RENDER") == "1", "set DECKS_TEST_NATIVE_RENDER=1 for actual LibreOffice/Poppler rendering")
-    def test_report_names_missing_families_wherever_the_deck_uses_them(self):
-        author = self.root / "faces.mjs"
-        author.write_text("export default function build(pptx) {\n"
-                          "  pptx.theme = {headFontFace: 'Absent Unused', bodyFontFace: 'Absent Theme'};\n"
-                          "  pptx.defineSlideMaster({title: 'M', objects: [{text: {text: 'Running head', options: {x: 1, y: 6.5, w: 5, h: 0.5, fontFace: 'Absent Master'}}}]});\n"
-                          "  const slide = pptx.addSlide({masterName: 'M'});\n"
-                          "  slide.addText('Named', {x: 1, y: 0.5, w: 5, h: 0.5, fontFace: 'Absent Slide'});\n"
-                          "  if (process.env.UNSTYLED) slide.addText('Unnamed', {x: 1, y: 1, w: 5, h: 0.5});\n"
-                          "  slide.addChart(pptx.ChartType.bar, [{name: 'V', labels: ['A'], values: [1]}], {x: 1, y: 2, w: 5, h: 3,\n"
-                          "    catAxisLabelFontFace: 'Absent Chart', valAxisLabelFontFace: 'Absent Chart', dataLabelFontFace: 'Absent Chart'});\n"
-                          "}\n")
-        output = self.root / "faces.pptx"
-        named = ["Absent Chart", "Absent Master", "Absent Slide"]
-        for unstyled, expected in (("", named), ("1", [*named, "Absent Theme"])):
-            with self.subTest(unstyled=unstyled), patch.dict(os.environ, {"UNSTYLED": unstyled}):
-                self.command(shutil.which("node") or "node", str(SCRIPTS / "build_pptx.mjs"), str(author), str(output))
-                report = self.command(shutil.which("python3") or "python3", str(SCRIPTS / "render_pptx.py"), str(output))
-                self.assertEqual(report["renderer"]["fontsNotFound"], expected)
-                self.assertEqual(report["native"], inspection.inspect_pptx(output))
-
-    @unittest.skipUnless(os.environ.get("DECKS_TEST_NATIVE_RENDER") == "1", "set DECKS_TEST_NATIVE_RENDER=1 for actual LibreOffice/Poppler rendering")
-    def test_render_frames_match_the_slide_size_at_the_requested_dpi(self):
-        author = self.root / "narrow.mjs"
-        author.write_text("export default function build(pptx) {\n"
-                          "  pptx.layout = 'LAYOUT_16x9';\n"
-                          "  pptx.addSlide().addText('Ten by 5.625 inches', {x: 0.5, y: 0.5, w: 9, h: 1, fontFace: 'Arial', fontSize: 24});\n"
-                          "}\n")
-        output = self.root / "narrow.pptx"
-        self.command(shutil.which("node") or "node", str(SCRIPTS / "build_pptx.mjs"), str(author), str(output))
-        report = self.command(shutil.which("python3") or "python3", str(SCRIPTS / "render_pptx.py"), str(output),
-                              "--expect-slides", "1", "--dpi", "96")
-        self.assertEqual([(row["width"], row["height"]) for row in report["slides"]], [(960, 540)])
 
 
 if __name__ == "__main__":

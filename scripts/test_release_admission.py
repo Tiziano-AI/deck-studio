@@ -1,6 +1,7 @@
 """Offline synthetic admission contracts, never visual-quality acceptance."""
 from __future__ import annotations
 
+import base64
 import hashlib
 import io
 import json
@@ -21,7 +22,6 @@ sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(SCRIPTS))
 import release_admission as admission
 import review_deck
-from native_pptx_test_fixture import add_native_pptx, synthetic_workbook
 import pptx_inspection
 
 
@@ -46,6 +46,84 @@ def synthetic_review(root, *, linked=(), **fields):
     review = {**DRAFT, **fields, "schema_version": 3}
     review["sha256"] = {name: admission.digest(root / name) for name in (*admission.REPORTS, *review.get("evidence", []), *linked)}
     write_json(root / admission.REVIEW, review)
+
+
+def fixture(path, *, count=1, target=None, external=False):
+    """Minimum package for the offline ZIP, proof and gateway contracts."""
+    p, a, r, rel = (pptx_inspection.NS[key] for key in ("p", "a", "r", "rel"))
+    ids, links = [], []
+    parts = {
+        "[Content_Types].xml": '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>',
+        "_rels/.rels": f'<Relationships xmlns="{rel}"><Relationship Id="root" Type="{r}/officeDocument" Target="ppt/presentation.xml"/></Relationships>',
+    }
+    for i in range(1, count + 1):
+        ids.append(f'<p:sldId id="{255+i}" r:id="rId{i}"/>')
+        part = f"slides/slide{i}.xml"
+        links.append(f'<Relationship Id="rId{i}" Type="{r}/slide" Target="{target or part}"/>')
+        parts["ppt/" + part] = (f'<p:sld xmlns:p="{p}" xmlns:a="{a}"><p:cSld><p:spTree><p:sp>'
+                                '<p:nvSpPr><p:cNvPr id="2" name="Synthetic text"/></p:nvSpPr><p:txBody>'
+                                '<a:p><a:r><a:rPr><a:latin typeface="Arial"/></a:rPr>'
+                                f'<a:t>Synthetic native fixture {i}</a:t></a:r></a:p></p:txBody>'
+                                '</p:sp></p:spTree></p:cSld></p:sld>')
+    parts["ppt/presentation.xml"] = (f'<p:presentation xmlns:p="{p}" xmlns:r="{r}"><p:sldIdLst>{"".join(ids)}</p:sldIdLst>'
+                                      '<p:sldSz cx="12192000" cy="6858000"/></p:presentation>')
+    parts["ppt/_rels/presentation.xml.rels"] = f'<Relationships xmlns="{rel}">{"".join(links)}</Relationships>'
+    if external:
+        parts["ppt/slides/_rels/slide1.xml.rels"] = f'<Relationships xmlns="{rel}"><Relationship Id="image" Type="{r}/image" Target="https://example.invalid/image.png" TargetMode="External"/></Relationships>'
+    path.write_bytes(office_zip(parts))
+
+
+def office_zip(parts):
+    output = io.BytesIO()
+    with zipfile.ZipFile(output, "w") as archive:
+        for name, data in sorted(parts.items()):
+            archive.writestr(zipfile.ZipInfo(name), data, compress_type=zipfile.ZIP_DEFLATED)
+    return output.getvalue()
+
+
+def synthetic_workbook(overrides: dict | None = None) -> bytes:
+    """A small chart-data workbook for nested package and privacy contracts."""
+    spreadsheet = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+    relationship = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+    parts = {
+        "[Content_Types].xml": '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/></Types>',
+        "_rels/.rels": f'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="{relationship}/officeDocument" Target="xl/workbook.xml"/></Relationships>',
+        "xl/workbook.xml": f'<workbook xmlns="{spreadsheet}" xmlns:r="{relationship}"><sheets><sheet name="Chart data" sheetId="1" r:id="rId1"/></sheets></workbook>',
+        "xl/_rels/workbook.xml.rels": f'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="{relationship}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="{relationship}/sharedStrings" Target="sharedStrings.xml"/></Relationships>',
+        "xl/worksheets/sheet1.xml": f'<worksheet xmlns="{spreadsheet}"><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c></row></sheetData></worksheet>',
+        "xl/sharedStrings.xml": f'<sst xmlns="{spreadsheet}" count="1" uniqueCount="1"><si><t>Safe chart label</t></si></sst>',
+        "docProps/core.xml": '<coreProperties xmlns="http://schemas.openxmlformats.org/package/2006/metadata/core-properties"><title>Synthetic chart workbook</title></coreProperties>',
+    }
+    parts.update(overrides or {})
+    return office_zip(parts)
+
+
+def add_native_pptx(root, manifest):
+    """Synthetic evidence, not a render or review."""
+    PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==")
+    count = manifest["slide_count"]
+    fixture(root / "deck.pptx", count=count)
+    contract = admission.HISTORICAL_PPTX
+    (root / "proof/pptx").mkdir(parents=True, exist_ok=True)
+    slides = []
+    for i in range(1, count + 1):
+        name = f"proof/pptx/slide-{i:02d}.png"
+        (root / name).write_bytes(PNG)
+        slides.append({"slide": i, "screenshot": row(root, name), "width": 1, "height": 1})
+    artifact = row(root, "deck.pptx")
+    report = {"schema_version": 1, "kind": "native-pptx", "synthetic": True, "ok": True, "errors": [],
+              "source": {"files": [artifact], "external_resources": []}, "artifact": artifact,
+              "slideCount": count, "native": pptx_inspection.inspect_pptx(root / "deck.pptx", count),
+              "renderer": {"name": "LibreOffice", "version": "synthetic fixture, not executed", "dpi": 1}, "slides": slides}
+    write_json(root / contract["report"], report)
+    write_json(root / contract["review"], {"schema_version": 1, "kind": "native-pptx-review", "synthetic": True,
+              "report": row(root, contract["report"]), "verdict": "accepted", "reviewer": "Synthetic fixture",
+              "reviewedSlides": list(range(1, count + 1)), "notes": DRAFT["look"]})
+    manifest["pptx"] = dict(contract)
+    manifest["artifacts"] = [row(root, path.relative_to(root).as_posix()) for path in sorted(root.rglob("*"))
+                             if path.is_file() and path.name != "deck-manifest.json"]
+    write_json(root / "deck-manifest.json", manifest)
+    return manifest
 
 
 def current_native(root, manifest):
@@ -751,4 +829,8 @@ class ReleaseAdmissionTests(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    unittest.main()
+    if len(sys.argv) == 3 and sys.argv[1] == "--gateway-fixture":
+        directory = Path(sys.argv[2])
+        add_native_pptx(directory, json.loads((directory / "deck-manifest.json").read_text()))
+    else:
+        unittest.main()

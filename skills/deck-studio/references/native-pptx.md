@@ -58,15 +58,8 @@ install system applications or change global Office settings. A missing renderer
 is a render blocker, not permission to invent acceptance or replace the deck
 with images.
 
-For working mechanics, read
-[`examples/native-pptx/`](../examples/native-pptx/): four slides with native
-text, connectors, a table and an editable chart with an embedded workbook. Build
-a scratch copy of its `deck.mjs` with `--expect-slides 4` to see them run. Do not
-start a deck's source from it: its Arial on white with navy and cyan, the rule
-under each title and the tracked footer label are placeholder styling.
-The example's chart values are explicitly invented, not product evidence.
-The [upstream API documentation](https://gitbrent.github.io/PptxGenJS/docs/quick-start/)
-owns the authoring methods.
+For working mechanics, see the [HTML-to-PowerPoint converter](../scripts/export_pptx.mjs).
+It reads the finished HTML, including the hidden data tables of requested charts.
 
 ## Inspect what the recipient gets
 

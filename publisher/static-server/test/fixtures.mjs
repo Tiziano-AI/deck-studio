@@ -88,8 +88,8 @@ export function writeRelease(root, deckId, releaseId = "r1", { schema = 3, title
   if (native) {
     // The shared stdlib fixture creates real native XML structures and explicit
     // synthetic receipts, not a claim that LibreOffice ran or a reviewer looked.
-    const helper = fileURLToPath(new URL("../../../scripts/native_pptx_test_fixture.py", import.meta.url));
-    const made = spawnSync(process.env.DECKS_TEST_PYTHON ?? "python3", ["-B", helper, directory], { encoding: "utf8" });
+    const helper = fileURLToPath(new URL("../../../scripts/test_release_admission.py", import.meta.url));
+    const made = spawnSync(process.env.DECKS_TEST_PYTHON ?? "python3", ["-B", helper, "--gateway-fixture", directory], { encoding: "utf8" });
     if (made.status !== 0) throw new Error(`Native fixture failed: ${made.stdout}${made.stderr}`);
     const release = { directory, manifest: JSON.parse(readFileSync(join(directory, "deck-manifest.json"), "utf8")) };
     if (!historical) {

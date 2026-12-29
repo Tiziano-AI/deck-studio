@@ -18,7 +18,7 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 sys.dont_write_bytecode = True  # Keep the installed package identical to its source.
-from pptx_inspection import NS, inspect_pptx
+from pptx_inspection import NS, check_archive_size, inspect_pptx, png_size
 
 
 def identity(path: Path, root: Path) -> dict:
@@ -52,14 +52,6 @@ def run(command: list[str], *, environment: dict | None = None) -> str:
     return result.stdout
 
 
-def png_size(path: Path) -> tuple[int, int]:
-    with path.open("rb") as stream:
-        header = stream.read(24)
-    if len(header) != 24 or header[:8] != b"\x89PNG\r\n\x1a\n" or header[12:16] != b"IHDR":
-        raise ValueError("native renderer did not produce a PNG screenshot")
-    return struct.unpack(">II", header[16:24])
-
-
 def prepare_output(path: Path, root: Path, *, directory: bool = False) -> None:
     """Refuse proof destinations that redirect writes outside their deck owner."""
     if not path.resolve().is_relative_to(root.resolve()) or path.is_symlink():
@@ -86,6 +78,26 @@ def replace_output(path: Path, data: bytes, root: Path) -> None:
             candidate.unlink(missing_ok=True)
 
 
+def embedded_faces(archive: Path, folder: Path) -> None:
+    """Expose the exporter’s uncompressed EOT faces only to this render.
+
+    The inspected package is size-bounded. Never use member names as paths,
+    and leave compressed or unfamiliar Office fonts to the native importer.
+    """
+    folder.mkdir()
+    with zipfile.ZipFile(archive) as source:
+        for i, name in enumerate(source.namelist()):
+            if not re.fullmatch(r"ppt/fonts/[^/]+\.fntdata", name):
+                continue
+            data = source.read(name)
+            if len(data) < 82 or data[34:36] != b"LP":
+                continue
+            total, size, version, flags = struct.unpack_from("<IIII", data)
+            if (total == len(data) and 12 <= size <= total - 82 and version == 0x20001
+                    and not flags and data[-size:].startswith(b"\0\1\0\0")):
+                (folder / f"face-{i}.ttf").write_bytes(data[-size:])
+
+
 def font_environment(work: Path) -> dict:
     """Give this headless process a font inventory without changing the Mac.
 
@@ -95,7 +107,7 @@ def font_environment(work: Path) -> dict:
     environment = dict(os.environ)
     environment["SAL_USE_VCLPLUGIN"] = "svp"
     if not environment.get("FONTCONFIG_FILE"):
-        directories = [Path.home() / "Library/Fonts", Path("/System/Library/Fonts"),
+        directories = [work / "faces", Path.home() / "Library/Fonts", Path("/System/Library/Fonts"),
                        Path("/Library/Fonts"),
                        # PowerPoint for Mac keeps its own typefaces, such as Calibri, inside the app.
                        Path("/Applications/Microsoft PowerPoint.app/Contents/Resources/DFonts"),
@@ -165,14 +177,17 @@ def render_pptx(path: Path, out: Path | None = None, *, expected_slides: int | N
         raise ValueError("native proof must live in a directory inside the deck folder")
     if type(dpi) is not int or not 72 <= dpi <= 300:
         raise ValueError("native render DPI must be between 72 and 300")
+    check_archive_size(path)
     tools = runtime()
-    native = inspect_pptx(path, expected_slides)
-    artifact = identity(path, root)
     with tempfile.TemporaryDirectory(prefix="deck-studio-pptx-") as temporary:
         work = Path(temporary)
-        environment = font_environment(work)
         local = work / "deck.pptx"
         shutil.copyfile(path, local)
+        native = inspect_pptx(local, expected_slides)
+        artifact = {**identity(local, work), "path": path.name}
+        if not os.environ.get("FONTCONFIG_FILE"):
+            embedded_faces(local, work / "faces")
+        environment = font_environment(work)
         profile = (work / "lo-profile").as_uri()
         version = run([tools["soffice"], "--version"], environment=environment).strip()
         run([tools["soffice"], f"-env:UserInstallation={profile}", "--headless", "--nologo",
