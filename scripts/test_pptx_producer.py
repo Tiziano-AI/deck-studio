@@ -715,8 +715,14 @@ class NativeProducerIntegrationTests(unittest.TestCase):
                 # Repaint on white: partial ink must not be faded twice.
                 for channel, want in zip(ink, (128, 160, 255, 255), strict=True):
                     self.assertAlmostEqual(channel, want, delta=1)
-            with self.subTest(case="shadow and stroke losses"):
-                self.assertIn("several shadows", json.dumps(report["slides"][16]["notes"]))
+            with self.subTest(case="shadows that only spread are lines, one outside the other"):
+                self.assertEqual(report["slides"][16]["notes"], [])
+                lines = [ln for ln in slides[16].findall(".//p:spPr/a:ln", ns) if ln.find("a:solidFill", ns) is not None]
+                self.assertEqual([ln.get("w") for ln in lines], ["50800", "19050", "31750"])
+                navy, red, again = [ET.tostring(ln.find("a:solidFill", ns)) for ln in lines]
+                self.assertTrue(navy == again != red)
+                self.assertEqual(len(slides[16].findall(".//a:outerShdw", ns)), 1)
+            with self.subTest(case="stroke loss"):
                 self.assertIsNotNone(slides[17].find(".//a:rPr/a:ln", ns))
                 self.assertIn("paint-order", json.dumps(report["slides"][17]["notes"]))
             with self.subTest(case="tilted gradient"):

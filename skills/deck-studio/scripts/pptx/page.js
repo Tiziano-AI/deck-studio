@@ -198,7 +198,9 @@
     function shadow(first) {
       const m = /^(.*?\)) (-?[\d.]+)px (-?[\d.]+)px ([\d.]+)px(?: (-?[\d.]+)px)?( inset)?$/.exec(first);
       const tint = m && color(m[1], alpha);
-      return tint ? { ...tint, inner: Boolean(m[6]), x: +m[2], y: +m[3], blur: +m[4], spread: +(m[5] ?? 0) } : undefined;
+      if (!tint) return;
+      const cast = { ...tint, inner: Boolean(m[6]), x: +m[2], y: +m[3], blur: +m[4], spread: +(m[5] ?? 0) };
+      return { ...cast, ring: !cast.x && !cast.y && !cast.blur && cast.spread > 0 };
     }
   }
 
@@ -233,27 +235,24 @@
     if (fill) sourceOf.set(fill, el);
     const cast = /^drop-shadow\((.*)\)$/.exec(s.filter)?.[1];
     const effects = shadowsOf(s.boxShadow, alpha);
-    const effect = strongest(effects);
-    // A hard inset shadow is a border, including on an otherwise empty box.
-    const inset = effect?.inner && !effect.blur && !effect.x && !effect.y && effect.spread > 0;
-    const shadow = !inset && fill && (effect ?? (cast && strongest(shadowsOf(`${cast} 0px`, alpha))));
+    const soft = effects.filter((one) => !one.ring);
+    const effect = strongest(soft);
+    const shadow = fill && (effect ?? (cast && strongest(shadowsOf(`${cast} 0px`, alpha))));
+    const round = cornersOf(s, r);
+    const oval = isOval(s) && round.every((radius) => radius >= Math.min(r.w, r.h) / 2 - 0.5);
+    // A line around the box, or inside it, that takes no room.
+    const ring = (by, line) => {
+      const at = { x: r.x - by, y: r.y - by, w: r.w + 2 * by, h: r.h + 2 * by };
+      return { kind: "shape", ...at, line, ...geometry(at, oval ? "ellipse" : round.map((radius) => radius && Math.max(0, radius + by))) };
+    };
     const out = [];
     if (s.outlineStyle !== "none" && px(s.outlineWidth)) {
-      // drawn around the box, taking no room
       const w = px(s.outlineWidth);
-      const by = Math.max(-Math.min(r.w, r.h) / 2, px(s.outlineOffset) + w / 2);
-      out.push({
-        kind: "shape",
-        x: r.x - by,
-        y: r.y - by,
-        w: r.w + 2 * by,
-        h: r.h + 2 * by,
-        preset: "rect",
-        line: { color: color(s.outlineColor, alpha), w, dash: dashOf({ style: s.outlineStyle }) },
-      });
+      out.push(ring(Math.max(-Math.min(r.w, r.h) / 2, px(s.outlineOffset) + w / 2),
+        { color: color(s.outlineColor, alpha), w, dash: dashOf({ style: s.outlineStyle }) }));
     }
-    if (effects.length > 1) note(el, "several shadows", "the strongest is kept");
-    if (effect && !inset && !fill && el.localName !== "img")
+    if (soft.length > 1) note(el, "several shadows", "the strongest is kept");
+    if (effect && !fill && el.localName !== "img")
       note(el, "shadow of a box without a fill", "left out");
     const sides = ["Top", "Right", "Bottom", "Left"].map((side) => {
       const w = s[`border${side}Style`] === "none" ? 0 : px(s[`border${side}Width`]);
@@ -271,10 +270,12 @@
       return [...out, { kind: "shape", ...r, fill: seen[0].color, paths: [path] }];
     }
     const even = seen.length === 4 && sides.every((side) => key(side) === key(sides[0]));
-    const round = cornersOf(s, r);
-    const oval = isOval(s) && round.every((radius) => radius >= Math.min(r.w, r.h) / 2 - 0.5);
+    // Hard shadows that only spread are lines; each shows where the one before it ends.
+    // One inside a box without borders is its border.
+    const rings = [true, false].map((inner) => effects.filter((one) => one.ring && one.inner === inner));
+    const inset = !seen.length && rings[0].length === 1 ? rings[0].pop() : undefined;
     const line = even ? { color: sides[0].color, w: sides[0].w, dash: dashOf(sides[0]) }
-      : inset ? { color: effect, w: Math.min(effect.spread, r.w, r.h) } : undefined;
+      : inset ? { color: inset, w: Math.min(inset.spread, r.w, r.h) } : undefined;
     const by = line ? line.w / 2 : 0;
     const frame = { x: r.x + by, y: r.y + by, w: r.w - 2 * by, h: r.h - 2 * by };
     // A painted background that runs off the slide is pictured as far as it is seen.
@@ -334,6 +335,15 @@
           line: { color: side.color, w: side.w, dash: dashOf(side) },
         });
       });
+    for (const [side, list] of rings.entries()) {
+      let from = 0;
+      for (const { spread, ...tint } of list) {
+        if (spread <= from) continue;
+        const middle = (from + spread) / 2;
+        out.push(ring(side ? middle : -middle - sides[0].w, { color: tint, w: spread - from }));
+        from = spread;
+      }
+    }
     if (px(s.outlineOffset) < 0 && out.length > 1 && s.outlineStyle !== "none") out.push(out.shift());
     return out;
   }
@@ -1610,7 +1620,7 @@
         crop: !vector && crop.some(Boolean) ? crop : undefined,
         alpha: vector ? 1 : alpha,
         shadow: frame.some((item) => item.shadow || item.kind === "picture") ? undefined :
-          strongest(shadowsOf(s.boxShadow, alpha)),
+          strongest(shadowsOf(s.boxShadow, alpha).filter((one) => !one.ring)),
         alt: altOf(el),
         image: media,
         parts: [el],
