@@ -5,14 +5,31 @@ import { esc, XML, xml } from "./xml.mjs";
 const column = (i) => String.fromCharCode(65 + i);
 
 /** The chart part and its workbook. PowerPoint opens the workbook when someone chooses Edit Data. */
-export function chartParts({ type, stacked, categories, tints, format, series, run }, look, nameOf, lang) {
+export function chartParts(item, look, nameOf, lang) {
+  const { type, stacked, categories, tints, format, axisFormat, series, run, w, h, widest, paper } = item;
   const last = categories.length + 1;
   const round = type === "pie" || type === "doughnut";
   const many = series.length > 1;
+  const across = type === "bar";
+  // Use one numbered scale instead of overlapping point labels. Keep direct
+  // labels on round charts and on single bars/columns with room between them.
+  const slot = (across ? h : w) / categories.length;
+  const fits = across ? slot >= 2 * run.size : type === "column" && slot >= Math.max(4 * run.size, widest + run.size);
+  const direct = round || (!many && !stacked && fits);
   const color = (hex) =>
     look.names.has(hex) ? `<a:schemeClr val="${look.names.get(hex)}"/>` : `<a:srgbClr val="${hex}"/>`;
   const fill = (inner) => `<a:solidFill>${inner}</a:solidFill>`;
-  const accent = (i) => `<a:schemeClr val="accent${(i % 6) + 1}"/>`;
+  // A monochrome deck may have only two theme accents: ink and paper.
+  // Reusing paper makes a whole series disappear, along with its legend key.
+  const ground = look.light(paper);
+  const contrast = (hex) => Math.abs(look.light(hex) - ground);
+  const text = run.color?.hex ?? run.color?.stops?.[0]?.hex ?? "000000";
+  const hex = contrast(text) > 90 ? text : ground > 128 ? "000000" : "FFFFFF";
+  const theme = Array.from({ length: 6 }, (_, i) => look.scheme.get(`accent${i + 1}`));
+  const extra = ground > 128 ? ["238478", "E69636", "3264A8", "AD4563", "8257AD", "658238"]
+    : ["5FE0C5", "FFB547", "82BDFF", "FC8794", "D6ABFF", "C5E97C"];
+  const palette = [...new Set([...theme.filter((c) => contrast(c) > 55), hex, ...extra])];
+  const accent = (i) => color(palette[i % palette.length]);
   const strings = (ref, values) =>
     xml`
       <c:strRef><c:f>${ref}</c:f><c:strCache><c:ptCount val="${values.length}"/>
@@ -43,8 +60,9 @@ export function chartParts({ type, stacked, categories, tints, format, series, r
     .join("");
   const labels = xml`
     <c:dLbls><c:numFmt formatCode="${esc(format)}" sourceLinked="0"/>
-    ${type === "line" || type === "pie" ? `<c:dLblPos val="${type === "pie" ? "outEnd" : "t"}"/>` : ""}
-    <c:showLegendKey val="0"/><c:showVal val="${stacked && many ? 0 : 1}"/><c:showCatName val="0"/>
+    ${type === "doughnut" ? `<c:spPr>${fill(color(paper))}</c:spPr>` : ""}
+    ${type === "pie" ? '<c:dLblPos val="outEnd"/>' : ""}
+    <c:showLegendKey val="0"/><c:showVal val="${direct ? 1 : 0}"/><c:showCatName val="0"/>
     <c:showSerName val="0"/><c:showPercent val="0"/><c:showBubbleSize val="0"/></c:dLbls>
   `;
   const axes = '<c:axId val="1"/><c:axId val="2"/>';
@@ -64,9 +82,13 @@ export function chartParts({ type, stacked, categories, tints, format, series, r
         <c:${type}Chart><c:grouping val="${grouping}"/><c:varyColors val="0"/>
         ${all}${labels}${type === "line" ? '<c:marker val="1"/>' : ""}${axes}</c:${type}Chart>
       `;
-  const ink = fill(color(run.color.hex));
+  const ink = fill(color(hex));
   const axis = `<c:spPr><a:ln w="12700">${ink}</a:ln></c:spPr>`;
-  const across = type === "bar";
+  const grid = xml`
+    <c:majorGridlines><c:spPr><a:ln w="9525">
+    ${fill(`<a:srgbClr val="${hex}"><a:alpha val="16000"/></a:srgbClr>`)}
+    </a:ln></c:spPr></c:majorGridlines>
+  `;
   const scales = round
     ? ""
     : xml`
@@ -76,9 +98,10 @@ export function chartParts({ type, stacked, categories, tints, format, series, r
       <c:crossAx val="2"/><c:crosses val="autoZero"/></c:catAx><c:valAx><c:axId val="2"/><c:scaling>
       <c:orientation val="minMax"/>
       ${series.every((s) => s.values.every((v) => v === null || v >= 0)) ? '<c:min val="0"/>' : ""}</c:scaling>
-      <c:delete val="1"/><c:axPos val="${across ? "b" : "l"}"/><c:numFmt formatCode="General" sourceLinked="0"/>
-      <c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/><c:crossAx val="1"/>
-      <c:crosses val="autoZero"/></c:valAx>
+      <c:delete val="${direct ? 1 : 0}"/><c:axPos val="${across ? "b" : "l"}"/>${direct ? "" : grid}
+      <c:numFmt formatCode="${esc(axisFormat)}" sourceLinked="0"/>
+      <c:majorTickMark val="out"/><c:minorTickMark val="none"/><c:tickLblPos val="${across ? "high" : "low"}"/>${axis}
+      <c:crossAx val="1"/><c:crosses val="${across ? "max" : "autoZero"}"/></c:valAx>
     `;
   const font = nameOf(run.font);
   const chart = xml`
@@ -87,7 +110,7 @@ export function chartParts({ type, stacked, categories, tints, format, series, r
     <c:roundedCorners val="0"/><c:chart><c:autoTitleDeleted val="1"/><c:plotArea><c:layout/>${plot}${scales}
     </c:plotArea>${many || round ? '<c:legend><c:legendPos val="t"/><c:overlay val="0"/></c:legend>' : ""}
     <c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/></c:chart><c:txPr><a:bodyPr/><a:lstStyle/><a:p><a:pPr>
-    <a:defRPr sz="${Math.round(run.size * 50)}" b="${font.bold ? 1 : 0}">${ink}
+    <a:defRPr sz="${Math.max(100, Math.round(run.size * 50))}" b="${font.bold ? 1 : 0}">${ink}
     <a:latin typeface="${esc(font.typeface)}"/></a:defRPr></a:pPr><a:endParaRPr lang="${lang}"/></a:p></c:txPr>
     <c:externalData r:id="rId1"><c:autoUpdate val="0"/></c:externalData></c:chartSpace>
   `;

@@ -81,10 +81,74 @@ def _slide_text(slide: ET.Element) -> str:
                 off, size = frame.find("a:off", NS), frame.find("a:ext", NS)
                 if off is not None and size is not None and int(off.get("y", "0")) + int(size.get("cy", "0")) <= 0:
                     skip.update(shape.iter(drawing + "p"))
-    parts = {drawing + "t": lambda node: node.text or "", drawing + "br": lambda _: "\n",
-             drawing + "buChar": lambda node: node.get("char", "") + " "}
-    return "\n".join("".join(parts[node.tag](node) for node in para.iter() if node.tag in parts)
-                     for para in slide.iter(drawing + "p") if para not in skip)
+    def visible(node):
+        if node.tag == drawing + "r":
+            value = node.findtext(drawing + "t", "")
+            return value.upper() if node.find("a:rPr[@cap='all']", NS) is not None else value
+        if node.tag == drawing + "br":
+            return "\n"
+        if node.tag == drawing + "pPr":
+            bullet = node.find(drawing + "buChar")
+            if bullet is not None:
+                return bullet.get("char", "") + " "
+        return ""
+
+    return "\n".join("".join(visible(node) for node in para) for para in slide.iter(drawing + "p") if para not in skip)
+
+
+def _check_drawing(name, root):
+    """Check writer invariants on the actual parts, including master and layout."""
+    for node in root.iter():
+        tag = node.tag.rsplit("}", 1)[-1]
+
+        def require(condition, detail):
+            if not condition:
+                raise ValueError(f"{name}: {tag}: {detail}")
+
+        def number(key, low, high=2**63):
+            value = node.get(key, "")
+            require(re.fullmatch(r"-?\d+", value) and low <= int(value) <= high, f"invalid {key}={value!r}")
+
+        if tag == "xfrm":
+            require(node.find("a:ext", NS) is not None and node.find("a:off", NS) is not None,
+                    "missing position or size")
+        if tag in {"chExt", "sldSz", "notesSz"} or (tag == "ext" and "uri" not in node.attrib):
+            number("cx", 0)
+            number("cy", 0)
+        if tag == "tr":
+            number("h", 0)
+        if tag == "gridCol":
+            number("w", 0)
+        if tag == "path":
+            for key in ("w", "h"):
+                if key in node.attrib:
+                    number(key, 0)
+        if tag in {"outerShdw", "innerShdw"}:
+            for key in ("sx", "sy", "dist", "blurRad"):
+                if key in node.attrib:
+                    number(key, 0)
+        if tag in {"off", "chOff"}:
+            number("x", -(2**63))
+            number("y", -(2**63))
+        if tag in {"rPr", "endParaRPr", "defRPr"} and "sz" in node.attrib:
+            number("sz", 100, 400000)
+        if tag == "buAutoNum" and "startAt" in node.attrib:
+            number("startAt", 1, 32767)
+        if tag == "buChar":
+            require(len(node.get("char", "")) == 1, "invalid bullet")
+        if tag in {"spcPct", "spcPts"}:
+            number("val", 0)
+        if tag == "srgbClr":
+            require(re.fullmatch(r"[a-fA-F0-9]{6}", node.get("val", "")), "invalid color")
+        if tag == "grpSp":
+            require(node.find(".//p:ph", NS) is None and node.find(".//p:graphicFrame", NS) is None,
+                    "placeholder, chart or table in group")
+        for key in ("ang", "rot", "dir"):
+            if key in node.attrib and (key != "dir" or tag in {"outerShdw", "innerShdw"}):
+                number(key, 0, 21599999)
+        for key, value in node.attrib.items():
+            if key not in {"name", "descr", "typeface", "char"}:
+                require(value not in {"NaN", "undefined", "Infinity", "-Infinity"}, f"invalid {key}")
 
 
 def check_archive_size(path: Path) -> None:
@@ -130,8 +194,19 @@ def inspect_pptx(path: Path, expected_slides: int | None = None, *, text: bool =
         documents = {}
         try:
             for name in sorted(names):
+                if text and name.endswith(".svg"):
+                    svg = _xml(archive.read(name), name)
+                    for node in svg.iter():
+                        for key, value in node.attrib.items():
+                            if key.rsplit("}", 1)[-1] in {"src", "href"} and not value.startswith("#"):
+                                raise ValueError(f"{name}: linked SVG resource")
+                        for value in [*node.attrib.values(), node.text or ""]:
+                            if re.search(r"""@import|url\(\s*['"]?(?!['"]?#)""", value, re.I):
+                                raise ValueError(f"{name}: linked SVG resource")
                 if name.endswith((".xml", ".rels")):
                     documents[name] = _xml(archive.read(name), name)
+                    if text and name.startswith("ppt/"):
+                        _check_drawing(name, documents[name])
         except (OSError, RuntimeError, zipfile.BadZipFile) as exc:
             raise ValueError("unreadable Office ZIP member") from exc
         types = documents["[Content_Types].xml"]
@@ -151,7 +226,11 @@ def inspect_pptx(path: Path, expected_slides: int | None = None, *, text: bool =
                 if not identity or identity in rows or not target:
                     raise ValueError("missing or duplicate Office relationship identity")
                 if row.get("TargetMode") == "External":
-                    scheme = urlsplit(target).scheme.lower()
+                    uri = urlsplit(target)
+                    scheme = uri.scheme.lower()
+                    if text and (not target.isascii() or re.search(r"\s", target) or
+                                 not (uri.path if scheme == "mailto" else uri.netloc)):
+                        raise ValueError(f"{name}: invalid external link")
                     if not kind.endswith("/hyperlink") or scheme not in {"https", "http", "mailto"}:
                         raise ValueError("external linked Office resources are not allowed; embed resources")
                     external_hyperlinks += 1

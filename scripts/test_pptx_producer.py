@@ -50,6 +50,21 @@ class NativeInspectionTests(unittest.TestCase):
         self.assertNotIn(str(self.root), json.dumps(result))
         self.assertEqual(result, inspection.inspect_pptx(self.path))
 
+    def test_export_checks_sizes_outside_slides_and_refs_inside_svg(self):
+        for part, markup, issue in [
+            ("ppt/slideMasters/slideMaster1.xml", '<ext cx="30" cy="-1"/>', "invalid cy"),
+            ("ppt/slideLayouts/slideLayout2.xml", '<ext cy="30"/>', "invalid cx"),
+            ("ppt/slideLayouts/slideLayout2.xml", "<xfrm/>", "missing position or size"),
+            ("ppt/charts/chart1.xml", '<srgbClr val="undefined"/>', "invalid color"),
+            ("ppt/media/photo.svg", '<svg><image href="photo.png"/></svg>', "linked SVG"),
+        ]:
+            with self.subTest(part=part):
+                fixture(self.path)
+                with zipfile.ZipFile(self.path, "a") as doc:
+                    doc.writestr(part, markup)
+                with self.assertRaisesRegex(ValueError, part + ".*" + issue):
+                    inspection.inspect_pptx(self.path, text=True)
+
     def test_missing_file_has_its_own_message(self):
         with self.assertRaisesRegex(ValueError, r"\APPTX file not found\Z"):
             inspection.inspect_pptx(self.path)
@@ -240,6 +255,7 @@ class NativeProducerIntegrationTests(unittest.TestCase):
           </style><body data-web-slides-studio><main class="deck-viewport"><div class="deck-stage">
           <section class="slide" style="background:linear-gradient(gold 0 286px,teal 286px)">
             <h1>Weekly review</h1><p style="width:5ch">must be</p>
+            <p>US -12% $8 1.25 2² once</p>
             <ul><li>Count <b>each</b> box</li><li>Count each box</li></ul>
             <p><a href="https://example.com/">Details</a> in <span lang="it">italiano</span></p>
             <img src="icon.png" alt="The company logo" width="100">
@@ -393,6 +409,179 @@ class NativeProducerIntegrationTests(unittest.TestCase):
                 for channel, want in zip(rgb, target):
                     self.assertAlmostEqual(channel, want, delta=5)
 
+    def convert(self, name, html):
+        prefix, rest = self.source.read_text().split('<section class="slide"', 1)
+        suffix = "</div></main>" + rest.split("</div></main>", 1)[1]
+        source, target = self.root / f"{name}.html", self.root / f"{name}.pptx"
+        source.write_text(prefix + html + suffix, encoding="utf-8")
+        result = subprocess.run(["node", self.entry, source, target], capture_output=True, timeout=100)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        return target, json.loads(result.stdout)
+
+    def test_small_pages_use_the_painted_text_and_only_unambiguous_chart_data(self):
+        def plot(a, b):
+            return f"""<figure data-chart="column" style="width:650px;height:340px">
+                <p style="height:150px">Visible bars</p><figcaption>Monthly fees</figcaption>
+                <table hidden><tr><th>Plan</th><th>Fee</th></tr>
+                <tr><td>First</td><td data-value="">{a}</td></tr><tr><td>Second</td><td>{b}</td></tr></table></figure>"""
+
+        cases = [
+            ("""<style>body{counter-reset:chapter 3}.title{counter-set:chapter 7}
+                .title::before{content:counter(chapter) ". " / "summary"}
+                .title::after{content:"!";text-transform:uppercase}.tag::after{content:"Final"}</style>
+                <div style="position:absolute;right:60px"><span class="tag"></span></div>
+                <p class="title">See <q style="quotes:'[' ']'">here</q></p>
+                <ol reversed><li>Apple</li><li>Berry</li></ol><ol start="0"><li>None</li></ol>
+                <ol start="40000"><li>Many</li></ol><ul style="list-style-type:'Step '"><li>Next</li></ul>
+                <aside hidden class="notes">First note</aside><aside hidden class="notes">Last note</aside>""",
+             ["7. See [here]!", "Final", "2. Apple", "1. Berry", "0. None", "40000. Many", "Step Next"]),
+            ("""<p>edi<span style="display:contents">table</span></p>
+                <div style="display:contents;overflow:hidden"><p>Visible</p></div>
+                <p data-type="callout" data-shot="1" style="font-size:1px">Tiny</p>
+                <div style="font-size:0">HiddenZero</div><div style="transform:scale(0)">HiddenScale</div>
+                <span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)">HiddenSR</span>
+                <div style="opacity:.06"><p style="opacity:.06">HiddenInk</p></div>
+                <svg width="200" height="180"><text transform="rotate(30)"></text>
+                  <text x="0" y="40"><tspan>Top</tspan><tspan x="0" y="100">Bottom</tspan></text></svg>
+                <progress value="1" max="2"></progress><meter value=".5"></meter>""",
+             ["editable", "Visible", "Top", "Bottom", "Tiny"]),
+            ("""<h1 style="position:absolute;top:900px;margin:0">Low title</h1>
+                <div style="width:40px;height:40px;box-shadow:inset 0 0 0 60px red"></div>
+                <div style="width:40px;height:40px;outline:4px solid green;outline-offset:-50px"></div>
+                <p style="background:linear-gradient(-300deg,red,blue)">Band</p>
+                <p><a href="https://example.com/a b?q=café">Link</a> <a href="https://">Plain</a></p>
+                <div style="transform:rotate(5deg)">
+                <table style="border-collapse:collapse"><tr><td style="border:2px solid" colspan="2"
+                rowspan="2">Merged</td><td>B</td></tr><tr><td>C</td></tr>
+                <tr><td>D</td><td>E</td><td>F</td></tr></table><p>Under</p></div>""",
+             ["Low title", "Band", "Link", "Plain", "Merged", "Under"]),
+            ("""<p lang="en" style="width:180px;hyphens:auto">Internationalization representation</p>
+                <p dir="rtl" style="width:300px">שלום עולם זהו טקסט בעברית שצריך לעבור שורה אחת לפחות</p>""",
+             ["Internationalization representation", "שלום עולם"]),
+            ("""<style>@layer fonts {
+                  @font-face {font-family:Split;src:url(narrow.ttf);unicode-range:U+0400-04FF}
+                  @font-face {font-family:Split;src:url(regular.woff2);unicode-range:U+0000-00FF}
+                } #split {font-family:Split}</style>Direct text""", ["Direct text"]),
+            ("""<p style="position:absolute;z-index:1;background:white;width:500px;height:300px">Paper</p>
+                <figure style="margin:0"><svg style="position:relative;z-index:2" width="300" height="250">
+                <rect width="100" height="100" fill="blue"/><text y="60">Ink</text></svg></figure>
+                <svg width="200" height="200"><image href="icon.png" width="180" height="180"/></svg>""",
+             ["Paper", "Ink"]),
+            (plot("1.2m", "900k"), ["Visible bars", "Monthly fees"]),
+            (plot("($120)", "$10"), ["Visible bars", "Monthly fees"]),
+            (plot("-$50", "$80"), ["Monthly fees"]),
+            ("""<div style="isolation:isolate;position:relative">Front
+                <div style="position:absolute;inset:0;background:maroon;z-index:-1"></div></div>
+                <table><tr><td><span style="display:flex;position:relative;isolation:isolate;padding:12px">Key
+                  <i style="position:absolute;inset:0;z-index:-1;background:gold"></i></span></td><td>Help</td></tr>
+                <tr><td>Back</td><td>Desk</td></tr></table>""", ["Front", "Key"]),
+            ("""<img src="strip.webp" style="position:absolute;left:-100px;width:200px;height:200px;object-fit:cover">
+                <img src="strip.webp" style="width:300px;height:180px;object-fit:cover;object-position:right">""", []),
+        ]
+        # 8 × 4 opaque WebP. Two different crops should share one original-size picture.
+        (self.root / "strip.webp").write_bytes(base64.b64decode("UklGRhwAAABXRUJQVlA4TA8AAAAvB8AAAAcQ0f/+ByKi/wEA"))
+        html = "".join(f'<section class="slide" id="{("split" if i == 5 else f"s{i}")}">{body}</section>'
+                       for i, (body, _) in enumerate(cases, 1))
+        target, report = self.convert("cases", html)
+        data = inspection.inspect_pptx(target, len(cases), text=True)
+        for i, ((_, expected), slide) in enumerate(zip(cases, data["slides"]), 1):
+            with self.subTest(slide=i):
+                text = " ".join(slide["text"].split())
+                for word in expected:
+                    self.assertIn(word, text)
+                self.assertNotIn("Hidden", text)
+        self.assertEqual(data["embeddedWorkbookCount"], 1)
+        for i in [7, 8]:
+            self.assertIn("Mixed units", json.dumps(report["slides"][i-1]["notes"]))
+        ns = inspection.NS
+        with zipfile.ZipFile(target) as deck:
+            slides = [ET.fromstring(deck.read(f"ppt/slides/slide{i}.xml")) for i in range(1, len(cases)+1)]
+            for note in [b"First note", b"Last note"]:
+                self.assertIn(note, deck.read("ppt/notesSlides/notesSlide1.xml"))
+            self.assertEqual(len(slides[1].findall(".//p:pic", ns)), 2)
+            self.assertIn(b"a%20b?q=caf%C3%A9", deck.read("ppt/slides/_rels/slide3.xml.rels"))
+            merged = slides[2].findall(".//a:tcPr", ns)
+            self.assertIsNotNone(merged[0].find("a:lnB/a:solidFill", ns))
+            for cell, side in [(1, "lnL"), (1, "lnB"), (3, "lnT"), (3, "lnR")]:
+                self.assertIsNotNone(merged[cell].find(f"a:{side}/a:noFill", ns))
+            self.assertIsNone(slides[3].find(".//a:br", ns))
+            face = slides[4].find(".//a:latin", ns).get("typeface")
+            self.assertTrue(face.startswith("Raleway") and "Narrow" not in face, face)
+            self.assertIn(face, [f["typeface"] for f in report["fonts"]["embedded"]])
+            drawing = "".join(slides[5].find("p:cSld/p:spTree", ns).itertext())
+            self.assertLess(drawing.index("Paper"), drawing.index("Ink"))
+            self.assertIsNotNone(slides[5].find(".//p:pic", ns))
+            for name in deck.namelist():
+                if name.endswith(".svg"):
+                    self.assertNotIn(b"icon.png", deck.read(name))
+            tree = list(slides[9].find("p:cSld/p:spTree", ns))
+            # The wide plate belongs behind Front. The narrow one sits in
+            # the cell below and must precede the native table, not cover it.
+            plates = [(int(n.find("p:spPr/a:xfrm/a:ext", ns).get("cx")), i)
+                      for i, n in enumerate(tree) if n.find("p:spPr/a:solidFill", ns) is not None]
+            (_, badge), (_, plate) = sorted(plates)
+            front = next(i for i, n in enumerate(tree) if "Front" in "".join(n.itertext()))
+            self.assertLess(plate, front)
+            self.assertIn("Key", "".join(slides[9].find(".//a:tbl", ns).itertext()))
+            self.assertLess(badge, next(i for i, n in enumerate(tree) if n.find(".//a:tbl", ns) is not None))
+            rels = ET.fromstring(deck.read("ppt/slides/_rels/slide11.xml.rels"))
+            targets = {r.get("Target") for r in rels if r.get("Type").endswith("/image")}
+            self.assertEqual(len(targets), 1)
+            media = deck.read("ppt/" + targets.pop().removeprefix("../"))
+            # JPEG start-of-frame: precision 8, height 4, width 8.
+            self.assertIn(b"\xff\xc0\x00\x11\x08\x00\x04\x00\x08", media)
+            crops = slides[10].findall(".//a:srcRect", ns)
+            self.assertEqual(len(crops), 2)
+            self.assertNotEqual(crops[0].attrib, crops[1].attrib)
+            chart = deck.read("ppt/charts/chart1.xml")
+            labels = ET.fromstring(chart).find(".//c:dLbls", ns)
+            self.assertEqual(labels.find("c:showVal", ns).get("val"), "1")
+            self.assertIn('"$"', labels.find("c:numFmt", ns).get("formatCode"))
+            self.assertIn(b">-50<", chart)
+            with zipfile.ZipFile(io.BytesIO(deck.read("ppt/embeddings/chart1.xlsx"))) as book:
+                self.assertIn(b">-50<", book.read("xl/worksheets/sheet1.xml"))
+
+    def test_chart_amounts_units_and_series_are_visible_on_a_plain_slide(self):
+        # A legend alone cannot tell a reader the amount or unit. Placing labels
+        # on all three points at the same height would hide them on a line chart.
+        multi = ("stacked-column", "stacked-bar", "stacked-area", "line", "column", "area")
+        series = """<tr><th>Month</th><th>A</th><th>B</th><th>C</th></tr>
+                <tr><td>Jan</td><td>40 kg</td><td>30 kg</td><td>10 kg</td></tr>
+                <tr><td>Feb</td><td>20 kg</td><td>20 kg</td><td>20 kg</td></tr>"""
+        single = "<tr><th>Day</th><th>Weight</th></tr>" + "".join(
+            f"<tr><td>{day}</td><td>{day+8} kg</td></tr>" for day in range(1, 9))
+        plots = (*multi, "column", "pie", "doughnut")
+        charts = "".join(f"""<figure data-chart="{kind}" style="margin:0;width:560px;height:285px;font-size:24px">
+                <table hidden>{series if i < len(multi) else single}</table></figure>"""
+                         for i, kind in enumerate(plots))
+        html = f'<section class="slide" style="background:white;display:grid;grid-template-columns:repeat(3,570px)">{charts}</section>'
+        target, _ = self.convert("scales", html)
+        self.assertEqual(inspection.inspect_pptx(target, 1)["embeddedWorkbookCount"], len(plots))
+        ns = inspection.NS
+        with zipfile.ZipFile(target) as deck:
+            theme = ET.fromstring(deck.read("ppt/theme/theme1.xml"))
+            colors = {n.tag.split("}")[-1]: n[0].get("val") for n in theme.find(".//a:clrScheme", ns)}
+            colors.update(tx1=colors["dk1"], bg1=colors["lt1"])
+            stacked = ET.fromstring(deck.read("ppt/charts/chart1.xml"))
+            fills = [f[0].get("val") for f in stacked.findall(".//c:ser/c:spPr/a:solidFill", ns)]
+            paints = {colors.get(c, c) for c in fills}
+            self.assertEqual(len(paints), 3)
+            self.assertNotIn("FFFFFF", paints)
+            for i, kind in enumerate(plots):
+                with self.subTest(chart=kind):
+                    plot = ET.fromstring(deck.read(f"ppt/charts/chart{i+1}.xml"))
+                    self.assertEqual(len(plot.findall(".//c:ser", ns)), 3 if i < len(multi) else 1)
+                    labels = plot.find(".//c:dLbls", ns)
+                    if kind in ("pie", "doughnut"):
+                        self.assertEqual(labels.find("c:showVal", ns).get("val"), "1")
+                        self.assertIn("kg", labels.find("c:numFmt", ns).get("formatCode"))
+                        continue
+                    axis = plot.find(".//c:valAx", ns)
+                    self.assertEqual(axis.find("c:delete", ns).get("val"), "0")
+                    self.assertNotEqual(axis.find("c:tickLblPos", ns).get("val"), "none")
+                    self.assertIn("kg", axis.find("c:numFmt", ns).get("formatCode"))
+                    self.assertNotEqual(labels.find("c:showVal", ns).get("val"), "1")
+
     def test_lost_and_glued_words_in_the_written_file_block_promotion(self):
         # Inject a faulty ZIP writer, not a fake inspector. The command must catch
         # both a lost repeat and a missing separator in the artifact it would ship.
@@ -402,7 +591,8 @@ class NativeProducerIntegrationTests(unittest.TestCase):
             JSZip.prototype.generateAsync = async function (...args) {
               const slide = 'ppt/slides/slide1.xml';
               if (this.file(slide)) this.file(slide, (await this.file(slide).async('string'))
-                .replace('Count each box', 'Counteach').replace('Weekly review', 'Weeklyreview'));
+                .replace('Count each box', 'Counteach').replace('Weekly review', 'Weeklyreview')
+                .replace('US -12% $8 1.25 2² once', 'us 12 8 125 22 once once'));
               return original.apply(this, args);
             };""")
         before = self.output.read_bytes()
@@ -410,9 +600,46 @@ class NativeProducerIntegrationTests(unittest.TestCase):
                                 capture_output=True, text=True, timeout=100)
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         errors = " ".join(json.loads(result.stdout)["errors"])
-        self.assertRegex(errors, "Slide 1: .*weekly, review")
-        self.assertIn("box", errors)
+        self.assertRegex(errors, "Slide 1: .*Weekly, review")
+        for changed in ("box", "US", "-12%", "$8", "1.25", "2²"):
+            self.assertIn(changed, errors)
+        self.assertRegex(errors, "extra or duplicated words: .*once")
         self.assertEqual(self.output.read_bytes(), before)
+
+    def test_interrupted_inspection_leaves_no_candidate_or_partial_deck(self):
+        # Signal only the Node process we started, after it writes its candidate.
+        hook = self.root / "stop.cjs"
+        hook.write_text("""const child = require('node:child_process');
+            const real = child.execFile;
+            child.execFile = function (file, args, ...rest) {
+              if (args[0].endsWith('pptx_inspection.py') && require('node:fs').existsSync(args[1]))
+                process.kill(process.pid, 'SIGTERM');
+              return real(file, args, ...rest);
+            };
+            require('node:module').syncBuiltinESMExports();""")
+        before = self.output.read_bytes()
+        result = subprocess.run(["node", "--require", hook, self.entry, self.source, self.output],
+                                text=True, capture_output=True, timeout=100)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("inspection failed", result.stdout)
+        self.assertEqual(self.output.read_bytes(), before)
+        self.assertFalse(list(self.root.glob(".pptx-*")))
+
+    def test_an_editor_preserving_the_export_comment_cannot_lose_its_changes(self):
+        target = self.root / "repacked.pptx"
+        with zipfile.ZipFile(self.output) as src, zipfile.ZipFile(target, "w") as edited:
+            edited.comment = src.comment
+            for name in src.namelist():
+                data = src.read(name)
+                if name == "ppt/slides/slide1.xml":
+                    data = data.replace(b"Weekly review", b"Approved review")
+                    self.assertIn(b"Approved review", data)
+                edited.writestr(name, data)
+        before = target.read_bytes()
+        result = subprocess.run(["node", self.entry, self.source, target], capture_output=True, timeout=20)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("edits", json.loads(result.stderr)["error"])
+        self.assertEqual(target.read_bytes(), before)
 
     def test_foreign_presentation_is_never_overwritten(self):
         target = self.root / "edited.pptx"

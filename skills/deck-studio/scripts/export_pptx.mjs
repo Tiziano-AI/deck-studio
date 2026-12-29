@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 // Measure the finished HTML deck, then check the actual Office file before replacing an earlier export.
-import { spawnSync } from "node:child_process";
+import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { lstat, mkdir, mkdtemp, readFile, rename, rmdir, unlink, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
-import { parseArgs } from "node:util";
+import { parseArgs, promisify } from "node:util";
 import { captureDeck, DESKTOP, safeError } from "./capture_runtime.mjs";
 import { replaceFile } from "./proof_identity.mjs";
 import { embedFont, officeName, openFont, outlineText, restyled } from "./pptx/fonts.mjs";
@@ -12,6 +12,12 @@ import { exportMark, writeDeck } from "./pptx/pptx.mjs";
 
 const usage = "node export_pptx.mjs DECK.html DECK.pptx [--report FILE.json]";
 const kind = "pptx-conversion";
+const stop = new AbortController();
+for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"])
+  process.on(signal, () => {
+    stop.abort();
+    process.exitCode = 1;
+  });
 
 async function destination(path) {
   const file = await lstat(path, { bigint: true }).catch((error) => {
@@ -19,6 +25,11 @@ async function destination(path) {
   });
   if (file && (!file.isFile() || file.nlink !== 1n)) throw new Error("Choose a regular output file, not a link or directory.");
   return file;
+}
+
+const stamp = (data) => createHash("sha256").update(data.subarray(0, -64)).digest("hex");
+function isExport(data) {
+  return data.subarray(-64 - exportMark.length).equals(Buffer.from(exportMark + stamp(data)));
 }
 
 async function run() {
@@ -31,8 +42,8 @@ async function run() {
   if (positionals.length !== 2 || !/\.html?$/i.test(source) || !/\.pptx$/i.test(target) ||
       (values.report && (values.report.length !== 1 || !/\.json$/i.test(reportPath)))) throw new Error(usage);
   const prior = await destination(target);
-  // PowerPoint drops the ZIP comment when someone saves their edits.
-  if (prior && !(await readFile(target)).subarray(-exportMark.length).equals(Buffer.from(exportMark)))
+  // Some editors preserve ZIP comments, but not the exact bytes we exported.
+  if (prior && !isExport(await readFile(target)))
     throw new Error("Choose a new PowerPoint name: the destination may contain someone’s edits.");
   if (reportPath && await destination(reportPath)) {
     const earlier = await readFile(reportPath, "utf8").then(JSON.parse).catch(() => null);
@@ -52,19 +63,22 @@ async function run() {
   }
   try {
     const deck = await readDeck(source);
+    stop.signal.throwIfAborted();
     const fonts = await chooseFonts(deck);
     const bytes = await writeDeck({ ...deck, fonts });
+    bytes.write(stamp(bytes), bytes.length - 64, "ascii");
     Object.assign(report, summary(deck, fonts, bytes));
     await mkdir(dirname(target), { recursive: true });
     const temp = await mkdtemp(join(dirname(target), ".pptx-"));
     const candidate = join(temp, "candidate.pptx");
     try {
       await writeFile(candidate, bytes, { flag: "wx" });
-      checkWords(candidate, deck.slides, report);
+      await checkWords(candidate, deck.slides, report);
       if (!report.errors.length) {
         const current = await destination(target);
         if (current?.ino !== prior?.ino || current?.dev !== prior?.dev || current?.ctimeNs !== prior?.ctimeNs)
           throw new Error("The PowerPoint changed during export. Choose a new name.");
+        stop.signal.throwIfAborted();
         await rename(candidate, target);
         report.ok = true;
       }
@@ -82,16 +96,19 @@ async function run() {
 
 // Check occurrences, not substrings: "mustbe" must not satisfy either "must" or "be".
 // A styled run, including a subscript in the middle of a word, is not a word break.
-function checkWords(file, slides, report) {
-  const probe = spawnSync("python3", [join(import.meta.dirname, "pptx_inspection.py"), file, "--text",
-    "--expect-slides", String(slides.length)], { encoding: "utf8", maxBuffer: 32 << 20, timeout: 60000 });
-  if (probe.error || probe.status !== 0)
-    throw new Error(`PowerPoint inspection failed: ${probe.error?.message ?? probe.stdout}`);
-  const words = (s) => s.normalize("NFKC").toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
-  for (const { slide, text } of JSON.parse(probe.stdout).slides) {
+async function checkWords(file, slides, report) {
+  const { stdout } = await promisify(execFile)("python3", [join(import.meta.dirname, "pptx_inspection.py"), file,
+    "--text", "--expect-slides", String(slides.length)],
+    { encoding: "utf8", maxBuffer: 32 << 20, timeout: 60000, signal: stop.signal }).catch((error) => {
+      throw new Error(`PowerPoint inspection failed: ${error.stdout || error.code || "interrupted"}`);
+    });
+  const words = (s) => s.normalize("NFC").replaceAll("\u00ad", "").match(/\S+/gu) ?? [];
+  for (const { slide, text } of JSON.parse(stdout).slides) {
     const have = Map.groupBy(words(text), (word) => word);
     const expected = words(slides[slide - 1].visible);
     const missing = expected.filter((word) => !have.get(word)?.pop());
+    const extra = [...have.values()].flat();
+    if (extra.length) report.errors.push(`Slide ${slide}: extra or duplicated words: ${extra.join(", ")}`);
     report.slides[slide - 1].wordsChecked = expected.length;
     if (missing.length) report.errors.push(`Slide ${slide}: missing or joined words: ${missing.join(", ")}`);
   }
@@ -111,6 +128,7 @@ async function readDeck(path) {
   let deck, current;
   await captureDeck(path, DESKTOP, "pptx", async (page, total, screenshotAt) => {
     const media = new Map();
+    const pictures = new Map();
     const slides = [];
     await page.evaluate(await readFile(new URL("pptx/page.js", import.meta.url), "utf8"));
     const cdp = await page.context().newCDPSession(page);
@@ -131,28 +149,50 @@ async function readDeck(path) {
       return name;
     };
     for (let index = 0; index < total; index++) {
+      stop.signal.throwIfAborted();
       current = index + 1;
       await screenshotAt(index);
-      const slide = await page.evaluate((i) => readSlide(i), index);
+      const paint = await snapshot(cdp, index);
+      const slide = await page.evaluate(({ i, paint }) => readSlide(i, paint), { i: index, paint });
+      if (slide.error) throw new Error(slide.error);
       const taken = new Map();
-      await fontsDrawn(cdp, page, index, drawn, slide.notes);
+      await fontsDrawn(cdp, page, drawn, slide.notes);
       const shots = new Map(slide.shots.map((shot) => [shot.id, shot]));
       const settle = async (item) => {
         for (const holder of [item.image, item.fill, item.background]) {
           if (holder?.shot) {
             const shot = shots.get(holder.shot);
-            if (!taken.has(shot.id))
-              taken.set(shot.id, store(await takeShot(page, cdp, shot), shot.solid ? "jpg" : "png"));
+            if (holder === item.image && (Math.abs(item.w - shot.area.w) > 1 || Math.abs(item.h - shot.area.h) > 1))
+              throw new Error("picture_bounds_mismatch");
+            if (!taken.has(shot.id)) {
+              const data = await takeShot(page, cdp, shot);
+              taken.set(shot.id, store(data, data[0] === 0xff ? "jpg" : "png"));
+            }
             holder.media = taken.get(shot.id);
           } else if (holder?.url) {
-            const data = await asset(page, holder.url);
-            holder.media = store(data, data[0] === 0xff ? "jpg" : data[0] === 0x47 ? "gif" : "png");
+            if (!pictures.has(holder.url)) {
+              const data = holder.decode
+                ? Buffer.from(await page.evaluate(decodePicture, holder.url), "base64")
+                : await asset(page, holder.url);
+              pictures.set(holder.url, store(data, data[0] === 0xff ? "jpg" : data[0] === 0x47 ? "gif" : "png"));
+            }
+            holder.media = pictures.get(holder.url);
           }
         }
-        if (item.svg) {
-          const vector = letters(item.svg, faces);
-          item.svg = vector && store(Buffer.from(vector), "svg");
-        } else if (item.svgUrl) item.svg = store(await asset(page, item.svgUrl), "svg");
+        if (item.svg || item.svgUrl) {
+          const vector = item.svg ? letters(item.svg, faces) : (await asset(page, item.svgUrl)).toString("utf8");
+          // Office prefers an SVG to its preview even when that SVG can no longer find its photograph.
+          if (vector && !/<(?:\w+:)?(?:image|script|foreignObject)\b|<!DOCTYPE|@import|xml:base|(?:href|src)\s*=\s*["'](?!#)|url\(\s*["']?(?!["']?#)/i.test(vector))
+            item.svg = store(Buffer.from(vector), "svg");
+          else {
+            delete item.svg;
+            const what = "SVG with linked resources or unavailable lettering";
+            const note = slide.notes.find((n) => n.what === what);
+            const el = item.alt || "SVG";
+            if (!note) slide.notes.push({ what, how: "Kept the browser picture only", elements: [el] });
+            else if (!note.elements.includes(el)) note.elements.push(el);
+          }
+        }
         for (const child of [...(item.items ?? []), ...(item.cells ?? [])]) await settle(child);
       };
       await settle(slide);
@@ -172,9 +212,70 @@ async function readDeck(path) {
   return deck;
 }
 
+// Take this before inserting stand-ins. Blink lists ::after before its owner's text,
+// and can return several layout rows for a single pseudo-element (e.g. quotes).
+async function snapshot(cdp, index) {
+  const { documents: [{ nodes, layout }], strings } = await cdp.send("DOMSnapshot.captureSnapshot", {
+    computedStyles: ["z-index"], includePaintOrder: true,
+  });
+  const pseudos = new Map(nodes.pseudoType.index.map((id, i) => [id, strings[nodes.pseudoType.value[i]]]));
+  const shadow = new Set(nodes.shadowRootType.index);
+  const seen = new Map();
+  const result = [];
+  let root = -1;
+  for (const [i, parent] of nodes.parentIndex.entries()) {
+    if (root < 0) {
+      const attrs = nodes.attributes[i];
+      if (!attrs?.some((k, j) => !(j % 2) && strings[k] === "class" && strings[attrs[j + 1]]?.split(/\s+/).includes("slide"))
+          || index-- !== 0) continue;
+      root = i;
+    } else if (parent < root) break;
+    if (shadow.has(i) || (i !== root && !seen.has(parent))) continue;
+    const pseudo = pseudos.get(i);
+    if (pseudo) {
+      const owner = seen.get(parent);
+      owner[pseudo] = {};
+      seen.set(i, owner[pseudo]);
+    } else if (nodes.nodeType[i] === 1 || nodes.nodeType[i] === 3) {
+      const row = { name: strings[nodes.nodeName[i]] };
+      seen.set(i, row);
+      result.push(row);
+    }
+  }
+  const contexts = new Set(layout.stackingContexts.index);
+  for (const [i, id] of layout.nodeIndex.entries()) {
+    const row = seen.get(id);
+    if (!row) continue;
+    row.order = layout.paintOrders[i];
+    if (contexts.has(i)) {
+      row.context = true;
+      // The layer index starts at the context's background. Its negative
+      // children follow that background, but precede the context's flow text.
+      if (+strings[layout.styles[i][0]] < 0) row.behind = row.order - layout.nodeIndex.length;
+    }
+    if (layout.text[i] >= 0) row.text = (row.text ?? "") + strings[layout.text[i]];
+  }
+  return result;
+}
+
+// Decode the loaded original, not its visible rectangle. Reuse this media part across all crops.
+function decodePicture(url) {
+  const img = [...document.images].find((el) => (el.currentSrc || el.src) === url);
+  const canvas = document.createElement("canvas");
+  const { naturalWidth: w, naturalHeight: h } = img;
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  ctx.drawImage(img, 0, 0, w, h);
+  const pixels = ctx.getImageData(0, 0, w, h).data;
+  for (let i = 3; i < pixels.length; i += 4)
+    if (pixels[i] !== 255) return canvas.toDataURL("image/png").split(",")[1];
+  return canvas.toDataURL("image/jpeg", 0.94).split(",")[1];
+}
+
 // Keep transparency for cut-outs, full-screen JPEG for an opaque background.
-async function takeShot(page, cdp, { id, area, bare, solid, blend }) {
-  const it = `[data-shot~="${id}"]`;
+async function takeShot(page, cdp, { id, area, bare, solid, blend, scale, level = "" }) {
+  const it = `[data-ds-pptx-shot~="${id}"]`;
   const clear =
     "color: transparent !important; -webkit-text-fill-color: transparent !important; text-shadow: none !important";
   const plain = "border-color: transparent !important; box-shadow: none !important";
@@ -194,26 +295,67 @@ async function takeShot(page, cdp, { id, area, bare, solid, blend }) {
     :is(defs, pattern, clipPath, mask, marker, symbol) * { visibility: visible !important; }
     ${bare ? `${it} { ${clear}; ${plain}; }` : ""}
   `;
-  const style = await page.addStyleTag({ content });
-  const clip = { x: area.x, y: area.y, width: Math.max(1, area.w), height: Math.max(1, area.h), scale: solid || blend ? 1 : 2 };
-  if (!solid) await cdp.send("Emulation.setDefaultBackgroundColorOverride", { color: { r: 0, g: 0, b: 0, a: 0 } });
-  const { data } = await cdp.send("Page.captureScreenshot", {
-    clip,
-    ...(solid ? { format: "jpeg", quality: 95 } : { format: "png" }),
-  });
-  await cdp.send("Emulation.setDefaultBackgroundColorOverride");
-  await style.evaluate((el) => el.remove());
-  return Buffer.from(data, "base64");
+  const style = await page.addStyleTag({ content: content + level });
+  const clip = { x: area.x, y: area.y, width: Math.max(1, area.w), height: Math.max(1, area.h), scale };
+  const capture = async (format) => Buffer.from((await cdp.send("Page.captureScreenshot",
+    { clip, format, ...(format === "jpeg" ? { quality: 88 } : {}) })).data, "base64");
+  try {
+    if (solid) return await capture("jpeg");
+    await cdp.send("Emulation.setDefaultBackgroundColorOverride", { color: { r: 0, g: 0, b: 0, a: 0 } });
+    let data = await capture("png");
+    if (blend) {
+      // A multiply plate photographed on transparency has white fringes.
+      // Print it on its actual paper, but cut out its original silhouette
+      // so editable words below still show through the holes.
+      await style.evaluate((el, it) => {
+        el.textContent = `
+          .slide.active :is(${it}, :has(${it})) ~ :not(${it}, :has(${it})) { visibility:hidden !important; }
+          .slide.active, .slide.active * { -webkit-text-fill-color:transparent !important; -webkit-text-stroke-color:transparent !important; text-shadow:none !important; }
+          .slide.active svg text, .slide.active svg text * { visibility:hidden !important; }`;
+      }, it);
+      const paper = await capture("png");
+      const layer = await page.evaluate(async (images) => {
+        const canvas = document.createElement("canvas");
+        const ctx = canvas.getContext("2d");
+        for (const [i, image] of images.entries()) {
+          const picture = await createImageBitmap(new Blob([Uint8Array.fromBase64(image)], { type: "image/png" }));
+          if (i === 0) {
+            canvas.width = picture.width;
+            canvas.height = picture.height;
+          } else ctx.globalCompositeOperation = "destination-in";
+          ctx.drawImage(picture, 0, 0);
+          picture.close();
+        }
+        return canvas.toDataURL().split(",")[1];
+      }, [paper.toString("base64"), data.toString("base64")]);
+      data = Buffer.from(layer, "base64");
+    } else if (scale > 1.25 && data[25] === 6 && data.length > 500000) {
+      // Large noisy cut-outs can dominate a file even though most of the slide is flat.
+      clip.scale = 1.25;
+      data = await capture("png");
+    }
+    if (Math.abs(data.readUInt32BE(16) - clip.width * clip.scale) > 3 || Math.abs(data.readUInt32BE(20) - clip.height * clip.scale) > 3)
+      throw new Error("picture_size_mismatch");
+    // PNG color type 2 has no alpha channel. Small, flat drawings compress better without loss.
+    if (data[25] === 2 && data.length > 200000) {
+      const jpeg = await capture("jpeg");
+      if (jpeg.length < data.length) return jpeg;
+    }
+    return data;
+  } finally {
+    if (!solid) await cdp.send("Emulation.setDefaultBackgroundColorOverride");
+    await style.evaluate((el) => el.remove());
+  }
 }
 
 // Asks Chrome which fonts it really drew each piece of text in.
-async function fontsDrawn(cdp, page, index, drawn, notes) {
-  const wanted = await page.evaluate((i) => typedFonts(i), index);
+async function fontsDrawn(cdp, page, drawn, notes) {
+  const wanted = await page.evaluate(() => typedFonts());
   const generic = /^(?:-apple-system|system-ui|ui-\w+|sans-serif|serif|monospace|cursive|fantasy|emoji|math|fangsong)$/i;
   const { root } = await cdp.send("DOM.getDocument", { depth: 0 });
   const { nodeIds } = await cdp.send("DOM.querySelectorAll", {
     nodeId: root.nodeId,
-    selector: `.slide.active [data-type]`,
+    selector: ".slide.active[data-ds-pptx-type], .slide.active [data-ds-pptx-type]",
   });
   for (const [i, nodeId] of nodeIds.entries()) {
     const { fonts } = await cdp.send("CSS.getPlatformFontsForNode", { nodeId });
@@ -221,8 +363,11 @@ async function fontsDrawn(cdp, page, index, drawn, notes) {
     const [main, ...others] = fonts.sort((a, b) => b.glyphCount - a.glyphCount || b.isCustomFont - a.isCustomFont);
     if (!main) continue;
     if (wanted[i].mixed) main.glyphCount /= 1000; // counts the elements inside it too
-    if (!drawn.has(key) || drawn.get(key).glyphCount < main.glyphCount) drawn.set(key, main);
-    if (wanted[i].mixed) continue;
+    const previous = drawn.get(key);
+    const chars = previous?.chars ?? new Set();
+    for (const c of wanted[i].chars) if (!/[\s\p{Cf}]/u.test(c)) chars.add(c.codePointAt(0));
+    if (!previous || previous.glyphCount < main.glyphCount) drawn.set(key, { ...main, chars });
+
     // A web font's CSS alias need not be its family name.
     const first = wanted[i].font.families.split(",")[0].trim().replace(/^["']|["']$/g, "");
     if (!main.isCustomFont && !generic.test(first) && first.toLowerCase() !== main.familyName.toLowerCase()) {
@@ -231,7 +376,7 @@ async function fontsDrawn(cdp, page, index, drawn, notes) {
       if (prior) prior.elements.push(wanted[i].text);
       else notes.push({ what, how: "The export follows the browser's choice of font", elements: [wanted[i].text] });
     }
-    for (const other of others) notes.push({
+    for (const other of wanted[i].mixed ? [] : others) notes.push({
       elements: [wanted[i].text],
       what: `The browser used ${other.familyName} for ${other.glyphCount} character(s) alongside ${main.familyName}`,
       how: "PowerPoint picks its own substitute for them",
@@ -242,7 +387,7 @@ async function fontsDrawn(cdp, page, index, drawn, notes) {
 // ---------- fonts ----------
 
 // The declared face CSS would pick for this family, weight and style.
-function matchFace(faces, { families, weight, italic }) {
+function matchFace(faces, { families, weight, italic }, chars = new Set()) {
   for (const name of families.split(",").map((part) =>
     part
       .trim()
@@ -263,7 +408,15 @@ function matchFace(faces, { families, weight, italic }) {
         (weight > 500 ? (heavier ? 0 : 1000) : weight < 400 ? (heavier ? 1000 : 0) : heavier && w > 500 ? 1000 : 0)
       );
     };
-    return pool.toSorted((a, b) => cost(a) - cost(b))[0];
+    // Prefer the declared range that actually has these glyphs, not the first
+    // file for this weight (often a different script).
+    const covered = (face) => {
+      const ranges = [...face.range.matchAll(/U\+([\da-f?]+)(?:-([\da-f]+))?/gi)].map(([, lo, hi]) =>
+        [parseInt(lo.replaceAll("?", "0"), 16), parseInt(hi ?? lo.replaceAll("?", "F"), 16)]);
+      return [...chars].filter((c) => face.font?.glyphs.has(c) &&
+        (!ranges.length || ranges.some(([lo, hi]) => c >= lo && c <= hi))).length;
+    };
+    return pool.toSorted((a, b) => cost(a) - cost(b) || covered(b) - covered(a))[0];
   }
   return null;
 }
@@ -307,7 +460,7 @@ function instanceOf(face, { weight, width, axes, optical, italic }) {
 // Lettering inside a drawing, written into its SVG as outlines.
 function letters({ text, letters: list }, faces) {
   const paths = list.map((letter) => {
-    const face = matchFace(faces, letter.font);
+    const face = matchFace(faces, letter.font, new Set([...letter.text].map((c) => c.codePointAt(0))));
     return face?.font && outlineText(face.font, instanceOf(face, letter.font).axes, letter);
   });
   // When the source font isn't available, keep the browser's bitmap rather
@@ -326,9 +479,10 @@ async function chooseFonts({ faces, drawn }) {
   const along = ({ word, features }) =>
     word || features ? "; the deck's word spacing or style of figures goes with it" : "";
   for (const { key, used, font } of asked) {
-    const face = used.isCustomFont && matchFace(faces, font);
+    const face = used.isCustomFont && matchFace(faces, font, used.chars);
     if (!face?.font) {
       const typeface = used.familyName.startsWith(".") || used.familyName === "System Font" ? "Arial" : used.familyName;
+      const earlier = missing.get(typeface);
       missing.set(
         typeface,
         used.isCustomFont
@@ -337,11 +491,13 @@ async function chooseFonts({ faces, drawn }) {
             ? "a font of this computer, not supplied by the deck"
             : "the system interface font, which PowerPoint cannot name; Arial stands in",
       );
-      missing.set(typeface, missing.get(typeface) + along(font));
+      if (earlier && !along(font)) missing.set(typeface, earlier);
+      else missing.set(typeface, missing.get(typeface) + along(font));
       names.set(key, { typeface, bold: font.weight >= 600, italic: font.italic });
       continue;
     }
     const one = instanceOf(face, font);
+    const absent = [...used.chars].filter((c) => !face.font.glyphs.has(c));
     const features = restyled(face.font, one.axes, font.features).size ? font.features : undefined;
     const slot = one.bold ? (one.italic ? "boldItalic" : "bold") : one.italic ? "italic" : "regular";
     let typeface = one.family;
@@ -365,6 +521,12 @@ async function chooseFonts({ faces, drawn }) {
         });
     } else
       missing.set(typeface, `its license does not allow embedding in an editable file${along({ ...font, features })}`);
+    if (face.font.embeddable && absent.length) {
+      const file = embedded.get(`${typeface}|${slot}`);
+      file.missingGlyphs = [...new Set([...(file.missingGlyphs ?? []),
+        ...absent.map((c) => `U+${c.toString(16).toUpperCase()}`)])];
+      missing.set(typeface, `PowerPoint substitutes missing characters: ${file.missingGlyphs.join(", ")}`);
+    }
     names.set(key, {
       typeface,
       bold: one.bold || one.fake.bold,
@@ -402,7 +564,7 @@ function summary(deck, fonts, bytes) {
     bytes: bytes.length,
     slideCount: deck.slides.length,
     fonts: {
-      embedded: fonts.embedded.map(({ typeface, slot, data }) => ({ typeface, slot, bytes: data.length })),
+      embedded: fonts.embedded.map(({ typeface, slot, data, missingGlyphs }) => ({ typeface, slot, bytes: data.length, missingGlyphs })),
       notEmbedded: [...fonts.missing].map(([typeface, why]) => ({ typeface, why })),
     },
     slides: deck.slides.map((s, i) => ({ slide: i + 1, title: s.title, objects: count(s.items), notes: s.notes })),

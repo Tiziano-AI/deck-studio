@@ -17,9 +17,9 @@ const STYLE_WORDS = /[\s-]+(thin|(extra|ultra|semi|demi)?-?(light|bold)|regular|
 // PowerPoint spaces lines at 1.2 em times the percentage, whatever the font says, and seats the baseline
 // at three quarters of that. Other programs follow the font. These figures make both agree, so a line
 // lands in the same place everywhere and the percentage in the file means one thing.
-export const LINE = 1.2,
-  ASCENT = 0.9,
-  DESCENT = 0.3;
+export const LINE = 1.2;
+const ASCENT = 0.9;
+const DESCENT = 0.3;
 
 export const seatOf = (pitch) => (pitch * ASCENT) / LINE;
 
@@ -147,7 +147,7 @@ export async function embedFont(font, axes, family, { bold, italic, word, kern, 
     [3, `${full}; Deck Studio`],
     [4, full],
     [5, "Version 1.0"],
-    [6, full.replace(/[^\x21-\x7e]|[[\](){}<>/%]/g, "")],
+    [6, full.replace(/[^\x21-\x7e]|[[\](){}<>/%]/g, "").slice(0, 63) || `DeckFont-${font.sfnt.readUInt32BE(16).toString(16)}`],
   ];
   tables.set("name", nameTable(names.filter(([, text]) => text).sort((a, b) => a[0] - b[0])));
   return envelope(writeTables(tables), [family, style, "Version 1.0", full, ""], bold, italic);

@@ -12,7 +12,7 @@ const NS = [
 ].join(" ");
 const emu = (px) => Math.round(px * 6350);
 const clamp = (v, low, high) => Math.min(Math.max(v, low), high);
-const angle = (degrees) => Math.round(((degrees + 360) % 360) * 60000);
+const angle = (degrees) => ((Math.round(degrees * 60000) % 21600000) + 21600000) % 21600000;
 // Things PowerPoint added to the format later travel in an extension list, under the id it knows them by.
 const extension = (uri, body) => `<a:extLst><a:ext uri="${uri}">${body}</a:ext></a:extLst>`;
 const microsoft = (prefix, name) => `xmlns:${prefix}="http://schemas.microsoft.com/office/drawing/${name}"`;
@@ -142,10 +142,10 @@ export async function writeDeck({ title, lang, slides, media, fonts }) {
     </a:fmtScheme></a:themeElements></a:theme>
   `;
   const ink = '<a:solidFill><a:schemeClr val="tx1"/></a:solidFill>';
-  const level = (size, font, extra = "") =>
+  const level = (size, font) =>
     xml`
-      <a:lvl1pPr algn="l"${extra}><a:lnSpc><a:spcPct val="${look.spacing}"/></a:lnSpc><a:buNone/>
-      <a:defRPr sz="${size}" kern="1200">
+      <a:lvl1pPr algn="l"><a:lnSpc><a:spcPct val="${look.spacing}"/></a:lnSpc><a:buNone/>
+      <a:defRPr sz="${Math.max(100, size)}" kern="1200">
       ${ink}${["latin", "ea", "cs"].map((script) => `<a:${script} typeface="+${font}-${{ latin: "lt", ea: "ea", cs: "cs" }[script]}"/>`).join("")}
       </a:defRPr></a:lvl1pPr>
     `;
@@ -158,7 +158,9 @@ export async function writeDeck({ title, lang, slides, media, fonts }) {
     "Text",
     '<p:ph type="body" idx="1"/>',
     prompt("Text"),
-    place(face.x, face.y + face.h + 60, face.w, 960 - face.y - face.h),
+    face.y > 1080 - face.y - face.h
+      ? place(face.x, 60, face.w, face.y - 120)
+      : place(face.x, face.y + face.h + 60, face.w, 960 - face.y - face.h),
   );
   part("ppt/theme/theme1.xml", theme, office("theme"));
   part(
@@ -273,7 +275,7 @@ export async function writeDeck({ title, lang, slides, media, fonts }) {
       </Types>
     `,
   );
-  return zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE", comment: exportMark });
+  return zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE", comment: exportMark + "0".repeat(64) });
 }
 
 const tree = (shapes, background = "") =>
@@ -306,22 +308,23 @@ function slideBody(s, deck) {
   const click = (href) => {
     const to = /^#slide-(\d+)$/.exec(href ?? "")?.[1];
     if (!href) return "";
-    if (!(to > 0 && to <= deck.slides) && !/^(https?:\/\/|mailto:)/i.test(href)) {
+    const url = /^(https?:\/\/|mailto:)/i.test(href) && URL.canParse(href) && new URL(href);
+    if (!(to > 0 && to <= deck.slides) && !url?.pathname) {
       if (!s.notes.some((n) => n.what === "A link with no portable destination"))
         s.notes.push({ what: "A link with no portable destination", how: "Only web, email and slide links are kept", elements: [] });
       return "";
     }
     return to
       ? `<a:hlinkClick r:id="${relate("slide", `slide${+to}.xml`)}" action="ppaction://hlinksldjump"`
-      : `<a:hlinkClick r:id="${relate("hyperlink", href, true)}"`;
+      : `<a:hlinkClick r:id="${relate("hyperlink", url.href.replaceAll(" ", "%20"), true)}"`;
   };
   // Drawn things without a description are marked decorative, so a screen reader passes over them.
-  const identity = (label, item, body = "") => {
+  const identity = (label, item) => {
     const link = click(item.link);
     const alt = item.alt || undefined;
     const decorative = `<adec:decorative ${microsoft("adec", "2017/decorative")} val="1"/>`;
     const extra = alt || item.words ? "" : extension("{C183D7F6-B498-43B3-948B-1728B52AA6E4}", decorative);
-    return `<p:cNvPr${attrs({ id: ++id, name: label, descr: alt })}>${link && `${link}/>`}${extra}</p:cNvPr>${body}`;
+    return `<p:cNvPr${attrs({ id: ++id, name: label, descr: alt })}>${link && `${link}/>`}${extra}</p:cNvPr>`;
   };
   const place = (item, tag = "a:xfrm", inner = "") => {
     let { x, y, w, h } = item;
@@ -461,7 +464,7 @@ function paint(fill, look) {
   return xml`
     <a:gradFill rotWithShape="1"><a:gsLst>
     ${colors.join("")}
-    </a:gsLst><a:lin ang="${Math.round(fill.angle * 60000)}" scaled="0"/></a:gradFill>
+    </a:gsLst><a:lin ang="${angle(fill.angle)}" scaled="0"/></a:gradFill>
   `;
 }
 function lineXml(line, look, tag = "a:ln") {
@@ -487,7 +490,7 @@ function shadowXml(shadow, item, look) {
   };
   const kind = shadow.inner ? "a:innerShdw" : "a:outerShdw";
   if (!shadow.inner) {
-    const grown = (side) => Math.round((1 + (2 * shadow.spread) / side) * 1e5);
+    const grown = (side) => Math.max(0, Math.round((1 + (2 * shadow.spread) / Math.max(1, side)) * 1e5));
     if (shadow.spread) Object.assign(cast, { sx: grown(item.w), sy: grown(item.h) });
     Object.assign(cast, { algn: "ctr", rotWithShape: 0 });
   }
@@ -553,7 +556,7 @@ function seat(text, frame, nameOf) {
     p.over = p.base - (p.leading + p.ascent - p.descent) / 2;
     p.under = p.last + (p.leading - p.ascent + p.descent) / 2;
     if (i && p.base - p.rise < above && sizes.length === 1) {
-      p.rise = p.base - above;
+      p.rise = Math.max(0, p.base - above);
       p.step = p.rise / share;
       p.spacing = p.step / single;
     } // set closer than its own spacing allows
@@ -571,14 +574,16 @@ function seat(text, frame, nameOf) {
   let wide = right - left;
   let wrap = true;
   if (text.paragraphs.some((p) => p.runs.some((run) => run.caps === "small"))) least *= 1.15; // PowerPoint's small capitals are larger than the browser's
-  if (most < least * 1.006) {
-    for (const p of text.paragraphs) p.fixed = true;
+  if (most < least * 1.02) {
+    // When the tolerance is narrower than Office's advances, keep the browser's
+    // breaks. Never freeze a bidi paragraph or split a word at a discretionary wrap.
+    for (const p of text.paragraphs)
+      p.fixed = !p.rtl && !p.runs.some((run) => /(?<! )\u2028/.test(run.text));
     most = Infinity;
-    text.fixed = true;
   }
   if (most === Infinity) {
     if (wide < least * 1.02 + 1) {
-      wrap = false;
+      wrap = text.paragraphs.some((p) => p.fixed === false);
       wide = Math.max(wide, least * 1.02 + 1);
     }
   } else {
@@ -664,7 +669,7 @@ function paragraphs(text, { look, nameOf, click, lang }) {
         const link = text.wholeLink || tag === "a:endParaRPr" ? "" : click(run.link);
         const set = {
           lang: locale(run.lang ?? lang),
-          sz: Math.round(size * 50),
+          sz: Math.max(100, Math.round(size * 50)),
           b: font.bold ? 1 : 0,
           i: font.italic ? 1 : 0,
           u: UNDERLINES[run.underline] ?? "none",
@@ -722,8 +727,11 @@ function tableXml(table, words, fill, look) {
             gridSpan: !c && cell.columns > 1 && cell.columns, rowSpan: !r && cell.rows > 1 && cell.rows,
             hMerge: c > 0 && 1, vMerge: r > 0 && 1,
           },
-          top: !r && cell.top, bottom: (!r || r === cell.rows - 1) && cell.bottom,
-          left: !c && cell.left, right: (!c || c === cell.columns - 1) && cell.right,
+          top: !r && cell.top, bottom: r === cell.rows - 1 && cell.bottom,
+          left: !c && cell.left, right: c === cell.columns - 1 && cell.right,
+          // PowerPoint reads the whole perimeter from the anchor. Never
+          // propagate that perimeter to a seam inside the merged region.
+          anchor: !r && !c && cell,
           x: cell.x, y: cell.y, w: cell.w, h: cell.h,
         };
   const empty = '<a:txBody><a:bodyPr/><a:lstStyle/><a:p><a:endParaRPr sz="100"/></a:p></a:txBody>';
@@ -734,9 +742,18 @@ function tableXml(table, words, fill, look) {
     right: at[row][column + 1]?.left,
   })[side];
   // The heavier of two shared borders wins, as in the browser.
-  const edge = (cell, side) => [cell[side], neighbor(cell, side)].filter(Boolean).sort((a, b) => b.w - a.w)[0];
+  const edge = (cell, side) =>
+    [cell[side] || cell.anchor?.[side], neighbor(cell, side)].filter(Boolean).sort((a, b) => b.w - a.w)[0];
   const cellXml = (row, column) => {
     const cell = at[row][column];
+    const single = cell.text?.paragraphs.length === 1 && cell.text.paragraphs[0].sizes.length === 1;
+    if (single && cell.text.least * 1.05 + 2 > cell.w) {
+      // With no padding left to give up, tighten only the line at risk.
+      const runs = cell.text.paragraphs[0].runs;
+      const length = runs.reduce((n, run) => n + (run.text?.length ?? 0), 0);
+      const by = (cell.text.least * 1.05 + 2 - cell.w) / Math.max(1, length);
+      for (const run of runs) run.spacing -= Math.min(by, run.size * 0.035);
+    }
     const seated = cell.text && words(cell.text, cell);
     // A table cell cannot turn off wrapping. Give a tight single line
     // (particularly italics) a little of its padding before it can reflow.
@@ -748,6 +765,13 @@ function tableXml(table, words, fill, look) {
         inset[first] = clamp(room, 0, inset[first]);
         inset[2 - first] = clamp(room - inset[first], 0, inset[2 - first]);
       }
+    }
+    if (single) {
+      // Office rounds the minimum cell height up before adding margins.
+      const p = cell.text.paragraphs[0];
+      const room = Math.max(0, cell.h - p.step - Math.max(3, p.sizes[0] * 0.08));
+      inset[1] = Math.min(inset[1], room);
+      inset[3] = Math.min(inset[3], room - inset[1]);
     }
     const [l, t, r, b] = inset.map(emu);
     const borders = ["left", "right", "top", "bottom"].map((side) =>
@@ -846,6 +870,7 @@ function palette(slides, nameOf) {
   return {
     scheme,
     names,
+    light,
     dark,
     background: { hex: back, a: 1 },
     titleFace: most(titles)[0] ?? bodyFace,
