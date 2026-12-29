@@ -428,7 +428,8 @@ class NativeProducerIntegrationTests(unittest.TestCase):
         target, report = self.convert("runs", """
           <section class="slide"><p style="width:390px">All fares include
             <b style="display:inline-block;background:navy;color:white">return travel</b> after noon</p>
-            <s style="margin-right:60px">Old</s>New</section>
+            <s style="margin-right:60px">Old</s>New
+            <style>.tick::before{content:"✓";margin-right:22px}</style><p class="tick">Done</p></section>
           <section class="slide" dir="rtl" lang="ar"><p>العام <bdi dir="ltr">$42.3M</bdi> البنك</p>
             <table><tr><td><span dir="ltr">+18.5%</span></td></tr></table></section>
           <section class="slide"><p style="font:60px Arial">North ↗ South ⚠</p>
@@ -438,7 +439,7 @@ class NativeProducerIntegrationTests(unittest.TestCase):
         with zipfile.ZipFile(target) as deck:
             a, b, c = [ET.fromstring(deck.read(f"ppt/slides/slide{i}.xml")) for i in (1, 2, 3)]
         boxes = ["".join(t.text or "" for t in s.findall(".//a:t", ns)) for s in a.findall(".//p:sp", ns)]
-        for label in ("return travel", "after", "noon", "Old", "New"):
+        for label in ("return travel", "after", "noon", "Old", "New", "✓", "Done"):
             self.assertIn(label, boxes)
         self.assertNotIn("\u00a0", "".join(boxes))
         for value in ("$42.3M", "+18.5%"):
@@ -459,22 +460,111 @@ class NativeProducerIntegrationTests(unittest.TestCase):
           for (const [file, text] of [['west','Lódz'], ['east','Łź']])
             fs.writeFileSync(process.argv[2]+'/'+file+'.woff2',
               await subset(fs.readFileSync(process.argv[1]), text, {targetFormat:'woff2'}));"""
-        subprocess.run(["node", "--input-type=module", "-e", make, self.root / "regular.woff2", self.root],
+        source = SKILL / "styles/smooth-operator/fonts/Raleway-wght.ttf"
+        subprocess.run(["node", "--input-type=module", "-e", make, source, self.root],
                        cwd=SKILL, check=True, timeout=30)
         target, report = self.convert("ranges", """
           <section class="slide" style="font-family:Places"><style>
-            @font-face {font-family:Places;src:url(west.woff2);unicode-range:U+0-FF}
-            @font-face {font-family:Places;src:url(east.woff2);unicode-range:U+01??}
-          </style><h1 style="font:inherit">Łódź</h1><table><tr><td>Łódź</td></tr></table></section>""")
+            @font-face {font-family:Places;font-weight:400 700;src:url(west.woff2);unicode-range:U+0-FF}
+            @font-face {font-family:Places;font-weight:400 700;src:url(east.woff2);unicode-range:U+01??}
+          </style><h1 style="font:700 72px Places">Łódź</h1>
+          <table><tr><td>Łódź</td><td>Lodz</td></tr></table></section>""")
         ns = inspection.NS
         with zipfile.ZipFile(target) as deck:
             slide = ET.fromstring(deck.read("ppt/slides/slide1.xml"))
         faces = {f["typeface"] for f in report["fonts"]["embedded"] if not f.get("missingGlyphs")}
         self.assertEqual(len(faces), 2)
-        for box in (".//p:sp", ".//a:tc"):
-            runs = slide.findall(box + "//a:r", ns)
+        self.assertEqual(len(report["fonts"]["embedded"]), 4)
+        by_weight = []
+        for box in (slide.find(".//p:sp", ns), slide.find(".//a:tc", ns)):
+            runs = box.findall(".//a:r", ns)
             self.assertEqual([r.findtext("a:t", namespaces=ns) for r in runs], ["Ł", "ód", "ź"])
-            self.assertEqual({r.find("a:rPr/a:latin", ns).get("typeface") for r in runs}, faces)
+            by_weight.append([r.find("a:rPr/a:latin", ns).get("typeface") for r in runs])
+            self.assertEqual(set(by_weight[-1]), faces)
+        self.assertEqual(*by_weight)
+        self.assertEqual(slide.find(".//a:tc//a:defRPr/a:latin", ns).get("typeface"), by_weight[1][0])
+
+    def test_layout_paint_and_notes_follow_the_visible_objects(self):
+        pages = [
+            """<style>.items::before,.items::after {content:"";display:block;height:4px;background:red}
+              .items p:first-child{font-size:70px}.items p:nth-child(even) b{font-size:52px}
+              .items p:last-child{font-size:60px}</style>
+              <div class="items"><p>North</p><p><b>East</b></p><p>West</p></div>""",
+            """<div style="background-color:navy;color:white;height:200px;
+              background-image:linear-gradient(oklch(70% .1 40 / .3),color-mix(in oklch,red,transparent))">
+              Tonight</div><div style="opacity:.5;background:black;color:white;height:260px">
+              Morning<div style="background:yellow;color:black">Report</div></div>""",
+            """<div style="position:relative;overflow:hidden;width:500px;height:300px">
+              <svg width="800" height="200"><rect width="800" height="200" fill="navy"/></svg>
+              <svg style="position:absolute;left:650px" width="100" height="80"><text y="50">Offstage</text></svg>
+              <div style="position:absolute;width:480px;right:-100px;top:50px;text-align:center;
+              background:gold;transform:rotate(22deg)">Live</div>
+              <div style="position:absolute;bottom:-75px;right:-30px;font-size:180px">79</div></div>""",
+            """<div style="margin:100px;width:400px;height:200px;box-shadow:40px 10px 24px black;
+              transform:skewX(16deg);background:gold">Badge</div>
+              <div style="border:1px solid grey;border-left:20px solid red;border-radius:30px;
+              outline:5px dashed navy;background:white">Notice</div>
+              <table style="border-collapse:collapse"><tr><td style="border-bottom:7px double navy">
+              Total</td></tr></table>""",
+            """<div style="clip-path:polygon(0 0,95% 0,100% 50%,95% 100%,0 100%)">
+              <p style="font-variant-caps:all-small-caps">Marker</p></div>
+              <input type="checkbox" checked><input type="checkbox">
+              <a href="tel:123">Reception</a> or <a href="#other">Rebook</a>
+              <p><ruby>東京<rt>とうきょう</rt></ruby></p>
+              <div style="width:450px;transform:scaleX(-1)">East</div>
+              <div style="width:450px;transform:scaleX(-2)">West</div>""",
+            """<figure data-chart="doughnut"><svg width="420" height="420">
+              <circle r="170" cx="210" cy="210" stroke="crimson" stroke-width="24" fill="none"
+              stroke-dasharray="40 12" stroke-dashoffset="20"/></svg>
+              <table hidden><tr><th>Class</th><th>Qty</th></tr><tr><td>Blue</td><td>5</td></tr>
+                <tr><td>Red</td><td>4</td></tr></table></figure>""",
+            """<pre style="font:30px monospace;overflow:hidden;width:560px">line_01234567890123456789012345678901234567890123456789</pre>
+              <div style="width:430px;box-sizing:border-box;border:30px double gold;background:navy;
+                height:130px"></div>""",
+        ]
+        target, report = self.convert("paint", "".join(f'<section class="slide">{body}</section>' for body in pages))
+        ns = inspection.NS
+        with zipfile.ZipFile(target) as deck:
+            order, layers, crop, edges, _, _, code = [
+                ET.fromstring(deck.read(f"ppt/slides/slide{i}.xml")) for i in range(1, len(pages) + 1)]
+        notes = [s["notes"] for s in report["slides"]]
+        sizes = {r.findtext("a:t", namespaces=ns): r.find("a:rPr", ns).get("sz")
+                 for r in order.findall(".//a:r", ns)}
+        self.assertEqual([sizes[k] for k in ("North", "East", "West")], ["3500", "2600", "3000"])
+        self.assertIsNone(layers.find(".//a:gradFill", ns))
+        self.assertGreaterEqual(len(layers.findall(".//a:blip", ns)), 2)
+        self.assertIn("Report", [t.text for t in layers.findall(".//a:t", ns)])
+        self.assertIn("Live", [t.text for t in crop.findall(".//a:t", ns)])
+        self.assertIn("79", json.dumps(notes[2]))
+        self.assertNotIn("Offstage", "".join(crop.itertext()))
+        for pic in crop.findall(".//p:pic/p:spPr/a:xfrm", ns):
+            for axis, limit in [("x", 560), ("y", 360)]:
+                pos = int(pic.find("a:off", ns).get(axis))
+                size = int(pic.find("a:ext", ns).get("c" + axis))
+                self.assertLessEqual(pos + size, limit * 6350 + 1)
+        self.assertEqual(len(crop.findall(".//p:pic", ns)), 3)
+        self.assertGreater(int(edges.find(".//p:pic/p:spPr/a:xfrm/a:ext", ns).get("cy")), 250 * 6350)
+        self.assertIsNotNone(edges.find(".//p:sp/p:spPr/a:blipFill", ns))
+        self.assertIsNotNone(edges.find(".//p:sp/p:spPr/a:ln[@cmpd='dbl']", ns))
+        self.assertIsNone(edges.find(".//a:tcPr/a:lnB[@cmpd='dbl']", ns))
+        self.assertNotIn("outline-style", json.dumps(notes[3]))
+        self.assertNotIn("matrix", json.dumps(notes[3:]))
+        self.assertNotIn("all-small-caps", json.dumps(notes[4]))
+        self.assertIn("leave a gap", json.dumps(notes[4]))
+        labels = {n["what"]: n["elements"] for n in notes[4]}
+        self.assertEqual(len(labels["Mirrored artwork"]), 2)
+        self.assertEqual(len({v for rows in labels.values() for v in rows if v.startswith("<input")}), 2)
+        links = labels["A link with no portable destination"]
+        for word in ("Reception", "Rebook"):
+            self.assertIn(word, str(links))
+        self.assertEqual(report["slides"][5]["objects"].get("chart"), 1)
+        self.assertNotIn("stroke-dashoffset", json.dumps(notes[5]))
+        self.assertIn("Text cut off by its box", json.dumps(notes[6]))
+        line = next(r for r in code.findall(".//a:r", ns)
+                    if r.findtext("a:t", namespaces=ns).startswith("line_0123456789"))
+        self.assertLess(int(line.find("a:rPr", ns).get("spc", "0")), 0)
+        widths = {int(ext.get("cx")) for ext in code.findall(".//p:sp/p:spPr/a:xfrm/a:ext", ns)}
+        self.assertTrue({430 * 6350, 400 * 6350}.issubset(widths))
 
     def test_lining_figures_in_a_font_with_no_default_script_features(self):
         # Remove the default script's feature list in memory, leaving Latin's

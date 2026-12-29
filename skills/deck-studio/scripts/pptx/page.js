@@ -15,7 +15,7 @@
   let notes;
   let shots;
   let shotCount = 0;
-  let blends, exceptions, clippedText, painted, raster, floats, words;
+  let blends, exceptions, clippedText, painted, raster, floats, words, auditIssues;
   const sourceOf = new WeakMap();
 
   const note = (el, what, how) => {
@@ -26,15 +26,13 @@
   };
   const describe = (el) => {
     const owner = el.dataset?.dsPptxPseudo ? el.parentElement : el;
-    const named = (node) => node.dataset.title || altOf(node) || node.id;
-    const path = owner.currentSrc || owner.getAttribute("href") || owner.getAttribute("xlink:href") || owner.getAttribute("src");
-    let label = owner.textContent.trim().replace(/\s+/g, " ") || altOf(owner) ||
-      (!path?.startsWith("data:") && path?.split(/[?#]/)[0].split("/").pop());
-    for (let up = owner; !label && up && up !== slide.parentElement; up = up.parentElement) label = named(up);
+    const label = altOf(owner) || owner.dataset.title || owner.textContent.trim().replace(/\s+/g, " ");
     const classes = [...owner.classList].map((name) => `.${name}`).join("");
-    const tag = owner.localName + classes + (el === owner ? "" : `::${el.dataset.dsPptxPseudo}`);
-    return `<${tag}>${label ? ` "${label.slice(0, 60)}"` : ""}`;
+    const tag = owner.localName + (owner.id ? `#${owner.id}` : "") + classes + (el === owner ? "" : `::${el.dataset.dsPptxPseudo}`);
+    const index = painted.get(owner)?.ordinal;
+    return `<${tag}>${label ? ` "${label.slice(0, 60)}"` : ""}${index && !owner.id ? ` (${owner.localName} ${index})` : ""}`;
   };
+  const linkOf = (el) => el?.getAttribute("href") ? { href: el.getAttribute("href"), element: describe(el) } : undefined;
 
   // ---------- small readers ----------
 
@@ -106,7 +104,7 @@
     return image;
   }
   function picture(el, area, why, how = "Kept as a picture") {
-    area = cut(area, SLIDE);
+    area = cut(withShadow(el, area), SLIDE);
     if (area.w <= 0 || area.h <= 0) return [];
     if (words.has(el)) {
       exceptions.add(el);
@@ -142,8 +140,8 @@
     const length = Math.abs(r.w * Math.sin(rad)) + Math.abs(r.h * Math.cos(rad));
     const stops = [];
     for (const part of parts) {
-      const at = part.match(/ (-?[\d.]+(?:px|%))/g) ?? [""];
       const css = part.replace(/( -?[\d.]+(px|%))+$/, "");
+      const at = part.slice(css.length).trim().split(/\s+/);
       if (!CSS.supports("color", css) || /currentcolor/i.test(css)) return null;
       const tint = color(css, alpha);
       for (const p of at)
@@ -170,13 +168,9 @@
     if (s.backgroundClip === "text") return null; // the paint of its letters
     if (s.backgroundImage === "none") return color(s.backgroundColor, alpha);
     const layers = split(s.backgroundImage);
-    if (
-      layers.length === 1 &&
-      s.backgroundSize === "auto" &&
-      !(color(s.backgroundColor) && /rgba|transparent/.test(layers[0]))
-    ) {
+    if (layers.length === 1 && s.backgroundSize === "auto") {
       const native = gradient(layers[0], r, alpha);
-      if (native) return native;
+      if (native && (!color(s.backgroundColor) || native.stops.every((stop) => stop.a >= alpha - 0.001))) return native;
     }
     note(el, "A patterned or layered background", "The background is a picture; text stays editable");
     return {
@@ -191,6 +185,16 @@
   function strongest(shadows) {
     const strength = (s) => s.a * (Math.hypot(s.x, s.y) + s.blur * 0.6 + Math.max(0, s.spread));
     return shadows.sort((a, b) => strength(b) - strength(a))[0];
+  }
+  // Layout bounds exclude the shadow. Allow for the box turning or skewing
+  // the offset as well as the blur before cutting the isolated picture.
+  function withShadow(el, r) {
+    const s = getComputedStyle(el);
+    const shadows = shadowsOf(s.boxShadow, 1).filter((shadow) => !shadow.inner);
+    if (!shadows.length) return r;
+    const scale = Math.max(1, r.w / (el.offsetWidth || r.w || 1), r.h / (el.offsetHeight || r.h || 1));
+    const by = Math.ceil(scale * Math.max(...shadows.map((v) => Math.hypot(v.x, v.y) + v.blur * 1.6 + Math.max(0, v.spread))));
+    return { x: r.x - by, y: r.y - by, w: r.w + 2 * by, h: r.h + 2 * by };
   }
   function shadowsOf(css, alpha) {
     if (css === "none") return [];
@@ -231,14 +235,23 @@
   // The fill, border and shadow of one box: usually one shape, plus a line for each side that differs.
   function skin(el, s, r, alpha, clip = SLIDE) {
     const cropped = !inside(r, clip, 0.5);
-    const fill = fillOf(el, s, cut(r, clip), alpha, r);
+    const round = cornersOf(s, r);
+    const sides = ["Top", "Right", "Bottom", "Left"].map((side) => {
+      const w = s[`border${side}Style`] === "none" ? 0 : px(s[`border${side}Width`]);
+      return { w, style: s[`border${side}Style`], color: w ? color(s[`border${side}Color`], alpha) : null };
+    });
+    const seen = sides.filter((side) => side.color);
+    const even = seen.length === 4 && sides.every((side) => key(side) === key(sides[0]));
+    const rim = !even && seen.length && round.some((radius) => radius > 1) &&
+      seen.some((side) => side.style !== "solid" || key(side.color) !== key(seen[0].color));
+    const fill = rim ? shot([el], cut(r, clip), { bare: "border" }) : fillOf(el, s, cut(r, clip), alpha, r);
+    if (rim) note(el, "Different borders meeting at a rounded corner", "The background and border are one picture");
     if (fill) sourceOf.set(fill, el);
     const cast = /^drop-shadow\((.*)\)$/.exec(s.filter)?.[1];
     const effects = shadowsOf(s.boxShadow, alpha);
     const soft = effects.filter((one) => !one.ring);
     const effect = strongest(soft);
     const shadow = fill && (effect ?? (cast && strongest(shadowsOf(`${cast} 0px`, alpha))));
-    const round = cornersOf(s, r);
     const oval = isOval(s) && round.every((radius) => radius >= Math.min(r.w, r.h) / 2 - 0.5);
     // A line around the box, or inside it, that takes no room.
     const ring = (by, line) => {
@@ -254,11 +267,6 @@
     if (soft.length > 1) note(el, "several shadows", "the strongest is kept");
     if (effect && !fill && el.localName !== "img")
       note(el, "shadow of a box without a fill", "left out");
-    const sides = ["Top", "Right", "Bottom", "Left"].map((side) => {
-      const w = s[`border${side}Style`] === "none" ? 0 : px(s[`border${side}Width`]);
-      return { w, style: s[`border${side}Style`], color: w ? color(s[`border${side}Color`], alpha) : null };
-    });
-    const seen = sides.filter((side) => side.color);
     // A zero-size box with transparent neighboring borders is a CSS triangle,
     // not a fat rectangular line (common for arrows in process diagrams).
     if (!fill && seen.length === 1 && near(sides[1].w + sides[3].w, r.w, 0.1) &&
@@ -269,7 +277,6 @@
         ["L", r.x + sides[3].w, r.y + sides[0].w], ["Z"]];
       return [...out, { kind: "shape", ...r, fill: seen[0].color, paths: [path] }];
     }
-    const even = seen.length === 4 && sides.every((side) => key(side) === key(sides[0]));
     // Hard shadows that only spread are lines; each shows where the one before it ends.
     // One inside a box without borders is its border.
     const rings = [true, false].map((inner) => effects.filter((one) => one.ring && one.inner === inner));
@@ -278,11 +285,19 @@
       : inset ? { color: inset, w: Math.min(inset.spread, r.w, r.h) } : undefined;
     const by = line ? line.w / 2 : 0;
     const frame = { x: r.x + by, y: r.y + by, w: r.w - 2 * by, h: r.h - 2 * by };
+    const edge = (fill || line) && geometry(frame, oval ? "ellipse" : round.map((radius) => Math.max(0, radius - by)));
     // A painted background that runs off the slide is pictured as far as it is seen.
     if (fill?.shot && cropped)
       out.push(
         { kind: "shape", ...cut(r, clip), fill, preset: "rect", parts: [el] },
-        ...(line ? [{ kind: "shape", ...frame, line, ...geometry(frame, oval ? "ellipse" : round) }] : []),
+        ...(line ? [{ kind: "shape", ...frame, line, ...edge }] : []),
+      );
+    // The outer half of a compound pen's gap is outside the Office fill.
+    // Once wider than a pixel, paint the full box underneath it.
+    else if (line?.dash === "double" && line.w / 6 > 1 && fill && s.backgroundClip === "border-box")
+      out.push(
+        { kind: "shape", ...r, fill, shadow, ...geometry(r, oval ? "ellipse" : round) },
+        { kind: "shape", ...frame, line, ...edge },
       );
     else if (fill || line)
       out.push({
@@ -292,13 +307,12 @@
         fill,
         line,
         shadow,
-        ...geometry(frame, oval ? "ellipse" : round.map((radius) => Math.max(0, radius - by))),
+        ...edge,
       });
     if (
-      !even &&
+      !rim && !even &&
       seen.length &&
-      round.some((radius) => radius > 1) &&
-      seen.every((side) => side.style === "solid" && key(side.color) === key(seen[0].color))
+      round.some((radius) => radius > 1)
     ) {
       const inner = {
         x: r.x + sides[3].w,
@@ -315,7 +329,7 @@
         fill: seen[0].color,
         paths: [[...roundedPath(r, round), ...roundedPath(inner, less)]],
       });
-    } else if (!even)
+    } else if (!rim && !even)
       sides.forEach((side, i) => {
         if (!side.color) return;
         const h = side.w / 2;
@@ -465,7 +479,7 @@
       caps: s.textTransform === "uppercase" ? "all" : s.fontVariantCaps === "small-caps" ? "small" : undefined,
       direction: s.direction,
       lang: el.closest("[lang]")?.lang || undefined,
-      link: link?.getAttribute("href") || undefined,
+      link: linkOf(link),
       shadow: strongest(shadowsOf(s.textShadow, alpha)),
       stroke: stroke ? { color: color(s.webkitTextStrokeColor, alpha), w: stroke } : undefined,
     };
@@ -484,6 +498,7 @@
       leading: px(s.lineHeight) * scale || m.fontBoundingBoxAscent + m.fontBoundingBoxDescent,
       transform: s.textTransform,
       pre: s.whiteSpaceCollapse,
+      currency: s.direction === "ltr" && /\p{Sc}\p{N}/u.test(el.textContent),
       descent: m.fontBoundingBoxDescent,
       height: m.fontBoundingBoxAscent + m.fontBoundingBoxDescent,
       space: m.width + run.spacing + word,
@@ -502,7 +517,7 @@
   const outOfFlow = (s) => s.position === "absolute" || s.position === "fixed" || s.float !== "none";
   const isInline = (s) => s.display.startsWith("inline") || s.display.startsWith("ruby") || s.display === "contents";
   // PowerPoint has no inline objects. The text on either side gets its own measured position.
-  const margin = (s, side) => isInline(s) && px(s["margin" + side]) > 1;
+  const margin = (s, side) => isInline(s) && px(s[`margin${side}`]) > 1;
   const isAtom = (el, s) =>
     raster.has(el) || el.matches("svg,img,video,canvas,iframe,input,button,select,textarea,math,table,meter,progress") ||
     (s.display !== "inline" &&
@@ -528,7 +543,12 @@
   function trimText(chars, el, s, clip) {
     const middle = (c) => ({ x: (c.left + c.right) / 2, y: c.base - 0.3 * c.t.run.size, w: 0, h: 0 });
     const shown = chars.filter((c) => c.stop || c.boundary || inside(middle(c), clip, 0));
-    if (shown.length === chars.length) return;
+    if (shown.length === chars.length) {
+      if (shown.some((c) => c.node && !inside({ x: c.left, y: c.base - c.t.run.size * 0.7,
+          w: c.right - c.left, h: c.t.run.size * 0.7 }, clip, 1)))
+        note(el, "Partly clipped letters", "PowerPoint draws the letters whole, past the edge");
+      return;
+    }
     note(el, "Text cut off by its box", "PowerPoint keeps whole letters; the last letter can cross the edge");
     if (s.textOverflow === "ellipsis" || !/none|undefined/.test(s.webkitLineClamp)) {
       ink.font = s.font;
@@ -548,6 +568,7 @@
       clippedText.get(c.node).add(c.offset);
     }
     chars.splice(0, chars.length, ...shown);
+    return true;
   }
 
   function textBlock(nodes, el, s, ctx, title) {
@@ -643,7 +664,7 @@
       }
     };
     nodes.forEach(visit);
-    if (ctx.clip && !svg) trimText(chars, el, s, ctx.clip);
+    const clipped = ctx.clip && !svg && trimText(chars, el, s, ctx.clip);
     while (chars.length && (chars.at(-1).stop || chars.at(-1).c === " ")) chars.pop();
     const items = [];
     // A positioned inline drawing still belongs to its own paint layer,
@@ -660,9 +681,10 @@
     // A column break moves the next line back UP the page. Divide the measured
     // characters before finding lines; a paragraph can cross a column boundary.
     const fragments = [];
-    // Office does not isolate a change of direction within a paragraph, even
-    // with an explicit run direction. Break only at actual word boundaries.
-    const separate = (c, prev) => c.boundary || (c.t && prev?.t && c.t.run.direction !== prev.t.run.direction &&
+    // Office does not isolate a currency sign from surrounding RTL text.
+    // Leave ordinary script changes together so spacing can still reflow.
+    const separate = (c, prev) => c.boundary || (c.t && prev?.t && (c.t.currency || prev.t.currency) &&
+      c.t.run.direction !== prev.t.run.direction &&
       (c.gap || c.c === " " || prev.c === " "));
     const splitFlow = chars.some((c, i) => separate(c, chars[i - 1]));
     let start = true;
@@ -807,6 +829,13 @@
           const [lead, ...rest] = own.filter((l) => l.chars.length).map((l) => l.left);
           const edge = rest.length ? Math.min(...rest) : lead;
           const live = runs.filter((run) => run.text?.trim());
+          if (clipped && own.length === 1 && s.whiteSpace === "pre" && first.width > 0) {
+            // A clipped code line can end right at the edge. Reserve one
+            // character of advance for rounding, without dropping a letter.
+            const count = first.chars.length;
+            if (count > 20 && ctx.clip.x + ctx.clip.w - first.right < first.size)
+              for (const run of runs) run.spacing -= Math.min(first.size * 0.02, first.size * 0.65 / count);
+          }
           const bidi = rtl || live.some((run) => run.direction === "rtl" || /[\u0590-\u08ff]/u.test(run.text) ||
             /^(ar|he|fa|ur|ps|yi|dv|syr)(-|$)/i.test(run.lang));
           // A cell containing only a left-to-right isolate keeps the cell's alignment,
@@ -824,10 +853,11 @@
               return sum + ink.measureText(value).width + [...value].length * run.spacing;
             }, 0);
             const limit = Math.min(first.width, ctx.clip ? ctx.clip.x + ctx.clip.w - first.left : Infinity);
-            if (width > limit + 2 && limit > 0) fit = { width, limit, element: describe(el) };
+            if (width > limit + 2 && limit > 0) fit = { width, limit };
           }
           return {
             edge,
+            element: describe(el),
             fit,
             rtl: bidi ? direction === "rtl" : undefined,
             runs: runs.map(({ id, ...run }) => run),
@@ -1845,9 +1875,12 @@
     const caption = el.caption ? walk(el.caption, ctx) : [];
     return [...under, result, ...over, ...caption];
   }
-  function behindOf(el) {
+  function behindOf(el, label = false) {
     for (let up = el.parentElement; up; up = up.parentElement) {
-      const tint = color(getComputedStyle(up).backgroundColor);
+      const style = getComputedStyle(up);
+      const tint = color(style.backgroundColor);
+      if (label && (style.backgroundImage !== "none" || (tint && tint.a < 1)))
+        note(el, "Translucent labels over a layered background", "The editable lettering uses a single background color and may change shade");
       if (tint?.a === 1) return tint;
     }
     return { hex: "FFFFFF", a: 1 };
@@ -1953,6 +1986,7 @@
     return [
       {
         kind: "chart",
+        element: describe(el),
         ...rect,
         type: kind[2],
         stacked: Boolean(kind[1]),
@@ -1999,6 +2033,37 @@
     if (s.display === "contents") return children(el, getComputedStyle(el.parentElement), ctx);
     const r = box(el);
     if (blends.has(el)) return blended(el, ctx);
+    // Clip the painted object in slide coordinates, before straightening a
+    // rotation or dispatching to a drawing, table or text reader. Ordinary
+    // fills, images and text lines have their own editable crop below.
+    let plate;
+    if (ctx.clip) {
+      const bounds = boundsOf(el);
+      // Uniform zoom is already a reversible picture crop. A circular mask
+      // about the centre also commutes with the picture's rotation.
+      const m = new DOMMatrix(s.transform);
+      const centeredCircle = ctx.clip.round.every((v) => near(v * 2, ctx.clip.w) && near(v * 2, ctx.clip.h)) &&
+        near(bounds.x + bounds.w / 2, ctx.clip.x + ctx.clip.w / 2) &&
+        near(bounds.y + bounds.h / 2, ctx.clip.y + ctx.clip.h / 2);
+      const turnedBox = (turned(s) || s.scale !== "none") &&
+        !(el.matches("img") && (centeredCircle || (m.is2D && !m.b && !m.c && s.rotate === "none")));
+      const single = words.has(el) && !el.childElementCount && s.textOverflow !== "ellipsis";
+      if (!inside(bounds, ctx.clip, 0.5) &&
+          (turnedBox || el.matches("svg,table,figure[data-chart]") || el.matches(UNKNOWN) || single)) {
+        const clip = cut(cut(bounds, ctx.clip), SLIDE);
+        if (clip.w <= 0 || clip.h <= 0) {
+          exceptions.add(el);
+          return [];
+        }
+        range.selectNodeContents(el);
+        const q = range.getBoundingClientRect();
+        if (turnedBox && single && skinned(s) && inside({ x: q.left, y: q.top, w: q.width, h: q.height }, ctx.clip, 0)) {
+          plate = { kind: "picture", ...clip, image: shot([el], clip, { bare: "border" }) };
+          note(el, "Rotated background cut by its container", "The background is a picture; its label stays editable");
+          ctx = { ...ctx, clip: undefined };
+        } else return picture(el, clip, "Artwork cut by its container");
+      }
+    }
     if (raster.has(el)) {
       const area = s.webkitBoxReflect !== "none" ? SLIDE : union([r, ...[...el.querySelectorAll("*")].map(box)]);
       return picture(el, area, raster.get(el));
@@ -2022,16 +2087,15 @@
       if (el.textContent.trim()) note(el, what, "left out, so its text stays text");
       else return picture(el, r, what, /blend|backdrop/.test(what) ? "Kept as a picture without the blending" : undefined);
     }
-    const bend = ["transform", "scale", "rotate"].filter((p) => s[p] !== "none").map((p) => `${p}: ${s[p]}`).join("; ");
     const start = shots.length;
     const original = el.getAttribute("style");
     ctx = { ...ctx, alpha };
     const turn = el.localName === "svg" ? null : straighten(el, s);
-    if (turn === "bent") return picture(el, r, bend);
+    if (typeof turn === "string") return picture(el, r, turn);
     if (turn) ctx.turning = true;
     let items;
     try {
-      items = content(el, getComputedStyle(el), ctx);
+      items = plate ? children(el, getComputedStyle(el), ctx) : content(el, getComputedStyle(el), ctx);
     } finally {
       if (el.getAttribute("style") !== original) {
         // Only the shots measured inside this turned box need it level.
@@ -2046,7 +2110,7 @@
         else el.setAttribute("style", original);
       }
     }
-    if (el.localName === "a" && items.length) items = items.map((item) => ({ ...item, link: el.getAttribute("href") }));
+    if (el.localName === "a" && items.length) items = items.map((item) => ({ ...item, link: linkOf(el) }));
     if (turn && items.some((item) => item.kind === "table" || item.kind === "chart"))
       note(el, "A rotated table or chart", "Kept level so it remains editable");
     else if (turn && items.length > 1 && items.some(holdsTitle))
@@ -2055,7 +2119,7 @@
       items = [
         { ...(items.length === 1 ? items[0] : { kind: "group", items, ...union(items), alt: altOf(el) }), turn },
       ];
-    return items;
+    return plate ? [plate, ...items] : items;
   }
 
   // Sets a rotated element level so it can be read, and says how far and around which point to turn it back.
@@ -2072,8 +2136,10 @@
     const [ox, oy] = s.transformOrigin.split(" ").map(px);
     const flat = new DOMMatrix().rotate(-angle).multiply(new DOMMatrix([m.a, m.b, m.c, m.d, 0, 0]));
     const level = () => Object.assign(el.style, { rotate: "none", scale: "none", transform: "none" });
-    if (!m.is2D || Math.abs(flat.c) > 0.002 * Math.abs(flat.a) || flat.a <= 0 || flat.d <= 0 ||
-        !near(flat.a, flat.d, 0.001) || s.rotate.includes(" ")) return "bent";
+    if (!m.is2D || s.rotate.includes(" ")) return "Artwork in perspective or turned in 3D";
+    if (flat.d < 0) return "Mirrored artwork";
+    if (Math.abs(flat.c) > 0.002 * Math.abs(flat.a)) return "Slanted artwork";
+    if (flat.a <= 0 || flat.d <= 0 || !near(flat.a, flat.d, 0.001)) return "Unevenly scaled artwork";
     el.style.setProperty("transition", "none", "important");
     el.style.setProperty("animation", "none", "important");
     if (vertical) {
@@ -2118,7 +2184,7 @@
     const shaped = !cell && cutout(s.clipPath, r);
     if (shaped && (el.childElementCount || !inside(shaped, r) || s.backgroundImage !== "none" || px(s.borderWidth)))
       return picture(el, r, `clip-path: ${s.clipPath}`);
-    const clips = s.overflowX !== "visible" && el !== slide;
+    const clips = (s.overflowX !== "visible" || s.overflowY !== "visible") && el !== slide;
     let own =
       s.visibility === "visible" && !cell && r.w && r.h && s.display !== "contents"
         ? skin(el, s, r, ctx.alpha, ctx.clip && cut(ctx.clip, SLIDE))
@@ -2143,6 +2209,8 @@
     if (clips) {
       const [top, right, bottom, left] = ["Top", "Right", "Bottom", "Left"].map((side) => px(s[`border${side}Width`]));
       const hole = { x: r.x + left, y: r.y + top, w: r.w - left - right, h: r.h - top - bottom };
+      if (s.overflowX === "visible") Object.assign(hole, { x: 0, w: SLIDE.w });
+      if (s.overflowY === "visible") Object.assign(hole, { y: 0, h: SLIDE.h });
       hole.round = cornersOf(s, r).map((radius) => Math.max(0, radius - top));
       const clip = ctx.clip ? cut(ctx.clip, hole) : hole;
       ctx = { ...ctx, clip: { ...clip, round: trimmed(clip, hole, ctx.clip) } };
@@ -2334,7 +2402,7 @@
     text-rendering -webkit-font-smoothing font-synthesis-small-caps font-synthesis-style font-synthesis-weight
     font-optical-sizing font-variant-numeric font-kerning -webkit-text-stroke-color -webkit-text-stroke-width
     -webkit-text-fill-color text-decoration-color text-decoration-style text-shadow text-overflow -webkit-line-clamp
-    text-emphasis-color column-rule-color row-rule-color content counter-reset counter-increment counter-set quotes
+    text-emphasis-color column-rule-color row-rule-color content counter-reset counter-increment counter-set quotes -webkit-box-orient
     list-style-type border-collapse table-layout caption-side -webkit-border-horizontal-spacing -webkit-border-vertical-spacing
     x y cx cy d r rx ry fill fill-opacity fill-rule stroke stroke-opacity stroke-width stroke-linecap stroke-linejoin
     stroke-dasharray vector-effect marker-start marker-mid marker-end text-anchor dominant-baseline
@@ -2351,7 +2419,7 @@
     accounted.add(`corner-${a}-${b}-shape`);
   }
   const accepts = {
-    "outline-style": (v) => v === "solid",
+    "outline-style": (v) => ["solid", "dashed", "dotted", "double"].includes(v),
     "background-clip": (v, s) => split(s.backgroundImage).length > 1 || v === "padding-box" && !px(s.borderWidth) || !color(s.backgroundColor) && s.backgroundImage === "none",
     "background-origin": (_, s) => s.backgroundImage === "none" || split(s.backgroundImage).length > 1,
     "background-attachment": (v) => split(v).every((a) => a === "scroll"),
@@ -2367,8 +2435,7 @@
     "border-image-source": (v) => v === "none",
   };
   for (const side of ["top", "right", "bottom", "left"])
-    accepts[`border-${side}-style`] = (v, s, el) =>
-      ["solid", "dashed", "dotted"].includes(v) || (v === "double" && (el.matches("td,th") || !color(s.backgroundColor)));
+    accepts[`border-${side}-style`] = accepts["outline-style"];
   for (const corner of ["top-left", "top-right", "bottom-left", "bottom-right"])
     accepts[`border-${corner}-radius`] = (v, _, el) => !v.includes(" ") && !el.matches("td,th");
 
@@ -2406,28 +2473,29 @@
       }
       if (!issues.length) return;
       const why = [...new Set(issues)].join("; ");
-      if (words.has(el) || el === slide) note(el, why, "Not reproduced exactly; check the editable text and its surroundings");
-      else {
-        note(el, why, "Kept as a picture");
-        if (!raster.has(el)) raster.set(el, why);
-      }
+      // This is a request, not evidence that an object reached the file.
+      // Pictures report themselves. Check live text only after chart and
+      // picture replacements have claimed their descendants.
+      if (words.has(el) || el === slide) auditIssues.push([el, why]);
+      else if (!raster.has(el)) raster.set(el, why);
     };
+  }
+
+  function boundsOf(el) {
+    const area = box(el);
+    if (!el.matches("svg") || getComputedStyle(el).overflow !== "visible") return area;
+    // Fringes, strokes and other visible ink may be outside the SVG viewport.
+    const { x, y, width, height } = el.getBBox();
+    const m = el.getScreenCTM();
+    const corners = [x, x + width].flatMap((a) => [y, y + height].map((b) => new DOMPoint(a, b).matrixTransform(m)));
+    const margin = getComputedStyle(el).filter === "none" ? 1 : 36;
+    return union([area, ...corners.map((p) => ({ x: p.x - margin, y: p.y - margin, w: 2 * margin, h: 2 * margin }))]);
   }
 
   // Keep the inks together, not a picture of each plate on transparent paper.
   // Leave SVG <use> instances intact: their inherited paints belong to the instance.
   function scanEffects() {
     const layers = new Map();
-    const boundsOf = (el) => {
-      const area = box(el);
-      if (!el.matches("svg") || getComputedStyle(el).overflow !== "visible") return area;
-      // Fringes, strokes and other visible ink may be outside the SVG viewport.
-      const { x, y, width, height } = el.getBBox();
-      const m = el.getScreenCTM();
-      const corners = [x, x + width].flatMap((a) => [y, y + height].map((b) => new DOMPoint(a, b).matrixTransform(m)));
-      const margin = getComputedStyle(el).filter === "none" ? 1 : 36;
-      return union([area, ...corners.map((p) => ({ x: p.x - margin, y: p.y - margin, w: 2 * margin, h: 2 * margin }))]);
-    };
     const audit = cssAudit();
     for (const node of [slide, ...slide.querySelectorAll("*")]) {
       const style = getComputedStyle(node);
@@ -2436,14 +2504,15 @@
       audit(node, style);
       if (node === slide) continue;
       if (style.float !== "none") floats.push(box(node));
-      if (+style.opacity < 1 && node instanceof HTMLElement && node.childElementCount > 1) {
+      if (+style.opacity < 1 && node instanceof HTMLElement && !node.matches(UNKNOWN)) {
         const boxes = [...node.children].map(box);
-        if (boxes.some((a, i) => boxes.slice(i + 1).some((b) => overlaps(a, b))))
-          layers.set(node, { members: [node], area: union([box(node), ...boxes]), isolated: true });
+        if ((skinned(style) && (words.has(node) || boxes.length)) ||
+            boxes.some((a, i) => boxes.slice(i + 1).some((b) => overlaps(a, b))))
+          layers.set(node, { members: [node], area: union([withShadow(node, box(node)), ...boxes]), isolated: true });
       }
       if (node.matches("video,audio")) note(node, `<${node.localName}>`, "does not play in the PowerPoint");
       if (node.matches("legend")) note(node, "A legend on a fieldset", "The border runs above the label instead of through it");
-      if (node.matches("ruby")) note(node, "Ruby annotations", "The readings are inline");
+      if (node.matches("ruby")) note(node, "Ruby annotations", "Readings can move away from their base letters and leave a gap");
       if (node.matches("table table")) note(node, "Nested table", "The inner table is a separate object");
       if (style.animationName !== "none") note(node, "Animation", "Only the final appearance is kept");
       if (style.mixBlendMode === "normal" || node.closest("defs")) continue;
@@ -2489,6 +2558,20 @@
         labels.push(...children(member, getComputedStyle(member), ctx).flatMap(lift));
       }
     }
+    if (isolated && labels.length) {
+      // The label replaces the ink underneath *before* group opacity
+      // applies. Do not mix it into an already faded background a second time.
+      const paper = behindOf(el, true);
+      const a = opacityOf(el);
+      for (const label of labels) for (const p of label.paragraphs ?? []) for (const run of p.runs) {
+        const tint = run.color;
+        if (!tint?.hex || !a) continue;
+        const rgb = (c, i) => parseInt(c.hex.slice(i, i + 2), 16);
+        const hex = [0, 2, 4].map((i) => Math.round(rgb(tint, i) * a + rgb(paper, i) * (1 - a))
+          .toString(16).padStart(2, "0")).join("").toUpperCase();
+        run.color = { hex, a: Math.min(1, tint.a / a) };
+      }
+    }
     const alt = [...new Set(members.map(altOf).filter(Boolean))].join("; ");
     // A masked group composites its own inks in isolation. Blending that
     // picture with the paper again would tint its translucent shadows and
@@ -2514,8 +2597,11 @@
       if (!glyphs?.text) return;
       const style = getComputedStyle(el, `::${kind}`);
       if (style.visibility !== "visible" || !px(style.fontSize) || +style.opacity < 0.004) return;
-      const separate = kind === "marker" || !isInline(style) || outOfFlow(style);
+      const separate = kind === "marker" || !isInline(style) || outOfFlow(style) ||
+        (style.display !== "inline" && skinned(style));
+      if (margin(style, "Left")) pieces.push({ text: " " });
       (outOfFlow(style) ? floating : pieces).push({ el, glyphs, separate });
+      if (margin(style, "Right")) pieces.push({ text: " " });
     };
     const visit = (node) => {
       if (node.nodeType === Node.TEXT_NODE) {
@@ -2556,9 +2642,7 @@
       for (let p = el; p && !words.has(p); p = p.parentElement) words.add(p);
     }
     return () => pieces.map(({ el, node, text, glyphs, separate }) => {
-      for (let p = el; p; p = p.parentElement) {
-        if (exceptions.has(p) && !(p.matches("figure[data-chart]") && el.closest("figcaption"))) return " ";
-      }
+      if (replaced(el)) return " ";
       if (glyphs) {
         if (glyphs.auto || exceptions.has(glyphs.stand)) return " ";
         node = glyphs.stand?.firstChild;
@@ -2570,6 +2654,12 @@
     }).join("");
   }
 
+  function replaced(el) {
+    for (let p = el; p; p = p.parentElement)
+      if (exceptions.has(p) && !(p.matches("figure[data-chart]") && el.closest("figcaption"))) return true;
+    return false;
+  }
+
   // ---------- the slide ----------
 
   function prepare() {
@@ -2579,7 +2669,9 @@
         "beforeend",
         "<style id=ds-pptx-stand-ins>[data-ds-pptx-before]::before, [data-ds-pptx-after]::after { content: none !important }</style>",
       );
-    for (const el of [slide, ...slide.querySelectorAll("*")]) {
+    const originals = [slide, ...slide.querySelectorAll("*")];
+    const pending = [];
+    for (const el of originals) {
       if (el.closest("svg") || el.matches("br,img,video,canvas,iframe,input")) continue;
       for (const which of ["before", "after"]) {
         const s = getComputedStyle(el, `::${which}`);
@@ -2598,9 +2690,24 @@
         stand.textContent = text;
         if (stand.firstChild && row) painted.set(stand.firstChild, row);
         stand.style.content = "normal";
+        pending.push({ el, which, stand });
+      }
+    }
+    if (pending.length) {
+      // Stand-ins count as children to selectors like :first-child, nth-child
+      // and :has(). Restore only changed declarations, not resolved layout
+      // sizes: a flex item with width:auto must still be free to flex.
+      const computed = (el) => new Map([...el.computedStyleMap()].map(([k, values]) => [k, values.join(", ")]));
+      const before = originals.map(computed);
+      for (const { el, which, stand } of pending) {
         el.setAttribute(`data-ds-pptx-${which}`, "");
         which === "before" ? el.prepend(stand) : el.append(stand);
       }
+      const after = originals.map(computed);
+      originals.forEach((el, i) => {
+        for (const [k, value] of before[i])
+          if (value !== after[i].get(k)) el.style.setProperty(k, value, "important");
+      });
     }
     // Do not unpack instances whose inherited paints are about to be composited.
     const intact = new Set([...slide.querySelectorAll("svg")].filter((svg) =>
@@ -2642,13 +2749,19 @@
     slide = document.querySelectorAll(".slide")[index];
     painted = new WeakMap();
     const walker = document.createTreeWalker(slide, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+    const counts = new Map();
     let at = 0;
     for (let node = slide; node; node = walker.nextNode()) {
       const row = snapshot[at++];
       if (row?.name !== node.nodeName) return { error: "layout_changed_during_measurement" };
+      if (node !== slide && node.localName) {
+        row.ordinal = (counts.get(node.localName) ?? 0) + 1;
+        counts.set(node.localName, row.ordinal);
+      }
       painted.set(node, row);
     }
     notes = [];
+    auditIssues = [];
     shots = [];
     exceptions = new Set();
     clippedText = new WeakMap();
@@ -2663,6 +2776,9 @@
       .find((el) => el.checkVisibility({ visibilityProperty: true }) && box(el).w > 1);
     const s = getComputedStyle(slide);
     const r = box(slide);
+    const viewport = slide.closest(".deck-viewport");
+    if (viewport && !inside(r, box(viewport)) && getComputedStyle(viewport).overflow !== "visible")
+      note(viewport, "The browser viewport cuts off the slide", "PowerPoint shows the full slide; check styles on the deck wrapper");
     const ctx = { alpha: 1, title: heading };
     let background = fillOf(slide, s, r, 1) ??
       color(getComputedStyle(slide.parentElement).backgroundColor) ?? { hex: "FFFFFF", a: 1 };
@@ -2712,6 +2828,8 @@
       }
     }
     items = attach(items);
+    for (const [el, why] of auditIssues)
+      if (!replaced(el)) note(el, why, "Not reproduced exactly; check the editable text and its surroundings");
     if (buriedText(items)) return { error: "editable_text_behind_opaque_shape" };
     const strip = (item) => {
       delete item.parts;

@@ -304,13 +304,15 @@ function slideBody(s, deck) {
     counts[kind] = (counts[kind] ?? 0) + 1;
     return `${kind} ${counts[kind]}`;
   };
-  const click = (href) => {
+  const click = ({ href, element } = {}) => {
     const to = /^#slide-(\d+)$/.exec(href ?? "")?.[1];
     if (!href) return "";
     const url = /^(https?:\/\/|mailto:)/i.test(href) && URL.canParse(href) && new URL(href);
     if (!(to > 0 && to <= deck.slides) && !url?.pathname) {
-      if (!s.notes.some((n) => n.what === "A link with no portable destination"))
-        s.notes.push({ what: "A link with no portable destination", how: "Only web, email and slide links are kept", elements: [] });
+      const what = "A link with no portable destination";
+      const prior = s.notes.find((n) => n.what === what);
+      if (!prior) s.notes.push({ what, how: "Only web, email and slide links are kept", elements: [element] });
+      else if (!prior.elements.includes(element)) prior.elements.push(element);
       return "";
     }
     return to
@@ -390,14 +392,17 @@ function slideBody(s, deck) {
         <c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" r:id="${deck.chart(item)}"/>
         </a:graphicData></a:graphic></p:graphicFrame>
       `;
-    if (item.kind === "table")
+    if (item.kind === "table") {
+      const rules = new Map();
       return xml`
         <p:graphicFrame><p:nvGraphicFramePr>${identity(name("Table"), { ...item, words: true })}
         <p:cNvGraphicFramePr><a:graphicFrameLocks noGrp="1"/></p:cNvGraphicFramePr><p:nvPr/>
         </p:nvGraphicFramePr>${place(item, "p:xfrm")}<a:graphic>
         <a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table">
-        ${tableXml(item, words, fill, look)}</a:graphicData></a:graphic></p:graphicFrame>
+        ${tableXml(item, words, fill, look, rules)}</a:graphicData></a:graphic></p:graphicFrame>
+        ${[...rules.values()].map(write).join("")}
       `;
+    }
     const text = item.kind === "text" ? item : item.text;
     const seated = text && words(text, item.kind === "text" ? null : inner(item));
     if (seated && !seated.fits)
@@ -647,10 +652,10 @@ function bulletXml(bullet, look) {
 }
 
 function paragraphs(text, { look, nameOf, click, lang }, cell) {
-  const links = new Set(
-    text.paragraphs.flatMap((p) => p.runs.filter((run) => run.text?.trim()).map((run) => run.link)),
+  const links = new Map(
+    text.paragraphs.flatMap((p) => p.runs.filter((run) => run.text?.trim()).map((run) => [run.link?.element, run.link])),
   );
-  if (!cell && links.size === 1 && !links.has(undefined)) [text.wholeLink] = links; // a box that is one link stays the color it was
+  if (!cell && links.size === 1 && !links.has(undefined)) [text.wholeLink] = links.values(); // a box that is one link stays the color it was
   return text.paragraphs
     .map((p) => {
       const mark = p.bullet ? bulletXml(p.bullet, look) : "<a:buNone/>";
@@ -658,7 +663,7 @@ function paragraphs(text, { look, nameOf, click, lang }, cell) {
         const font = nameOf(run.font);
         const raised = run.rise !== undefined;
         const size = raised ? Math.min(run.size * 1.5, Math.max(...p.sizes)) : run.size; // shown at two thirds, but lines are spaced by the full size
-        const link = text.wholeLink || tag === "a:endParaRPr" ? "" : click(run.link);
+        const link = text.wholeLink || tag !== "a:rPr" ? "" : click(run.link);
         // Office uses the proofing language even for signs with no strong direction.
         // An explicit rtl="0" alone still reverses percentages in an Arabic paragraph.
         const ltr = p.rtl !== undefined && run.direction === "ltr" && !/[\u0590-\u08ff]/u.test(run.text);
@@ -707,17 +712,20 @@ function paragraphs(text, { look, nameOf, click, lang }, cell) {
               : say(run, run.text.replaceAll("\u2028", "")),
         )
         .join("");
+      // Office can otherwise fall back to the table theme for the first
+      // cell even when all runs name their embedded subset.
+      const base = cell && p.splitFont ? style(p.runs[0], "a:defRPr") : "";
       return xml`
         <a:p><a:pPr${attrs({ marL: emu(p.left), indent: emu(p.indent ?? 0), algn: p.align, rtl: p.rtl === undefined ? undefined : +p.rtl })}>
         <a:lnSpc><a:spcPct val="${Math.round(p.spacing * 1e5)}"/></a:lnSpc><a:spcBef>
-        <a:spcPts val="${Math.round(p.before * 50)}"/></a:spcBef>${mark}</a:pPr>
+        <a:spcPts val="${Math.round(p.before * 50)}"/></a:spcBef>${mark}${base}</a:pPr>
         ${runs}${style(p.runs.at(-1), "a:endParaRPr")}</a:p>
       `;
     })
     .join("");
 }
 
-function tableXml(table, words, fill, look) {
+function tableXml(table, words, fill, look, rules) {
   // A merged cell still has a physical cell in every row and column. Office
   // paints each segment of the perimeter from the cell it actually touches.
   const at = table.rows.map(() => []);
@@ -793,9 +801,25 @@ function tableXml(table, words, fill, look) {
       inset[3] = Math.min(inset[3], room - inset[1]);
     }
     const [l, t, r, b] = inset.map(emu);
-    const borders = ["left", "right", "top", "bottom"].map((side) =>
-      lineXml(edge(cell, side), look, `a:ln${side[0].toUpperCase()}`),
-    );
+    const borders = ["left", "right", "top", "bottom"].map((side) => {
+      const line = edge(cell, side);
+      const tag = `a:ln${side[0].toUpperCase()}`;
+      if (line?.dash !== "double") return lineXml(line, look, tag);
+      // Office ignores compound pens on table edges. Draw the winning
+      // border once per physical segment, including across merged cells.
+      if (cell[side] || neighbor(cell, side)?.dash === "double") {
+        const horizontal = side === "top" || side === "bottom";
+        const i = row + (side === "bottom");
+        const j = column + (side === "right");
+        rules.set(`${i}:${j}:${horizontal}`, {
+          kind: "shape", preset: "line", line,
+          x: table.columns.slice(0, j).reduce((a, b) => a + b, table.x),
+          y: table.rows.slice(0, i).reduce((a, b) => a + b, table.y),
+          w: horizontal ? table.columns[column] : 0, h: horizontal ? 0 : table.rows[row],
+        });
+      }
+      return lineXml(null, look, tag);
+    });
     return xml`
       <a:tc${attrs(cell.spans)}>
       ${seated ? `<a:txBody><a:bodyPr/><a:lstStyle/>${seated.xml}</a:txBody>` : empty}

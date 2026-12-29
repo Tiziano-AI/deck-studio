@@ -269,7 +269,7 @@ async function takeShot(page, cdp, { id, area, bare, solid, blend, scale, level 
   const it = `[data-ds-pptx-shot~="${id}"]`;
   const clear =
     "color: transparent !important; -webkit-text-fill-color: transparent !important; text-shadow: none !important";
-  const plain = "border-color: transparent !important; box-shadow: none !important";
+  const plain = `${bare === "border" ? "" : "border-color: transparent !important;"} box-shadow: none !important`;
   // A universal visibility rule also matches inside SVG <use> shadow trees.
   // Hide siblings instead when printing an intact drawing on its paper.
   const content = blend ? `
@@ -289,7 +289,7 @@ async function takeShot(page, cdp, { id, area, bare, solid, blend, scale, level 
     svg:has(image${it}) { visibility: visible !important; }
     /* never drawn themselves, but used by what is */
     :is(defs, pattern, clipPath, mask, marker, symbol) * { visibility: visible !important; }
-    ${bare ? `${it} { ${clear}; ${plain}; }` : ""}
+    ${bare ? `${it} { ${bare === "border" ? "-webkit-text-fill-color:transparent!important;text-shadow:none!important" : clear}; ${plain}; }` : ""}
   `;
   const style = await page.addStyleTag({ content: content + level });
   const clip = { x: area.x, y: area.y, width: Math.max(1, area.w), height: Math.max(1, area.h), scale };
@@ -467,6 +467,7 @@ function instanceOf(face, { weight, width, axes, optical, italic }) {
 async function chooseFonts({ faces, drawn, slides }) {
   const names = new Map();
   const embedded = new Map();
+  const familyRanges = new Map();
   const missing = new Map();
   // A CSS face may be several files with disjoint unicode-ranges. Keep the
   // original outlines and licensing of each file, not just the largest one.
@@ -501,20 +502,18 @@ async function chooseFonts({ faces, drawn, slides }) {
   }
   const along = ({ features }) => features ? "; the deck's alternate glyphs need it too" : "";
   for (const { key, used, font, face } of asked) {
-    if (!face?.font) {
-      const typeface = used.familyName.startsWith(".") || used.familyName === "System Font" ? "Arial" : used.familyName;
+    if (!face?.font || (!face.font.embeddable && used.familyName.startsWith("."))) {
+      const system = used.familyName.startsWith(".") || used.familyName === "System Font";
+      const typeface = system ? (/mono/i.test(used.familyName) ? "Courier New" : "Arial") : used.familyName;
       const earlier = missing.get(typeface);
       missing.set(
         typeface,
-        used.isCustomFont
-          ? "the deck's font file could not be read"
-          : typeface === used.familyName
-            ? "a font of this computer, not supplied by the deck"
-            : "the system interface font, which PowerPoint cannot name; Arial stands in",
+        system ? `the system interface font, which PowerPoint cannot name; ${typeface} stands in`
+          : used.isCustomFont ? "the deck's font file could not be read" : "a font of this computer, not supplied by the deck",
       );
       if (earlier && !along(font)) missing.set(typeface, earlier);
       else missing.set(typeface, missing.get(typeface) + along(font));
-      names.set(key, { typeface, bold: font.weight >= 600, italic: font.italic, substitute: used.familyName !== typeface });
+      names.set(key, { typeface, bold: font.weight >= 600, italic: font.italic, substitute: system && typeface === "Arial" });
       continue;
     }
     const one = instanceOf(face, font);
@@ -530,11 +529,15 @@ async function chooseFonts({ faces, drawn, slides }) {
     // Two files can claim one name, as when a family is split by script or set with two kinds of figures; the second gets its own.
     for (let n = 2; ; n++) {
       const other = embedded.get(`${typeface}|${slot}`);
-      if (!other || (other.face === face && other.variant === variant)) break;
+      // Regular and bold must cover the same range even when the most
+      // frequently used letters differ between the two weights.
+      if ((!familyRanges.has(typeface) || familyRanges.get(typeface) === face.range) &&
+          (!other || (other.face === face && other.variant === variant))) break;
       const suffix = ` ${n}`;
       typeface = family.slice(0, 31 - suffix.length) + suffix;
     }
     if (face.font.embeddable) {
+      familyRanges.set(typeface, face.range);
       if (!embedded.has(`${typeface}|${slot}`))
         embedded.set(`${typeface}|${slot}`, {
           typeface,
@@ -565,18 +568,22 @@ async function chooseFonts({ faces, drawn, slides }) {
   }
   const symbol = { families: "Segoe UI Symbol" };
   const clusters = new Intl.Segmenter(undefined, { granularity: "grapheme" });
-  function split(run) {
+  function split(run, slide, p) {
     const key = JSON.stringify(run.font);
     const route = parts.get(key);
     // Office can turn plain text arrows and warnings into colored emoji.
     // Leave emoji clusters, colour selectors and supplied glyphs intact.
     const symbols = names.get(key)?.typeface === "Arial" && /\p{Extended_Pictographic}/u.test(run.text);
     if (run.stop || !(route || symbols)) return [run];
+    if (route) p.splitFont = true;
     const out = [];
     for (const { segment } of clusters.segment(run.text)) {
       const font = symbols && /^[\u2000-\u2bff]\ufe0e?$/u.test(segment) && /\p{Emoji}/u.test(segment) &&
         (!/\p{Emoji_Presentation}/u.test(segment) || segment.endsWith("\ufe0e"))
         ? symbol : route?.get(segment.codePointAt(0)) ?? run.font;
+      if (route && [...segment].some((c) => (route.get(c.codePointAt(0)) ?? run.font) !== font))
+        addNote(slide.notes, p.element, "One character spans font files",
+          "Kept together in the base letter’s font; a combining mark may change or disappear");
       if (font === symbol) {
         names.set(JSON.stringify(symbol), { typeface: symbol.families });
         missing.set(symbol.families, "Keeps text symbols monochrome; without it PowerPoint may show colored emoji");
@@ -590,6 +597,13 @@ async function chooseFonts({ faces, drawn, slides }) {
     const visit = (item) => {
       item.items?.forEach(visit);
       item.cells?.forEach(visit);
+      if (item.kind === "chart") {
+        const route = parts.get(JSON.stringify(item.run.font));
+        if (route && [...item.categories, ...item.series.map((s) => s.name)].some((word) =>
+          [...word].some((c) => route.has(c.codePointAt(0)))))
+          addNote(slide.notes, item.element, "Chart labels span font files",
+            "The chart uses one typeface; PowerPoint may substitute letters from the other files");
+      }
       const text = item.kind === "text" ? item : item.text;
       for (const p of text?.paragraphs ?? []) {
         const fit = p.fit;
@@ -598,10 +612,10 @@ async function chooseFonts({ faces, drawn, slides }) {
           const by = (fit.width - fit.limit) / Math.max(1, count - 1);
           for (const r of p.runs) r.spacing -= Math.min(by, r.size * 0.06);
           if (by > p.sizes[0] * 0.06 || fit.width > Math.max(text.sides.right - text.sides.left, fit.limit) + 2)
-            addNote(slide.notes, fit.element, "Arial is wider than the system font",
+            addNote(slide.notes, p.element, "Arial is wider than the system font",
               "Letter spacing tightened; check for overlap with neighboring text");
         }
-        p.runs = p.runs.flatMap(split);
+        p.runs = p.runs.flatMap((run) => split(run, slide, p));
       }
     };
     slide.items.forEach(visit);

@@ -24,6 +24,12 @@ convert again. Expect that for text along a curve, masks, blended colors and
 filters, several shadows on one thing, a gradient inside letters, vertical writing
 and moving parts, of which only the last state remains.
 
+A number after an element, such as `(input 3)`, counts that kind of element on
+the slide in HTML order. Check prices, signs and punctuation where reading
+directions meet, and the space between labels where another font stands in.
+Double rules on a table are separate lines. If you move or resize the table in
+PowerPoint, move the lines with it.
+
 ## Charts
 
 A drawn chart stays a drawing, so that it matches the browser. When the person
@@ -79,8 +85,9 @@ opened it in PowerPoint.
 
 The file carries fonts with TrueType outlines supplied by the deck if their license allows
 editing with them. It names them `DS …`, so that PowerPoint doesn't take another
-version from the computer. PowerPoint for Mac uses them; nobody has tried
-PowerPoint for Windows yet.
+version from the computer. If a family comes in files for different ranges of
+letters, one word can use several numbered faces of that family. PowerPoint for
+Mac uses them; nobody has tried PowerPoint for Windows yet.
 
 `fonts.notEmbedded` in the report names every typeface the file needs and doesn't
 carry whole, with the reason. Tell the person. Without them PowerPoint substitutes
