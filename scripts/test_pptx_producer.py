@@ -418,6 +418,31 @@ class NativeProducerIntegrationTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         return target, json.loads(result.stdout)
 
+    def test_lining_figures_in_a_font_with_no_default_script_features(self):
+        # Remove the default script's feature list in memory, leaving Latin's
+        # intact. The reference is a digit shaped *in a Latin word*.
+        probe = """import {openFont, embedFont} from './scripts/pptx/fonts.mjs';
+          import * as hb from 'harfbuzzjs'; import fs from 'node:fs';
+          const source = await openFont(fs.readFileSync(process.argv[1]));
+          const face = bytes => new hb.Font(new hb.Face(new hb.Blob(bytes)));
+          const font = face(source.sfnt);
+          const g = Buffer.from(font.face.referenceTable('GSUB'));
+          const start = g.readUInt16BE(4);
+          const script = start + g.readUInt16BE(g.indexOf('DFLT') + 4);
+          source.sfnt.writeUInt16BE(0, source.sfnt.indexOf(g) + script + g.readUInt16BE(script) + 4);
+          const shape = text => {
+            const b = new hb.Buffer(); b.addText(text); b.guessSegmentProperties();
+            hb.shape(face(source.sfnt), b, [hb.Feature.fromString('lnum')]);
+            return b.getGlyphInfosAndPositions().at(-1).codepoint;
+          };
+          const eot = await embedFont(source, {}, 'Lining', {kern:true, language:'en', features:'lnum'});
+          const embedded = face(eot.subarray(-eot.readUInt32LE(4)));
+          console.log(JSON.stringify([shape('1'), shape('A1'), embedded.glyph(49)]));"""
+        plain, lining, actual = json.loads(subprocess.check_output(
+            ["node", "--input-type=module", "-e", probe, self.root / "regular.woff2"], cwd=SKILL, timeout=30))
+        self.assertNotEqual(plain, lining)
+        self.assertEqual(lining, actual)
+
     def test_small_pages_use_the_painted_text_and_only_unambiguous_chart_data(self):
         def plot(a, b):
             return f"""<figure data-chart="column" style="width:650px;height:340px">
@@ -477,6 +502,60 @@ class NativeProducerIntegrationTests(unittest.TestCase):
                 <tr><td>Back</td><td>Desk</td></tr></table>""", ["Front", "Key"]),
             ("""<img src="strip.webp" style="position:absolute;left:-100px;width:200px;height:200px;object-fit:cover">
                 <img src="strip.webp" style="width:300px;height:180px;object-fit:cover;object-position:right">""", []),
+            ("""<p style="font-variant-numeric:lining-nums">14678</p><p style="font-kerning:none">Stop</p>
+                <p style="font-size:100px;transform:rotate(-5deg) scaleX(1.3)">Wide</p>
+                <p style="font-size:100px;transform:scaleX(.65)">Tight</p><p>AV</p>""", ["14678", "Stop", "Wide", "Tight"]),
+            # Enlarging the final row of an opaque photograph must not fade to white.
+            ("""<svg style="position:absolute;left:1020px;top:332px;display:block"
+                       width="201" height="564" viewBox="0 0 201 564">
+                <svg width="201" height="564" viewBox="0 999 1000 1" preserveAspectRatio="none">
+                  <image id="edge" width="1000" height="1000" preserveAspectRatio="none"/></svg>
+                <path d="M0 10H201" stroke="white"/></svg>
+                <script>{
+                  const image = document.createElement('canvas');
+                  image.width = 975; image.height = 1300;
+                  const ctx = image.getContext('2d');
+                  ctx.fillRect(0, 0, image.width, image.height);
+                  document.getElementById('edge').setAttribute('href', image.toDataURL('image/jpeg'));
+                }</script>""", []),
+            ("""<svg width="720" height="400"><defs><linearGradient id="turned">
+                <stop stop-color="red"/><stop offset="1" stop-color="blue"/></linearGradient></defs>
+                <g transform="rotate(19 160 160)"><path d="M60 60h200v160H60Z" fill="url(#turned)"/></g>
+                <path d="M310 10L390 240L290 80H460L270 250Z" fill="blue"/>
+                <path d="M500 20L600 60L640 100L520 150Z" fill="red"/></svg>""", []),
+            ("""<table style="table-layout:fixed;width:336px;border-spacing:0">
+                <tr><td style="padding:0 0 0 30px">A</td></tr>
+                <tr><td style="padding:0 0 0 30px"><span style="font:40px monospace">ABCDEFGHIJKL</span></td></tr>
+                </table>
+                <table style="table-layout:fixed;width:616px;border-collapse:collapse;font:40px monospace">
+                  <thead style="border-bottom:5px solid">
+                    <tr><td style="text-align:right;padding:0 16px 0 0">Header<br>One two four</td><td>Item</td></tr>
+                  </thead><tbody><tr><td rowspan="2">Group</td><td>First</td></tr><tr><td>Second</td></tr>
+                    <tr><td style="border-top:6px solid">Next</td>
+                      <td style="text-align:right;padding-right:40px;white-space:nowrap">No more room</td>
+                    </tr></tbody>
+                </table>""", ["ABCDEFGHIJKL", "One two four", "Group", "Next"]),
+            ("""<style>#s16 {background:white}</style>
+                <p style="position:absolute;left:60px;top:60px;margin:0">Shadow</p>
+                <svg style="position:absolute;left:60px;top:60px" width="300" height="120">
+                  <defs><mask id="cut"><rect width="300" height="120" fill="white"/></mask></defs>
+                  <rect fill="black" opacity=".6" width="300" height="120"/>
+                  <g mask="url(#cut)"><rect style="mix-blend-mode:hard-light" fill="red" width="40" height="40"/></g>
+                </svg>""", ["Shadow"]),
+            ("""<div style="width:200px;height:120px;background:white;
+                box-shadow:0 0 0 8px navy,0 0 0 11px red,0 0 45px orange"></div>
+                <div style="width:200px;height:120px;background:#ffe00020;box-shadow:0 0 0 5px navy"></div>""", []),
+            ("""<p style="paint-order:stroke fill;-webkit-text-stroke:18px navy;
+                font-size:96px;color:gold">Verse</p>""", ["Verse"]),
+            # White multiply ink can be opaque in isolation but must not hide a title.
+            ("""<style>#s19 {background:white}</style>
+                <p style="position:absolute;left:60px;top:60px;margin:0">Title</p>
+                <svg style="position:absolute;left:60px;top:60px" width="300" height="120">
+                  <g style="mix-blend-mode:multiply">
+                    <rect fill="white" width="300" height="120"/>
+                    <rect fill="#80a0ff" width="300" height="80"/>
+                  </g>
+                </svg>""", ["Title"]),
         ]
         # 8 × 4 opaque WebP. Two different crops should share one original-size picture.
         (self.root / "strip.webp").write_bytes(base64.b64decode("UklGRhwAAABXRUJQVlA4TA8AAAAvB8AAAAcQ0f/+ByKi/wEA"))
@@ -506,7 +585,7 @@ class NativeProducerIntegrationTests(unittest.TestCase):
                 self.assertIsNotNone(merged[cell].find(f"a:{side}/a:noFill", ns))
             self.assertIsNone(slides[3].find(".//a:br", ns))
             face = slides[4].find(".//a:latin", ns).get("typeface")
-            self.assertTrue(face.startswith("Raleway") and "Narrow" not in face, face)
+            self.assertTrue("Raleway" in face and "Narrow" not in face, face)
             self.assertIn(face, [f["typeface"] for f in report["fonts"]["embedded"]])
             drawing = "".join(slides[5].find("p:cSld/p:spTree", ns).itertext())
             self.assertLess(drawing.index("Paper"), drawing.index("Ink"))
@@ -533,6 +612,96 @@ class NativeProducerIntegrationTests(unittest.TestCase):
             crops = slides[10].findall(".//a:srcRect", ns)
             self.assertEqual(len(crops), 2)
             self.assertNotEqual(crops[0].attrib, crops[1].attrib)
+            faces = {r.find("a:t", ns).text: r.find("a:rPr/a:latin", ns).get("typeface")
+                     for r in slides[11].findall(".//a:r", ns) if r.find("a:rPr/a:latin", ns) is not None}
+            with self.subTest(case="custom names"):
+                for word in ["14678", "Stop"]:
+                    self.assertFalse(faces[word].startswith("Raleway"), faces)
+            with self.subTest(case="kerning"):
+                # The supplied Raleway has a negative AV pair in GPOS only.
+                # Check the final glyph IDs and the classic pair, not just
+                # the presence of a kern attribute on the paragraph.
+                pair = """import * as hb from 'harfbuzzjs'; import fs from 'node:fs';
+                  const eot = fs.readFileSync(0);
+                  const f = new hb.Font(new hb.Face(new hb.Blob(eot.subarray(-eot.readUInt32LE(4)))));
+                  if (f.face.getName(1,'en') === process.argv[1]) {
+                    const k = Buffer.from(f.face.referenceTable('kern') ?? []);
+                    for (let i=18; i+6<=k.length; i+=6)
+                      if (k.readUInt16BE(i) === f.glyph(65) && k.readUInt16BE(i+2) === f.glyph(86))
+                        console.log(k.readInt16BE(i+4));
+                  }"""
+                amounts = [subprocess.check_output(["node", "--input-type=module", "-e", pair, faces["AV"]],
+                                                   cwd=SKILL, input=deck.read(n), timeout=30)
+                           for n in deck.namelist() if n.endswith(".fntdata")]
+                self.assertTrue(any(int(x) < 0 for x in amounts if x))
+            with self.subTest(case="stretch"):
+                warped = [n for n in slides[11].findall(".//p:txBody", ns)
+                          if n.find("a:bodyPr/a:prstTxWarp[@prst='textPlain']", ns) is not None]
+                self.assertEqual(["".join(n.itertext()) for n in warped], ["Wide", "Tight"])
+                self.assertEqual([n.find(".//a:rPr", ns).get("sz") for n in warped], ["5000", "5000"])
+
+            # Sample the stored artwork, not just its position in the file.
+            images = []
+            for number in (13, 16, 19):
+                rels = ET.fromstring(deck.read(f"ppt/slides/_rels/slide{number}.xml.rels"))
+                strip = next(r.get("Target") for r in rels if r.get("Type").endswith("/image"))
+                images.append(base64.b64encode(deck.read("ppt/" + strip.removeprefix("../"))).decode())
+            sample = """import {launchBrowser} from './scripts/browser_runtime.mjs';
+              import fs from 'node:fs'; await using browser = await launchBrowser();
+              const page = await browser.newPage();
+              const pixels = await page.evaluate(images => Promise.all(images.map(async data => {
+                const pic = await createImageBitmap(new Blob([Uint8Array.fromBase64(data)]));
+                const ctx = new OffscreenCanvas(2, 2).getContext('2d');
+                ctx.drawImage(pic, -pic.width/2, 2-pic.height);
+                const edge = [...ctx.getImageData(0, 0, 1, 1).data];
+                ctx.fillStyle = 'white'; ctx.fillRect(0, 0, 2, 2);
+                ctx.drawImage(pic, -pic.width/2, -pic.height/2);
+                return [edge, [...ctx.getImageData(0, 0, 1, 1).data]];
+              })), JSON.parse(fs.readFileSync(0,'utf8'))); console.log(JSON.stringify(pixels));"""
+            (edge, _), (shadow, _), (blank, ink) = json.loads(subprocess.check_output(
+                ["node", "--input-type=module", "-e", sample], cwd=SKILL,
+                input=json.dumps(images).encode(), timeout=40))
+            with self.subTest(case="photo edge"):
+                self.assertEqual(edge[3], 255)
+            with self.subTest(case="isolated blend"):
+                self.assertEqual(shadow, [0, 0, 0, 153])
+            with self.subTest(case="neutral ink"):
+                self.assertEqual(blank[3], 0)
+                # Repaint on white: partial ink must not be faded twice.
+                for channel, want in zip(ink, (128, 160, 255, 255), strict=True):
+                    self.assertAlmostEqual(channel, want, delta=1)
+            with self.subTest(case="stacked rings"):
+                lines = slides[16].findall(".//p:spPr/a:ln[@w]", ns)
+                self.assertEqual([int(line.get("w")) for line in lines[:2]], [11 * 6350, 8 * 6350])
+            with self.subTest(case="transparent ring"):
+                rings = slides[16].findall(f".//p:spPr/a:ln[@w='{5 * 6350}']/..", ns)
+                self.assertEqual(len(rings), 1)
+                self.assertIsNotNone(rings[0].find("a:noFill", ns))
+                self.assertEqual(len(slides[16].findall(".//a:outerShdw", ns)), 1)
+            with self.subTest(case="wide backstroke"):
+                self.assertIsNone(slides[17].find(".//a:rPr/a:ln", ns))
+                self.assertIsNotNone(slides[17].find(".//p:pic", ns))
+                self.assertIn("will not follow edits", json.dumps(report["slides"][17]["notes"]))
+            with self.subTest(case="tilted gradient"):
+                self.assertIsNone(slides[13].find(".//a:gradFill", ns))
+            with self.subTest(case="winding rule"):
+                self.assertIn("overlapping fill", json.dumps(report["slides"][13]["notes"]))
+                self.assertIsNotNone(slides[13].find(".//a:custGeom", ns))  # plain path stays native
+            with self.subTest(case="cell edge"):
+                left, right = slides[14].findall(".//a:tbl", ns)
+                margins = [int(x.get("marL")) for x in left.findall(".//a:tcPr", ns)]
+                self.assertEqual(margins, [30 * 6350] * 2)
+            cells = right.findall(".//a:tc", ns)
+            with self.subTest(case="explicit line breaks"):
+                self.assertEqual(int(cells[0].find("a:tcPr", ns).get("marR")), 16 * 6350)
+                final = cells[0].findall(".//a:rPr", ns)[-1]
+                self.assertLess(int(final.get("spc", "0")), 0)
+            with self.subTest(case="section border"):
+                self.assertEqual(int(cells[0].find("a:tcPr/a:lnB", ns).get("w")), 5 * 6350)
+            with self.subTest(case="merged cell meets a border"):
+                self.assertEqual(int(cells[2].find("a:tcPr/a:lnB", ns).get("w")), 6 * 6350)
+            with self.subTest(case="nowrap overflow"):
+                self.assertLess(int(cells[-1].find("a:tcPr", ns).get("marR")), 30 * 6350)
             chart = deck.read("ppt/charts/chart1.xml")
             labels = ET.fromstring(chart).find(".//c:dLbls", ns)
             self.assertEqual(labels.find("c:showVal", ns).get("val"), "1")

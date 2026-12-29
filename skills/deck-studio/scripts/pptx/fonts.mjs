@@ -63,18 +63,29 @@ export function officeName({ family, axes }, weight, width = 100, optical) {
 }
 
 /** The characters these OpenType features draw differently, each with the glyph they give it. */
-export function restyled(font, axes, features) {
+export function restyled(font, axes, features, language) {
+  const changed = new Map();
+  if (!features) return changed;
   const face = hbFont(font.sfnt, axes);
+  let script;
+  try {
+    script = new Intl.Locale(language || "en").maximize().script;
+  } catch {
+    script = "Latn";
+  }
   const glyphOf = (code, on) => {
     const buffer = new hb.Buffer();
-    buffer.addText(String.fromCodePoint(code));
+    const text = String.fromCodePoint(code);
+    buffer.addText(text);
+    // An isolated digit has no script for HarfBuzz to infer. Some faces
+    // offer lining and tabular digits only in the surrounding script.
+    if (/\p{Script=Common}/u.test(text)) buffer.setScript(script || "Latn");
     buffer.guessSegmentProperties();
     hb.shape(face, buffer, on);
     const glyphs = buffer.getGlyphInfosAndPositions();
     return glyphs.length === 1 ? glyphs[0].codepoint : undefined;
   };
   const on = features?.split(",").flatMap((feature) => hb.Feature.fromString(feature) ?? []);
-  const changed = new Map();
   if (on?.length)
     for (const code of font.glyphs) {
       const glyph = glyphOf(code, on);
@@ -86,7 +97,7 @@ export function restyled(font, axes, features) {
 /** One weight of a font as embedded TrueType under the given name, with every glyph kept so it can be typed in.
  *  What PowerPoint has no setting for travels in the font: a word spacing (`word`, in em) as a wider space, kerning
  *  turned off as a font without any, and tabular figures or a stylistic set (`features`) as the glyphs its characters show. */
-export async function embedFont(font, axes, family, { bold, italic, word, kern, features }) {
+export async function embedFont(font, axes, family, { bold, italic, word, kern, features, language, strings }) {
   let bytes = font.sfnt;
   if (Object.keys(font.axes).length)
     bytes = await subsetFont(bytes, undefined, { keepAllGlyphs: true, targetFormat: "truetype", variationAxes: axes });
@@ -113,6 +124,10 @@ export async function embedFont(font, axes, family, { bold, italic, word, kern, 
   os2.writeInt16BE(0, 72);
   os2.writeUInt16BE(up, 74);
   os2.writeUInt16BE(down, 76);
+  if (kern && strings && tables.has("GPOS") && !tables.has("kern")) {
+    const pairs = classicKerning(bytes, strings, features);
+    if (pairs) tables.set("kern", pairs);
+  }
   if (!kern) {
     tables.delete("kern");
     if (tables.has("GPOS")) {
@@ -132,7 +147,7 @@ export async function embedFont(font, axes, family, { bold, italic, word, kern, 
     tables.set("hmtx", metrics);
   }
   if (features) {
-    const redrawn = restyled({ sfnt: bytes, glyphs: font.glyphs }, {}, features); // its glyphs are numbered anew by now
+    const redrawn = restyled({ sfnt: bytes, glyphs: font.glyphs }, {}, features, language); // glyphs are numbered anew
     const glyphs = hbFont(bytes);
     tables.set("cmap", characterMap([...font.glyphs].map((code) => [code, redrawn.get(code) ?? glyphs.glyph(code)])));
   }
@@ -151,6 +166,45 @@ export async function embedFont(font, axes, family, { bold, italic, word, kern, 
   ];
   tables.set("name", nameTable(names.filter(([, text]) => text).sort((a, b) => a[0] - b[0])));
   return envelope(writeTables(tables), [family, style, "Version 1.0", full, ""], bold, italic);
+}
+
+// PowerPoint for Mac does not use all GPOS kerning in embedded fonts.
+// Keep GPOS for other readers, and mirror the pairs in the deck in a
+// classic horizontal table. Shape after instancing: glyph IDs may change.
+function classicKerning(bytes, strings, features) {
+  const font = hbFont(bytes);
+  const style = features?.split(",").flatMap((f) => hb.Feature.fromString(f) ?? []) ?? [];
+  const shape = (text, kern) => {
+    const buffer = new hb.Buffer();
+    buffer.addText(text);
+    buffer.guessSegmentProperties();
+    hb.shape(font, buffer, [...style, hb.Feature.fromString(`kern=${kern}`)]);
+    return buffer.getGlyphInfosAndPositions();
+  };
+  const pairs = new Map();
+  for (const text of strings) {
+    if (text.length < 2) continue;
+    const plain = shape(text, 0), fitted = shape(text, 1);
+    if (plain.length !== fitted.length) continue; // a substitution is not a pair adjustment
+    for (let i = 0; i + 1 < fitted.length; i++) {
+      const left = fitted[i].codepoint, right = fitted[i + 1].codepoint;
+      const delta = fitted[i].xAdvance - plain[i].xAdvance;
+      if (delta && left && right && delta >= -32768 && delta < 32768) pairs.set(left * 65536 + right, delta);
+    }
+  }
+  if (!pairs.size) return;
+  const n = pairs.size;
+  if (14 + 6 * n > 65535) throw new Error("Too many distinct kerning pairs for a classic font table");
+  const table = Buffer.alloc(18 + 6 * n);
+  const power = Math.floor(Math.log2(n));
+  const span = 6 * 2 ** power;
+  put16(table, 0, [0, 1, 0, 14 + 6 * n, 1, n, span, power, 6 * n - span]);
+  let at = 18;
+  for (const [pair, delta] of [...pairs].sort(([a], [b]) => a - b)) {
+    at = table.writeUInt32BE(pair, at);
+    at = table.writeInt16BE(delta, at);
+  }
+  return table;
 }
 
 /** Text as an outline from (x, y), turned by `turn` degrees, for lettering that is part of a drawing. */

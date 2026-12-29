@@ -174,10 +174,14 @@
     };
   }
 
-  function shadowOf(css, alpha) {
-    if (css === "none") return undefined;
+  const hardRing = (e) => !e.inner && !e.blur && !e.x && !e.y && e.spread > 0;
+  function strongest(shadows) {
     const strength = (s) => s.a * (Math.hypot(s.x, s.y) + s.blur * 0.6 + Math.max(0, s.spread));
-    return split(css).map(shadow).filter(Boolean).sort((a, b) => strength(b) - strength(a))[0];
+    return shadows.sort((a, b) => strength(b) - strength(a))[0];
+  }
+  function shadowsOf(css, alpha) {
+    if (css === "none") return [];
+    return split(css).map(shadow).filter(Boolean);
     function shadow(first) {
       const m = /^(.*?\)) (-?[\d.]+)px (-?[\d.]+)px ([\d.]+)px(?: (-?[\d.]+)px)?( inset)?$/.exec(first);
       const tint = m && color(m[1], alpha);
@@ -215,10 +219,16 @@
     const fill = fillOf(el, s, cut(r, clip), alpha, r);
     if (fill?.a === 1) sourceOf.set(fill, el);
     const cast = /^drop-shadow\((.*)\)$/.exec(s.filter)?.[1];
-    const effect = shadowOf(s.boxShadow, alpha);
+    const effects = shadowsOf(s.boxShadow, alpha);
+    // Outer spreads are rings, not enlarged filled silhouettes. In
+    // particular, they must not tint the inside of a translucent box.
+    const rings = effects.filter(hardRing);
+    const rest = effects.filter((e) => !hardRing(e));
+    const layered = rings.length && rest.length > 1;
+    const effect = layered ? undefined : strongest(rest);
     // A hard inset shadow is a border, including on an otherwise empty box.
     const inset = effect?.inner && !effect.blur && !effect.x && !effect.y && effect.spread > 0;
-    const shadow = !inset && fill && (effect ?? (cast && shadowOf(`${cast} 0px`, alpha)));
+    const shadow = !inset && fill && (effect ?? (cast && strongest(shadowsOf(`${cast} 0px`, alpha))));
     const out = [];
     if (s.outlineStyle !== "none" && px(s.outlineWidth)) {
       // drawn around the box, taking no room
@@ -234,8 +244,8 @@
         line: { color: color(s.outlineColor, alpha), w, dash: dashOf({ style: s.outlineStyle }) },
       });
     }
-    if (split(s.boxShadow).length > 1) note(el, "several shadows", "the strongest is kept");
-    if (!inset && !fill && s.boxShadow !== "none" && el.localName !== "img")
+    if (!layered && rest.length > 1) note(el, "several shadows", "the strongest is kept");
+    if (effect && !inset && !fill && el.localName !== "img")
       note(el, "shadow of a box without a fill", "left out");
     const sides = ["Top", "Right", "Bottom", "Left"].map((side) => {
       const w = s[`border${side}Style`] === "none" ? 0 : px(s[`border${side}Width`]);
@@ -275,6 +285,23 @@
         shadow,
         ...geometry(frame, oval ? "ellipse" : round.map((radius) => Math.max(0, radius - by))),
       });
+    if (layered) {
+      // Inner shading and outer lighting on the same rim need two
+      // different cut-outs. Keep just their paint together.
+      const pad = Math.max(0, ...effects.filter((e) => !e.inner).map((e) =>
+        Math.max(Math.abs(e.x), Math.abs(e.y)) + 2 * e.blur + e.spread + 1));
+      const area = cut({ x: r.x - pad, y: r.y - pad, w: r.w + 2 * pad, h: r.h + 2 * pad }, clip);
+      if (area.w > 0 && area.h > 0) {
+        note(el, "Layered shadows around a rim", "Only the shadows are a picture");
+        out.push({ kind: "picture", ...area, image: shot([el], area, { bare: "shadow" }), alt: "" });
+      }
+    } else for (const ring of rings.reverse()) {
+      // The first CSS shadow is on top. PowerPoint centers the line on the path.
+      const half = ring.spread / 2;
+      const area = { x: r.x - half, y: r.y - half, w: r.w + ring.spread, h: r.h + ring.spread };
+      out.push({ kind: "shape", ...area, line: { color: ring, w: ring.spread },
+        ...geometry(area, oval ? "ellipse" : round.map((radius) => radius && radius + half)) });
+    }
     if (
       !even &&
       seen.length &&
@@ -399,11 +426,8 @@
     const link = el.closest("a[href]");
     const under = decor("underline");
     const clipped = s.webkitTextFillColor !== s.color ? s.webkitTextFillColor : s.color;
-    let stroke = px(s.webkitTextStrokeWidth) * scale;
-    if (s.paintOrder.startsWith("stroke") && stroke > size * 0.045) {
-      note(el, "A wide outline behind the letters", "Narrowed because PowerPoint draws the outline over the letters");
-      stroke = size * 0.045;
-    }
+    const stroke = px(s.webkitTextStrokeWidth) * scale;
+    const outline = s.paintOrder.startsWith("stroke") && stroke > size * 0.045;
     const features = [
       ...s.fontVariantNumeric.split(" ").flatMap((name) => FIGURES[name] ?? []),
       ...split(s.fontFeatureSettings).filter((feature) => feature !== "normal"),
@@ -435,8 +459,8 @@
       caps: s.textTransform === "uppercase" ? "all" : s.fontVariantCaps === "small-caps" ? "small" : undefined,
       lang: el.closest("[lang]")?.lang || undefined,
       link: link?.getAttribute("href") || undefined,
-      shadow: shadowOf(s.textShadow, alpha),
-      stroke: stroke ? { color: color(s.webkitTextStrokeColor, alpha), w: stroke } : undefined,
+      shadow: strongest(shadowsOf(s.textShadow, alpha)),
+      stroke: stroke && !outline ? { color: color(s.webkitTextStrokeColor, alpha), w: stroke } : undefined,
     };
     if (s.backgroundClip === "text" && !color(s.webkitTextFillColor))
       run.color = gradient(split(s.backgroundImage)[0], box(el), alpha) ?? color(s.color, alpha) ?? run.color;
@@ -449,6 +473,7 @@
     const word = px(s.wordSpacing) * scale;
     const extra = {
       run,
+      outline: outline && stroke,
       leading: px(s.lineHeight) * scale || m.fontBoundingBoxAscent + m.fontBoundingBoxDescent,
       transform: s.textTransform,
       pre: s.whiteSpaceCollapse,
@@ -517,6 +542,48 @@
     chars.splice(0, chars.length, ...shown);
   }
 
+  // WordArt's plain warp fits the *ink*, not the line box, to its frame.
+  // Character origins already include tracking, kerning and horizontal scale.
+  function inkBounds(chars, stretch) {
+    const rects = [];
+    const canvas = new OffscreenCanvas(1, 1);
+    const paint = canvas.getContext("2d", { willReadFrequently: true });
+    for (const { c, t: { run }, left, base } of chars) {
+      if (base === null || !c?.trim()) continue;
+      const { italic, weight, families } = run.font;
+      ink.font = `${italic ? "italic" : "normal"} ${weight} ${run.size}px ${families}`;
+      const letter = run.caps === "all" ? c.toUpperCase() : c;
+      const m = ink.measureText(letter);
+      // The font bounds can include off-curve control points far outside
+      // the ink. Measure the painted extent, even in a hand-cut display face.
+      const unit = Math.min(1, 512 / run.size);
+      const ox = Math.ceil(m.actualBoundingBoxLeft * unit) + 1;
+      const oy = Math.ceil(m.actualBoundingBoxAscent * unit) + 1;
+      canvas.width = Math.max(1, ox + Math.ceil(m.actualBoundingBoxRight * unit) + 1);
+      canvas.height = Math.max(1, oy + Math.ceil(m.actualBoundingBoxDescent * unit) + 1);
+      const { width: w, height: h } = canvas;
+      paint.font = ink.font;
+      paint.setTransform(unit, 0, 0, unit, ox, oy);
+      paint.fillText(letter, 0, 0);
+      const { data } = paint.getImageData(0, 0, w, h);
+      let x = w, y = h, right = 0, bottom = 0;
+      for (let i = 3; i < data.length; i += 4) {
+        if (data[i] < 32) continue;
+        const col = (i >> 2) % w, row = Math.floor((i >> 2) / w);
+        x = Math.min(x, col);
+        y = Math.min(y, row);
+        right = Math.max(right, col + 1);
+        bottom = row + 1;
+      }
+      if (right) rects.push({
+        x: left + (x - ox) * stretch / unit, y: base + (y - oy) / unit,
+        w: (right - x) * stretch / unit, h: (bottom - y) / unit,
+      });
+    }
+    const bounds = union(rects);
+    return bounds.w > 0 && bounds.h > 0 ? bounds : undefined;
+  }
+
   function textBlock(nodes, el, s, ctx, title) {
     const chars = [];
     const behind = [];
@@ -527,6 +594,7 @@
     const rtl = s.direction === "rtl";
     const scale = svg
       ? Math.hypot(el.getScreenCTM().a, el.getScreenCTM().b)
+      : ctx.stretch ? ctx.verticalScale
       : !columns && el.offsetWidth && Math.abs(r.w / el.offsetWidth - 1) > 0.01
         ? r.w / el.offsetWidth
         : 1;
@@ -627,6 +695,21 @@
       }
     }
     if (!chars.some((c) => c.c && c.base !== null)) return [...behind, ...items];
+
+    // Office draws its stroke over the face. Keep the wide backstroke
+    // as a separate layer and the unthinned letters as native text.
+    const outlined = chars.filter((c) => c.node && c.t.outline);
+    if (outlined.length) {
+      const area = cut(union(outlined.map(({ left, right, base, t }) => {
+        const pad = t.outline + t.run.size * 0.2;
+        return { x: left - pad, y: base + t.descent - t.height - pad, w: right - left + 2 * pad, h: t.height + 2 * pad };
+      })), SLIDE);
+      if (area.w > 0 && area.h > 0) {
+        const owners = [...new Set(outlined.map((c) => c.node.parentElement))];
+        behind.push({ kind: "picture", ...area, image: shot(owners, area, { bare: "outline" }), alt: "" });
+        note(el, "A wide outline behind the letters", "The outline is a separate picture and will not follow edits to the words");
+      }
+    }
 
     // A column break moves the next line back UP the page. Divide the measured
     // characters before finding lines; a paragraph can cross a column boundary.
@@ -797,7 +880,8 @@
           h: bottom - top,
           least: Math.max(...full.map((l) => reach(l) + l.width)),
           most: Math.min(...full.map((l) => reach(l) + (l.next ?? Infinity))),
-          loose: ctx.loose || svg || Boolean(column),
+          warp: ctx.stretch && !svg ? inkBounds(chars, ctx.stretch) : undefined,
+          loose: ctx.loose || svg || Boolean(column) || Boolean(ctx.stretch),
         },
       ];
     }
@@ -1035,7 +1119,13 @@
       area = cut(area, clipped ? cut(view, SLIDE) : SLIDE);
       if (area.w < 1 || area.h < 1) return [];
       const vector = serialize(svg, kept, area);
-      const plain = !/<(filter|mask|pattern|foreignObject)\b|mix-blend/.test(vector.text); // Office draws SVG, but not these parts of it
+      // Office can redraw a gradient in the axis-aligned bounds of a turned
+      // path. In that case preserve Chrome's paint, not a second interpretation.
+      const plain = !/<(filter|mask|pattern|foreignObject)\b|mix-blend/.test(vector.text) &&
+        !kept.some((leaf) => {
+          const m = leaf.getScreenCTM();
+          return (Math.abs(m.b) + Math.abs(m.c) > 1e-6 || m.a < 0 || m.d < 0) && getComputedStyle(leaf).fill.includes("url(");
+        });
       return [{ kind: "picture", ...area, image: shot(kept, area), svg: plain ? vector : undefined, parts: kept }];
     }
   }
@@ -1162,6 +1252,8 @@
       fill = svgGradient(s.fill, shape, m, alpha * +s.fillOpacity);
       if (!fill) return "patterned or gradient fill";
     } else if (s.fill !== "none" && shape.preset !== "line") fill = color(s.fill, alpha * +s.fillOpacity);
+    if (fill && shape.paths && s.fillRule === "nonzero" && shape.paths.some((path) => losesInk(path, shape)))
+      return "overlapping fill";
     const w = px(s.strokeWidth) * scale;
     const tint = s.stroke === "none" || !w ? null : color(s.stroke, alpha * +s.strokeOpacity);
     const dashes =
@@ -1267,6 +1359,9 @@
     }
     const [x1, y1, x2, y2] = ["x1", "y1", "x2", "y2"].map((name) => source[name].baseVal);
     const own = source.gradientUnits.baseVal === 1;
+    // Object-bounding-box coordinates are local to the untransformed shape,
+    // not the axis-aligned bounds of the path we write to DrawingML.
+    if (!own && (Math.abs(m.b) + Math.abs(m.c) > 1e-6 || m.a < 0 || m.d < 0)) return null;
     const ends = own
       ? [
           [x1, y1],
@@ -1534,6 +1629,25 @@
     const y = Math.min(...ys);
     return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
   }
+  // A single outline can double back over its own ink. Subtract the fill
+  // PowerPoint would draw from SVG's; shared antialiased edges leave at
+  // most 25% opacity. Bound the probe independently of the size on screen.
+  function losesInk(segments, { x, y, w, h }) {
+    if (segments.length < 4 || !(w > 0 && h > 0)) return false;
+    const scale = Math.min(1, 256 / Math.max(w, h));
+    const canvas = new OffscreenCanvas(Math.ceil(w * scale), Math.ceil(h * scale));
+    const paint = canvas.getContext("2d", { willReadFrequently: true });
+    const path = new Path2D(segments.map((p) => p.join(" ")).join(" "));
+    paint.scale(scale, scale);
+    paint.translate(-x, -y);
+    paint.fill(path);
+    paint.globalCompositeOperation = "destination-out";
+    paint.fill(path, "evenodd");
+    const { data } = paint.getImageData(0, 0, canvas.width, canvas.height);
+    for (let i = 3; i < data.length; i += 4) if (data[i] > 160) return true;
+    return false;
+  }
+
   // PowerPoint fills a path even-odd. Loops that all run the same way have no holes under SVG's usual rule, so each gets its own path.
   function untangle(segments, rule) {
     const loops = [];
@@ -1747,7 +1861,8 @@
         ...shape,
         crop: !vector && crop.some(Boolean) ? crop : undefined,
         alpha: vector ? 1 : alpha,
-        shadow: frame.some((item) => item.shadow) ? undefined : shadowOf(s.boxShadow, alpha),
+        shadow: frame.some((item) => item.shadow || item.kind === "picture") ? undefined :
+          strongest(shadowsOf(s.boxShadow, alpha).filter((e) => !hardRing(e))),
         alt: altOf(el),
         image: vector ? shot([el], area) : { url: source, decode: !native },
         svgUrl: vector && !crop.some(Boolean) && inside(seen, SLIDE, 0) && alpha === 1 ? source : undefined,
@@ -1819,16 +1934,19 @@
     };
     const side = (cell, name, first, last) => {
       // collapsed borders may be set on the cell, its row, its section or the table
-      const list =
-        s.borderCollapse === "collapse"
-          ? [
-              cell,
-              ...(/Top|Bottom/.test(name) ? [cell.parentElement] : []),
-              ...((first && /Top|Left/.test(name)) || (last && /Bottom|Right/.test(name))
-                ? [cell.parentElement, cell.parentElement.parentElement, el]
-                : []),
-            ]
-          : [cell];
+      const list = [cell];
+      if (s.borderCollapse === "collapse") {
+        const tr = cell.parentElement;
+        const section = tr.parentElement;
+        const outer = (first && /Top|Left/.test(name)) || (last && /Bottom|Right/.test(name));
+        const bottom = name === "Bottom";
+        const end = cell.rowSpan ? tr.sectionRowIndex + cell.rowSpan - 1 : section.rows.length - 1;
+        const row = bottom ? section.rows[Math.min(end, section.rows.length - 1)] : tr;
+        if (outer || name === "Top" || bottom) list.push(row);
+        if (outer || (name === "Top" && !tr.sectionRowIndex) ||
+            (bottom && row.sectionRowIndex === section.rows.length - 1)) list.push(section);
+        if (outer) list.push(el);
+      }
       return list
         .map((layer) => {
           const ls = getComputedStyle(layer);
@@ -2106,11 +2224,12 @@
     const bend = `transform ${s.transform}`;
     const start = shots.length;
     const original = el.getAttribute("style");
-    const turn = el.localName === "svg" ? null : straighten(el, s);
+    ctx = { ...ctx, alpha };
+    const turn = el.localName === "svg" ? null : straighten(el, s, ctx);
     if (turn === "bent") return picture(el, r, bend);
     let items;
     try {
-      items = content(el, getComputedStyle(el), { ...ctx, alpha });
+      items = content(el, getComputedStyle(el), ctx);
     } finally {
       if (el.getAttribute("style") !== original) {
         // Only the shots measured inside this turned box need it level.
@@ -2144,7 +2263,7 @@
   }
 
   // Sets a rotated element level so it can be read, and says how far and around which point to turn it back.
-  function straighten(el, s) {
+  function straighten(el, s, ctx) {
     const vertical =
       /vertical|sideways/.test(s.writingMode) &&
       !/vertical|sideways/.test(getComputedStyle(el.parentElement).writingMode);
@@ -2189,6 +2308,8 @@
       });
       return { angle: angle + back, x: r.x + r.w / 2, y: r.y + r.h / 2 };
     }
+    ctx.verticalScale = (ctx.verticalScale ?? 1) * flat.d;
+    if (!near(flat.a, flat.d, 0.001)) ctx.stretch = (ctx.stretch ?? 1) * flat.a / flat.d;
     if (Math.abs(angle) < 0.03) return null;
     level();
     const r = box(el);
@@ -2499,7 +2620,14 @@
       }
     }
     const alt = members.map(altOf).filter(Boolean).join("; ");
-    return group([{ kind: "picture", ...rect, image: shot(members, rect, { solid, blend: true }), alt }, ...labels], el);
+    // A masked group composites its own inks in isolation. Blending that
+    // picture with the paper again would tint its translucent shadows and
+    // veil any editable letters underneath.
+    const blend = members.every((member) => member.matches("svg") &&
+      [member, ...member.querySelectorAll("*")].every((node) =>
+        getComputedStyle(node).mixBlendMode === "normal" || node.parentElement.closest("[mask]")))
+      ? "isolated" : "paper";
+    return group([{ kind: "picture", ...rect, image: shot(members, rect, { solid, blend }), alt }, ...labels], el);
   }
 
   // Read the browser independently of the shape walker. Preserve inline joins

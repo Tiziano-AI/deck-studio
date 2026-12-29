@@ -56,7 +56,7 @@ export async function writeDeck({ title, lang, slides, media, fonts }) {
   const office = (kind) => `application/vnd.openxmlformats-officedocument.${kind}+xml`;
   const slide = (kind) => office(`presentationml.${kind}`);
   for (const [name, bytes] of media) {
-    put(`ppt/media/${name}`, bytes, { compression: name.endsWith("svg") ? "DEFLATE" : "STORE" });
+    put(`ppt/media/${name}`, bytes, { compression: /\.(svg|png)$/.test(name) ? "DEFLATE" : "STORE" });
     types.set(
       name.split(".").pop(),
       { png: "image/png", jpg: "image/jpeg", gif: "image/gif", svg: "image/svg+xml" }[name.split(".").pop()],
@@ -565,6 +565,14 @@ function seat(text, frame, nameOf) {
     height += p.before + sizes.reduce((sum, s) => sum + p.spacing * LINE * s, 0);
   });
   const first = text.paragraphs[0];
+  if (text.warp) {
+    for (const p of text.paragraphs) p.fixed = !p.rtl;
+    return {
+      ...text.warp, fits: !frame,
+      body: xml`<a:bodyPr wrap="none" lIns="0" tIns="0" rIns="0" bIns="0" anchor="t">
+        <a:prstTxWarp prst="textPlain"><a:avLst/></a:prstTxWarp><a:noAutofit/></a:bodyPr>`,
+    };
+  }
   const top = first.base - first.rise;
   const { left, right } = text.sides;
   const aligned = first.align;
@@ -735,24 +743,34 @@ function tableXml(table, words, fill, look) {
           x: cell.x, y: cell.y, w: cell.w, h: cell.h,
         };
   const empty = '<a:txBody><a:bodyPr/><a:lstStyle/><a:p><a:endParaRPr sz="100"/></a:p></a:txBody>';
-  const neighbor = ({ row, column }, side) => ({
+  const neighbor = ({ row, column, anchor }, side) => ({
     top: at[row - 1]?.[column].bottom,
-    bottom: at[row + 1]?.[column].top,
+    bottom: at[row + (anchor?.rows || 1)]?.[column].top,
     left: at[row][column - 1]?.right,
-    right: at[row][column + 1]?.left,
+    right: at[row][column + (anchor?.columns || 1)]?.left,
   })[side];
   // The heavier of two shared borders wins, as in the browser.
   const edge = (cell, side) =>
     [cell[side] || cell.anchor?.[side], neighbor(cell, side)].filter(Boolean).sort((a, b) => b.w - a.w)[0];
   const cellXml = (row, column) => {
     const cell = at[row][column];
-    const single = cell.text?.paragraphs.length === 1 && cell.text.paragraphs[0].sizes.length === 1;
-    if (single && cell.text.least * 1.05 + 2 > cell.w) {
-      // With no padding left to give up, tighten only the line at risk.
-      const runs = cell.text.paragraphs[0].runs;
-      const length = runs.reduce((n, run) => n + (run.text?.length ?? 0), 0);
-      const by = (cell.text.least * 1.05 + 2 - cell.w) / Math.max(1, length);
-      for (const run of runs) run.spacing -= Math.min(by, run.size * 0.035);
+    const p = cell.text?.paragraphs.length === 1 && cell.text.paragraphs[0];
+    const aligned = cell.text?.paragraphs[0].align;
+    // Keep the aligned edge of a column, including on either side of a
+    // manual line break. A wrapped header would push every row below it down.
+    let overflow = 0;
+    if (p && cell.text.most === Infinity) {
+      const edgeSpace = aligned === "l" ? cell.text.sides.left - cell.x
+        : aligned === "r" ? cell.x + cell.w - cell.text.sides.right : 0;
+      const available = cell.w - Math.max(0, edgeSpace);
+      const need = cell.text.least * (edgeSpace > 0 ? 1.02 : 1.05) + 2;
+      if (need > available) {
+        const lines = p.runs.map((r) => r.stop ? "\n" : r.text).join("").split("\n");
+        const length = Math.max(1, ...lines.map((s) => s.length));
+        const by = Math.min((need - available) / length, p.sizes[0] * 0.035);
+        for (const run of p.runs) run.spacing -= by;
+        overflow = need - available - by * length;
+      }
     }
     const seated = cell.text && words(cell.text, cell);
     // A table cell cannot turn off wrapping. Give a tight single line
@@ -761,14 +779,19 @@ function tableXml(table, words, fill, look) {
     if (cell.text?.most === Infinity) {
       const room = cell.w - cell.text.least * 1.06 - 2;
       if (inset[0] + inset[2] > room) {
-        const first = cell.text.paragraphs[0].align === "r" ? 2 : 0;
-        inset[first] = clamp(room, 0, inset[first]);
-        inset[2 - first] = clamp(room - inset[first], 0, inset[2 - first]);
+        if (aligned === "ctr") {
+          const spare = Math.min(inset[0], inset[2], (inset[0] + inset[2] - room) / 2);
+          inset[0] -= spare;
+          inset[2] -= spare;
+        } else {
+          const first = aligned === "r" ? 2 : 0;
+          inset[2 - first] = clamp(room - inset[first], 0, inset[2 - first]);
+          if (overflow > 0) inset[first] = Math.max(0, inset[first] - overflow);
+        }
       }
     }
-    if (single) {
+    if (p && p.sizes.length === 1) {
       // Office rounds the minimum cell height up before adding margins.
-      const p = cell.text.paragraphs[0];
       const room = Math.max(0, cell.h - p.step - Math.max(3, p.sizes[0] * 0.08));
       inset[1] = Math.min(inset[1], room);
       inset[3] = Math.min(inset[3], room - inset[1]);

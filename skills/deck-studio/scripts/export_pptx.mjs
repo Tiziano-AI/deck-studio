@@ -279,21 +279,31 @@ async function takeShot(page, cdp, { id, area, bare, solid, blend, scale, level 
   const clear =
     "color: transparent !important; -webkit-text-fill-color: transparent !important; text-shadow: none !important";
   const plain = "border-color: transparent !important; box-shadow: none !important";
+  // Keep currentColor for the wanted ink. Suppress the letter faces,
+  // not the stroke, when printing an outline under native text.
+  const unpaint = "background: none !important; outline: none !important; border-color: transparent !important; -webkit-text-fill-color: transparent !important; text-shadow: none !important";
+  const isolate = bare === "outline" ? `${unpaint}; box-shadow: none !important`
+    : bare === "shadow" ? `${unpaint}; -webkit-text-stroke-color: transparent !important`
+    : `${clear}; ${plain}`;
   // A universal visibility rule also matches inside SVG <use> shadow trees.
   // Hide siblings instead when printing an intact drawing on its paper.
   const content = blend ? `
     html, body, .deck-viewport, .deck-stage { background: transparent !important; box-shadow: none !important; }
     .slide.active *:not(${it}, ${it} *, :has(${it})) { visibility:hidden !important; }
-    ${solid ? "" : ".slide.active { background:transparent !important; }"}
+    ${solid ? "" : `.slide.active { background:${blend === "paper" ? "black" : "transparent"} !important; }`}
     .slide.active, .slide.active * { -webkit-text-fill-color:transparent !important; -webkit-text-stroke-color:transparent !important; text-shadow:none !important; }
     .slide.active svg text, .slide.active svg text * { visibility:hidden !important; }
   ` : `
     html, body, .deck-viewport, .deck-stage { background: transparent !important; box-shadow: none !important; }
     * { visibility: hidden !important; transition: none !important; }
     ${bare ? it : `${it}, ${it} *`} { visibility: visible !important; }
+    /* An invisible SVG viewport can make Chrome blend the edge of a
+       greatly magnified image with transparency. Reveal the viewports
+       without revealing the other shapes and lettering inside them. */
+    svg:has(image${it}) { visibility: visible !important; }
     /* never drawn themselves, but used by what is */
     :is(defs, pattern, clipPath, mask, marker, symbol) * { visibility: visible !important; }
-    ${bare ? `${it} { ${clear}; ${plain}; }` : ""}
+    ${bare ? `${it} { ${isolate}; }` : ""}
   `;
   const style = await page.addStyleTag({ content: content + level });
   const clip = { x: area.x, y: area.y, width: Math.max(1, area.w), height: Math.max(1, area.h), scale };
@@ -303,31 +313,48 @@ async function takeShot(page, cdp, { id, area, bare, solid, blend, scale, level 
     if (solid) return await capture("jpeg");
     await cdp.send("Emulation.setDefaultBackgroundColorOverride", { color: { r: 0, g: 0, b: 0, a: 0 } });
     let data = await capture("png");
-    if (blend) {
-      // A multiply plate photographed on transparency has white fringes.
-      // Print it on its actual paper, but cut out its original silhouette
-      // so editable words below still show through the holes.
-      await style.evaluate((el, it) => {
-        el.textContent = `
+    if (blend === "paper") {
+      // A white multiply layer can be opaque on transparency but invisible
+      // over the title. Measure how much backdrop passes through each pixel
+      // on black and white, then keep the ink as printed on its actual paper.
+      await style.evaluate((el) => { el.textContent += ".slide.active { background:white !important; }"; });
+      const white = await capture("png");
+      await style.evaluate((el, { it, level }) => {
+        el.textContent = `${level}
           .slide.active :is(${it}, :has(${it})) ~ :not(${it}, :has(${it})) { visibility:hidden !important; }
           .slide.active, .slide.active * { -webkit-text-fill-color:transparent !important; -webkit-text-stroke-color:transparent !important; text-shadow:none !important; }
           .slide.active svg text, .slide.active svg text * { visibility:hidden !important; }`;
-      }, it);
+      }, { it, level });
       const paper = await capture("png");
       const layer = await page.evaluate(async (images) => {
         const canvas = document.createElement("canvas");
-        const ctx = canvas.getContext("2d");
-        for (const [i, image] of images.entries()) {
+        const ctx = canvas.getContext("2d", { willReadFrequently: true });
+        const pixels = [];
+        for (const image of images) {
           const picture = await createImageBitmap(new Blob([Uint8Array.fromBase64(image)], { type: "image/png" }));
-          if (i === 0) {
-            canvas.width = picture.width;
-            canvas.height = picture.height;
-          } else ctx.globalCompositeOperation = "destination-in";
+          canvas.width = picture.width;
+          canvas.height = picture.height;
           ctx.drawImage(picture, 0, 0);
           picture.close();
+          pixels.push(ctx.getImageData(0, 0, canvas.width, canvas.height));
         }
+        const [{ data: dark }, { data: light }, ink] = pixels;
+        for (let i = 0; i < ink.data.length; i += 4) {
+          const through = Math.min(light[i] - dark[i], light[i + 1] - dark[i + 1], light[i + 2] - dark[i + 2]);
+          if (through <= 0) continue;
+          ink.data[i + 3] = Math.min(ink.data[i + 3], 255 - through);
+          if (through === 255) continue;
+          // Paper is already present in the captured color. Remove its
+          // share before PowerPoint composites the translucent pixel again.
+          // Multiply and screen are linear in each channel of the backdrop.
+          for (let c = i; c < i + 3; c++) {
+            const backdrop = (ink.data[c] - dark[c]) / (light[c] - dark[c]);
+            ink.data[c] = 255 * (ink.data[c] - through * backdrop) / (255 - through);
+          }
+        }
+        ctx.putImageData(ink, 0, 0);
         return canvas.toDataURL().split(",")[1];
-      }, [paper.toString("base64"), data.toString("base64")]);
+      }, [data, white, paper].map((image) => image.toString("base64")));
       data = Buffer.from(layer, "base64");
     } else if (scale > 1.25 && data[25] === 6 && data.length > 500000) {
       // Large noisy cut-outs can dominate a file even though most of the slide is flat.
@@ -365,8 +392,10 @@ async function fontsDrawn(cdp, page, drawn, notes) {
     if (wanted[i].mixed) main.glyphCount /= 1000; // counts the elements inside it too
     const previous = drawn.get(key);
     const chars = previous?.chars ?? new Set();
+    const strings = previous?.strings ?? new Set();
+    strings.add(wanted[i].chars);
     for (const c of wanted[i].chars) if (!/[\s\p{Cf}]/u.test(c)) chars.add(c.codePointAt(0));
-    if (!previous || previous.glyphCount < main.glyphCount) drawn.set(key, { ...main, chars });
+    if (!previous || previous.glyphCount < main.glyphCount) drawn.set(key, { ...main, chars, strings });
 
     // A web font's CSS alias need not be its family name.
     const first = wanted[i].font.families.split(",")[0].trim().replace(/^["']|["']$/g, "");
@@ -426,13 +455,7 @@ function instanceOf(face, { weight, width, axes, optical, italic }) {
   const limit = (tag, v) => Math.min(Math.max(v, own[tag].min), own[tag].max);
   const drawn = Math.min(Math.max(weight, face.weight[0]), face.weight[1]);
   const asked = Object.fromEntries([...(axes ?? "").matchAll(/"(\w{4})" (-?[\d.]+)/g)].map((m) => [m[1], +m[2]]));
-  // Google's own static files come at these optical sizes, and carry them in their names.
-  const step =
-    own.opsz && optical
-      ? [own.opsz.min, 24, 36, 72, 144]
-          .map((v) => limit("opsz", v))
-          .toSorted((a, b) => Math.abs(Math.log(a / optical)) - Math.abs(Math.log(b / optical)))[0]
-      : undefined;
+  // A nearby preset optical size can change the width of an entire line.
   for (const tag of Object.keys(own))
     pick[tag] = limit(
       tag,
@@ -440,14 +463,14 @@ function instanceOf(face, { weight, width, axes, optical, italic }) {
         {
           wght: drawn,
           wdth: width,
-          opsz: step,
+          opsz: optical || undefined,
           ital: italic ? 1 : 0,
           slnt: italic && !face.italic ? own.slnt?.min : undefined,
         }[tag] ??
         own[tag].default,
     );
   const heavy = Math.round(own.wght ? pick.wght : drawn);
-  const name = officeName(face.font, heavy, own.wdth ? Math.round(pick.wdth) : 100, step);
+  const name = officeName(face.font, heavy, own.wdth ? Math.round(pick.wdth) : 100, pick.opsz);
   const slanted = face.italic || pick.ital === 1 || pick.slnt < 0;
   return {
     axes: pick,
@@ -498,15 +521,20 @@ async function chooseFonts({ faces, drawn }) {
     }
     const one = instanceOf(face, font);
     const absent = [...used.chars].filter((c) => !face.font.glyphs.has(c));
-    const features = restyled(face.font, one.axes, font.features).size ? font.features : undefined;
+    const mapped = restyled(face.font, one.axes, font.features, font.language);
+    const features = mapped.size ? font.features : undefined;
+    const variant = mapped.size ? JSON.stringify([...mapped]) : "";
     const slot = one.bold ? (one.italic ? "boldItalic" : "bold") : one.italic ? "italic" : "regular";
-    let typeface = one.family;
+    // Even a regular face has new metrics after embedding. An installed
+    // font can override it in PowerPoint for Mac, even with a suffix.
+    const family = face.font.embeddable ? `DS ${one.family}` : one.family;
+    let typeface = family;
     // Two files can claim one name, as when a family is split by script or set with two kinds of figures; the second gets its own.
     for (let n = 2; ; n++) {
       const other = embedded.get(`${typeface}|${slot}`);
-      if (!other || (other.face === face && other.kern === font.kern && other.features === features &&
+      if (!other || (other.face === face && other.kern === font.kern && other.variant === variant &&
           (font.word === undefined || font.word === other.word))) break;
-      typeface = `${one.family} ${n}`;
+      typeface = `${family} ${n}`;
     }
     if (face.font.embeddable) {
       if (!embedded.has(`${typeface}|${slot}`))
@@ -516,9 +544,14 @@ async function chooseFonts({ faces, drawn }) {
           face,
           word: font.word,
           kern: font.kern,
+          variant,
+          one,
           features,
-          data: await embedFont(face.font, one.axes, typeface, { ...one, word: font.word, kern: font.kern, features }),
+          language: font.language,
+          strings: new Set(),
         });
+      const instance = embedded.get(`${typeface}|${slot}`);
+      for (const text of used.strings) instance.strings.add(text);
     } else
       missing.set(typeface, `its license does not allow embedding in an editable file${along({ ...font, features })}`);
     if (face.font.embeddable && absent.length) {
@@ -533,6 +566,10 @@ async function chooseFonts({ faces, drawn }) {
       italic: one.italic || one.fake.italic,
       embedded: face.font.embeddable && embedded.get(`${typeface}|${slot}`),
     });
+  }
+  for (const file of embedded.values()) {
+    const { face, one, typeface } = file;
+    file.data = await embedFont(face.font, one.axes, typeface, { ...one, ...file });
   }
   const spare = { typeface: "Arial" };
   // A font that only appears in outlined lettering has no use in the file, and PowerPoint wants every embedded one used.
