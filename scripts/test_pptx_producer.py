@@ -779,8 +779,8 @@ class NativeProducerIntegrationTests(unittest.TestCase):
                     self.assertIn(word, text)
                 self.assertNotIn("Hidden", text)
         self.assertEqual(data["embeddedWorkbookCount"], 1)
-        for i in [7, 8]:
-            self.assertIn("Mixed units", json.dumps(report["slides"][i-1]["notes"]))
+        for i, why in [(7, "“900k” in the hidden table has another unit"), (8, "“($120)” in the hidden table is not one number as “en”")]:
+            self.assertIn(why, json.dumps(report["slides"][i-1]["notes"], ensure_ascii=False))
         ns = inspection.NS
         with zipfile.ZipFile(target) as deck:
             slides = [ET.fromstring(deck.read(f"ppt/slides/slide{i}.xml")) for i in range(1, len(cases)+1)]
@@ -801,9 +801,9 @@ class NativeProducerIntegrationTests(unittest.TestCase):
             self.assertIsNotNone(slides[5].find(".//p:pic", ns))
             self.assertFalse(any(name.endswith(".svg") for name in deck.namelist()))
             self.assertIn("\u00ad", "".join(slides[3].itertext()))
-            for i, why in [(20, "data-value"), (21, "Negative slice"), (22, "Visible words"),
-                           (26, "Visible words"), (27, "Visible words")]:
-                self.assertIn(why, json.dumps(report["slides"][i-1]["notes"]))
+            for i, why in [(20, "data-value"), (21, "Negative slice"), (22, "“Visible bars”, which the chart"),
+                           (26, "“Fee”, which the chart"), (27, "“10”, which the chart")]:
+                self.assertIn(why, json.dumps(report["slides"][i-1]["notes"], ensure_ascii=False))
             css = json.dumps(report["slides"][22]["notes"])
             for fragment in ["::first-letter", "Seven", "text-emphasis", "Priority", "corner-", "Cut tile"]:
                 self.assertIn(fragment, css)
@@ -934,6 +934,116 @@ class NativeProducerIntegrationTests(unittest.TestCase):
             self.assertIn(b">-50<", chart)
             with zipfile.ZipFile(io.BytesIO(deck.read("ppt/embeddings/chart1.xlsx"))) as book:
                 self.assertIn(b">-50<", book.read("xl/worksheets/sheet1.xml"))
+
+    def test_paint_lines_and_type_that_come_from_around_an_element_reach_it(self):
+        chart = """<figure data-chart="column" style="margin:0;padding:30px;width:600px;height:400px;background:#112233;color:white;font-family:Normal">
+            <figcaption style="height:50px">Shares</figcaption><svg width="500" height="250"><rect width="90" height="90"/></svg>
+            <table hidden style="color:#111111"><tr><th>Plan</th><th style="color:#111111">Old</th><th>New</th></tr>
+            <tr><td>First</td><td>10</td><td>20</td></tr></table></figure>"""
+        cases = {
+            "gradient": '<div style="width:400px;height:90px;background:linear-gradient(90deg,#000,#fff)"></div>'
+                '<div style="width:400px;height:90px;background:linear-gradient(90deg,#f00,rgba(0,0,255,.25))"></div>',
+            "list": '<ol style="font-weight:400"><li><b>Bold</b> start</li><li>Plain <b>end</b></li><li><b>All</b></li></ol>',
+            "table": """<table style="border-spacing:0;width:800px">
+                <tr style="background:linear-gradient(90deg,#ff0000,#0000ff)"><td style="width:400px">Left</td><td>Right</td></tr></table>
+                <table style="border-spacing:0;width:800px"><colgroup><col><col style="background:#ffcc00"></colgroup>
+                <tr style="background:#000000"><td style="background:rgba(255,255,255,.5)">Mixed</td><td>Dark</td></tr>
+                <tr><td>Bare</td><td>Column</td></tr></table>""",
+            "strike": '<div style="text-decoration:line-through"><p>Gone</p><p style="display:inline-block">Stays</p></div>',
+            "lettering": """<h2 style="width:400px;background:linear-gradient(90deg,#ff0000,#0000ff);background-clip:text;color:transparent"><b>Fade</b></h2>
+                <h3 style="background:radial-gradient(#123456,#654321);background-clip:text;color:transparent">Round</h3>""",
+            "drawing": """<svg style="display:block;background:#abcdef" width="600" height="120"><text x="20" y="60">Near<tspan x="400" y="90">Far</tspan></text></svg>
+                <svg width="300" height="120"><g opacity=".5"><g><rect width="90" height="90"/><rect x="50" width="90" height="90"/></g></g></svg>""",
+            "columns": """<div style="columns:3;column-gap:60px;column-rule:4px solid #aa5500;width:660px;height:200px;column-fill:auto">
+                <p style="margin:0;height:180px">One</p><p style="margin:0;height:180px">Two</p></div>""",
+            "corners": """<div style="width:400px;height:100px;border-radius:30%;background:navy"></div>
+                <div style="width:400px;border-radius:40px;overflow:hidden"><p style="margin:0;height:100px;border:4px solid red;background:gold">Lid</p></div>
+                <div style="width:400px;border-radius:40px;overflow:hidden"><table style="border-spacing:0;width:400px;height:80px;background:#abcdef"><tr><td>Ground</td><td>only</td></tr></table></div>
+                <div style="width:400px;border-radius:40px;overflow:hidden"><table style="border-spacing:0;width:400px"><tr><td>Painted</td><td style="background:red">cell</td></tr></table></div>""",
+            "chart": chart,
+            "palette": """<figure data-chart="column" style="margin:0;width:900px;height:400px;background:#112233;color:white"><svg width="900" height="400"></svg>
+                <table hidden><tr><th>Plan</th><th style="color:#5fe0c5">A</th>""" + "".join(f"<th>{name}</th>" for name in "BCDEFGHI") +
+                "</tr><tr><td>First</td>" + "<td>10</td>" * 9 + "</tr></table></figure>",
+            "ink": """<h1 style="position:absolute;left:60px;top:60px;margin:0">Covered</h1>
+                <div><div style="position:absolute;left:60px;top:60px;width:400px;height:80px;background:gold;mix-blend-mode:multiply"></div></div>""",
+            "letters": '<p style="font-family:Normal">Go \u2197 up</p>',
+        }
+        target, report = self.convert("around", "".join(f'<section class="slide" style="background:white">{body}</section>' for body in cases.values()))
+        ns = inspection.NS
+        notes = {name: json.dumps(slide["notes"]) for name, slide in zip(cases, report["slides"])}
+        with zipfile.ZipFile(target) as deck:
+            slides = {name: ET.fromstring(deck.read(f"ppt/slides/slide{i}.xml")) for i, name in enumerate(cases, 1)}
+            plot, many = (ET.fromstring(deck.read(f"ppt/charts/chart{i}.xml")) for i in (1, 2))
+            theme = ET.fromstring(deck.read("ppt/theme/theme1.xml"))
+        scheme = {n.tag.split("}")[-1]: n[0].get("val") for n in theme.find(".//a:clrScheme", ns)}
+        scheme.update(tx1=scheme["dk1"], bg1=scheme["lt1"], tx2=scheme["dk2"], bg2=scheme["lt2"])
+
+        def colors(node):
+            return [scheme.get(c.get("val"), c.get("val")) for c in node.iter() if c.tag.endswith(("}srgbClr", "}schemeClr"))]
+
+        def saying(name, word, tag="p:sp"):
+            return next(n for n in slides[name].iterfind(f".//{tag}", ns) if word in "".join(n.itertext()))
+
+        def left(node):
+            return int(node.find(".//a:off", ns).get("x"))
+
+        with self.subTest("two colors get their middle, which PowerPoint would mix paler"):
+            fades = slides["gradient"].findall(".//a:gradFill", ns)
+            self.assertEqual([colors(fade) for fade in fades], [["000000", "808080", "FFFFFF"], ["FF0000", "CC0033", "0000FF"]])
+        with self.subTest("a number has the type of its item, not of the first word"):
+            items = saying("list", "Bold").findall(".//a:p", ns)
+            self.assertEqual([[(r.findtext("a:t", namespaces=ns), r.find("a:rPr", ns).get("b")) for r in p.findall("a:r", ns)][0] for p in items],
+                             [("\u200b", "0"), ("Plain ", "0"), ("\u200b", "0")])
+            self.assertEqual(len(slides["list"].findall(".//a:buFontTx", ns)), 3)
+        with self.subTest("a cell shows its row, section and column"):
+            fills = [colors(list(cell.find("a:tcPr", ns))[-1]) for cell in slides["table"].findall(".//a:tc", ns)]
+            self.assertEqual([fills[0][0], fills[0][-1], fills[1][0], fills[1][-1]], ["FF0000", "800080", "800080", "0000FF"])
+            self.assertEqual(fills[2:4] + fills[5:], [["808080"], ["000000"], ["FFCC00"]])
+        with self.subTest("a line runs through every block that flows"):
+            struck = {r.findtext("a:t", namespaces=ns): r.find("a:rPr", ns).get("strike") for r in slides["strike"].iterfind(".//a:r", ns)}
+            self.assertEqual([struck["Gone"], struck["Stays"]], ["sngStrike", None])
+        with self.subTest("words in the paint of what they stand in stay visible"):
+            fade = colors(saying("lettering", "Fade").find(".//a:rPr/a:gradFill", ns))
+            self.assertEqual(fade[0], "FF0000")
+            self.assertNotEqual(fade[-1], "0000FF")  # the box goes on to the right of the word
+            self.assertIn(colors(saying("lettering", "Round").find(".//a:rPr/a:solidFill", ns))[0], ("123456", "654321"))
+        with self.subTest("a drawing keeps its ground, and labels their places"):
+            self.assertIn(["ABCDEF"], [colors(fill) for fill in slides["drawing"].findall(".//p:spPr/a:solidFill", ns)])
+            self.assertAlmostEqual(left(saying("drawing", "Far")) - left(saying("drawing", "Near")), 380 * 6350, delta=4 * 6350)
+            self.assertIn("group opacity", notes["drawing"])
+        with self.subTest("the line between two columns stands where both hold something"):
+            rules = [n for n in slides["columns"].iterfind(".//p:sp", ns) if "AA5500" in colors(n)]
+            self.assertEqual([left(n) - left(saying("columns", "One")) for n in rules], [210 * 6350])
+            self.assertNotIn("column-rule", notes["columns"])
+        with self.subTest("corners in percent are wider than tall"):
+            path = slides["corners"].find(".//a:custGeom//a:path", ns)
+            start, turn = [(int(p.get("x")), int(p.get("y"))) for p in path.iter() if p.tag.endswith("}pt")][:2]
+            self.assertAlmostEqual(start[0] / int(path.get("w")), 0.3, delta=0.01)
+            self.assertAlmostEqual(turn[0] / int(path.get("w")), 0.7, delta=0.01)
+            for paint in ("FFD700", "ABCDEF"):  # a bordered box and a table's ground, both cut by a rounded container
+                shape = next(n for n in slides["corners"].iterfind(".//p:sp", ns) if paint in colors(n))
+                self.assertIsNotNone(shape.find("p:spPr/a:prstGeom[@prst='roundRect']", ns))
+            [square] = [note for note in report["slides"][list(cases).index("corners")]["notes"] if note["what"] == "rounded table corners"]
+            self.assertEqual(square["elements"], ['<table> "Paintedcell" (table 2)'])
+        with self.subTest("a chart keeps its card, its room and the colors asked for"):
+            card = next(n for n in slides["chart"].iterfind(".//p:sp", ns) if n.find("p:spPr/a:solidFill", ns) is not None)
+            self.assertEqual(colors(card.find("p:spPr/a:solidFill", ns)), ["112233"])
+            frame = slides["chart"].find(".//p:graphicFrame/p:xfrm", ns)
+            at, size = frame.find("a:off", ns), frame.find("a:ext", ns)
+            self.assertEqual([int(size.get("cx")), int(size.get("cy"))], [540 * 6350, 290 * 6350])
+            self.assertEqual(int(at.get("x")) - left(card), 30 * 6350)
+            old, new = [colors(s.find("c:spPr/a:solidFill", ns)) for s in plot.iterfind(".//c:ser", ns)]
+            self.assertEqual(old, ["111111"])
+            first, *others = [colors(s.find("c:spPr/a:solidFill", ns)) for s in many.iterfind(".//c:ser", ns)]
+            self.assertEqual([first, len(others)], [["5FE0C5"], 8])
+            self.assertNotIn(first, others)
+            self.assertIn("categories in another typeface", notes["chart"])
+            self.assertNotEqual(new, old)
+        with self.subTest("words under an overprint are found outside its wrapper"):
+            self.assertIn("show through less", notes["ink"])
+            self.assertIn("Covered", "".join(slides["ink"].itertext()))
+        with self.subTest("a missing letter is named, not numbered"):
+            self.assertIn("it lacks \u2197;", json.dumps(report["fonts"]["notEmbedded"], ensure_ascii=False))
 
     def test_chart_amounts_units_and_series_are_visible_on_a_plain_slide(self):
         # A legend alone cannot tell a reader the amount or unit. Placing labels

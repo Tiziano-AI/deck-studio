@@ -163,12 +163,38 @@
     const count = stops.length + (stops[0].at > 0) + (stops.at(-1).at < 1);
     return count > 10 || stops.some((s) => s.at < -0.001 || s.at > 1.001) ? null : { angle: (angle + 270) % 360, stops };
   }
+  // One color as it is seen through another.
+  function laidOver(top, base) {
+    const a = top.a + base.a * (1 - top.a);
+    const mix = (i) => (parseInt(top.hex.slice(i, i + 2), 16) * top.a + parseInt(base.hex.slice(i, i + 2), 16) * base.a * (1 - top.a)) / (a || 1);
+    return { hex: [0, 2, 4].map((i) => Math.round(mix(i)).toString(16).padStart(2, "0")).join("").toUpperCase(), a };
+  }
+  // The stretch of a box's gradient that falls on a part of it. Office fits a gradient to whatever it fills.
+  function stretch({ angle, stops }, whole, part) {
+    const [dx, dy] = [Math.cos((angle * Math.PI) / 180), Math.sin((angle * Math.PI) / 180)];
+    const along = (r) => Math.abs(r.w * dx) + Math.abs(r.h * dy);
+    const middle = (r) => (r.x + r.w / 2) * dx + (r.y + r.h / 2) * dy;
+    const size = along(part) / along(whole);
+    const from = 0.5 + (middle(part) - middle(whole)) / along(whole) - size / 2;
+    const tint = (at) => {
+      const next = stops.findIndex((stop) => stop.at > at);
+      if (next < 1) return stops.at(next);
+      const [a, b] = [stops[next - 1], stops[next]];
+      const share = (at - a.at) / (b.at - a.at);
+      const alpha = a.a + (b.a - a.a) * share;
+      return { ...laidOver({ hex: b.hex, a: (share * b.a) / (alpha || 1) }, { hex: a.hex, a: 1 }), a: alpha };
+    };
+    const inner = stops.filter((stop) => stop.at > from && stop.at < from + size);
+    return { angle, stops: [{ ...tint(from), at: 0 }, ...inner.map((stop) => ({ ...stop, at: (stop.at - from) / size })), { ...tint(from + size), at: 1 }] };
+  }
+  // A gradient as large as its box. A percentage moves nothing then.
+  const fits = (s) => s.backgroundSize === "auto" && /^(-?[\d.]+%|0px) (-?[\d.]+%|0px)$/.test(s.backgroundPosition);
 
   function fillOf(el, s, seen, alpha, r = seen) {
     if (s.backgroundClip === "text") return null; // the paint of its letters
     if (s.backgroundImage === "none") return color(s.backgroundColor, alpha);
     const layers = split(s.backgroundImage);
-    if (layers.length === 1 && s.backgroundSize === "auto") {
+    if (layers.length === 1 && fits(s)) {
       const native = gradient(layers[0], r, alpha);
       if (native && (!color(s.backgroundColor) || native.stops.every((stop) => stop.a >= alpha - 0.001))) return native;
     }
@@ -219,6 +245,16 @@
     const squeeze = Math.min(1, ...[0, 1, 2, 3].map((i) => (i % 2 ? r.h : r.w) / (radii[i] + radii[(i + 1) % 4] || 1)));
     return radii.map((radius) => radius * squeeze);
   }
+  // Corners that are not as wide as they are tall, as percentages make them in an oblong box; else null.
+  function bentOf(s, r) {
+    const [a, b, c, d] = ["TopLeft", "TopRight", "BottomRight", "BottomLeft"].map((corner) => {
+      const [across, down = across] = s[`border${corner}Radius`].split(" ");
+      return [[across, r.w], [down, r.h]].map(([v, span]) => (v.endsWith("%") ? (px(v) / 100) * span : px(v)));
+    });
+    if ([a, b, c, d].every(([across, down]) => near(across, down))) return null;
+    const squeeze = Math.min(1, r.w / (a[0] + b[0]), r.w / (c[0] + d[0]), r.h / (a[1] + d[1]), r.h / (b[1] + c[1]));
+    return [a, b, c, d].map((corner) => corner.map((radius) => radius * squeeze));
+  }
   const isOval = (s) => s.borderTopLeftRadius.includes("%") && px(s.borderTopLeftRadius) >= 50;
   // A rounded container that clips its contents rounds them too, where their corners meet its own.
   const trimmed = (r, ...clips) =>
@@ -231,6 +267,20 @@
       const meets = (c) => near(r.x + i * r.w, c.x + i * c.w) && near(r.y + j * r.h, c.y + j * c.h);
       return Math.max(0, ...clips.map((c) => (c && meets(c) ? c.round[k] : 0)));
     });
+
+  const columned = (s) => s.columnCount !== "auto" || s.columnWidth !== "auto";
+  // The shapes of one box as its container cuts them.
+  const within = (items, el, clip) => !clip ? items : items.map((item) => {
+    if (item.preset === "rect") {
+      const seen = cut(item, clip);
+      const by = (item.line?.w ?? 0) / 2;
+      const round = trimmed({ x: seen.x - by, y: seen.y - by, w: seen.w + 2 * by, h: seen.h + 2 * by }, clip);
+      if (!item.line || (inside(item, clip) && round.some(Boolean)))
+        return { ...item, preset: undefined, ...seen, ...geometry(seen, round.map((radius) => Math.max(0, radius - by))) };
+    }
+    if (!inside(item, clip)) note(el, "clipped by its container", "drawn whole");
+    return item;
+  }).filter((item) => (item.w > 0 && item.h > 0) || item.preset === "line");
 
   // The fill, border and shadow of one box: usually one shape, plus a line for each side that differs.
   function skin(el, s, r, alpha, clip = SLIDE) {
@@ -253,10 +303,14 @@
     const effect = strongest(soft);
     const shadow = fill && (effect ?? (cast && strongest(shadowsOf(`${cast} 0px`, alpha))));
     const oval = isOval(s) && round.every((radius) => radius >= Math.min(r.w, r.h) / 2 - 0.5);
+    const bent = !oval && bentOf(s, r);
+    // The outline of the box, or of one that much larger.
+    const outline = (at, by) => geometry(at, oval ? "ellipse" : bent ? bent.map((corner) => corner.map((radius) => Math.max(0, radius + by)))
+      : round.map((radius) => radius && Math.max(0, radius + by)));
     // A line around the box, or inside it, that takes no room.
     const ring = (by, line) => {
       const at = { x: r.x - by, y: r.y - by, w: r.w + 2 * by, h: r.h + 2 * by };
-      return { kind: "shape", ...at, line, ...geometry(at, oval ? "ellipse" : round.map((radius) => radius && Math.max(0, radius + by))) };
+      return { kind: "shape", ...at, line, ...outline(at, by) };
     };
     const out = [];
     if (s.outlineStyle !== "none" && px(s.outlineWidth)) {
@@ -285,7 +339,7 @@
       : inset ? { color: inset, w: Math.min(inset.spread, r.w, r.h) } : undefined;
     const by = line ? line.w / 2 : 0;
     const frame = { x: r.x + by, y: r.y + by, w: r.w - 2 * by, h: r.h - 2 * by };
-    const edge = (fill || line) && geometry(frame, oval ? "ellipse" : round.map((radius) => Math.max(0, radius - by)));
+    const edge = (fill || line) && outline(frame, -by);
     // A painted background that runs off the slide is pictured as far as it is seen.
     if (fill?.shot && cropped)
       out.push(
@@ -296,7 +350,7 @@
     // Once wider than a pixel, paint the full box underneath it.
     else if (line?.dash === "double" && line.w / 6 > 1 && fill && s.backgroundClip === "border-box")
       out.push(
-        { kind: "shape", ...r, fill, shadow, ...geometry(r, oval ? "ellipse" : round) },
+        { kind: "shape", ...r, fill, shadow, ...outline(r, 0) },
         { kind: "shape", ...frame, line, ...edge },
       );
     else if (fill || line)
@@ -366,26 +420,29 @@
 
   function geometry(r, round) {
     if (round === "ellipse") return { preset: "ellipse" };
+    if (Array.isArray(round[0])) return { paths: [roundedPath(r, round)] };
     if (round.every((radius) => radius < 0.5)) return { preset: "rect" };
     if (round.some((radius) => radius > Math.min(r.w, r.h) + 0.5)) return { paths: [slicedPath(r, round)] };
     if (round.every((radius) => near(radius, round[0], 0.5)))
       return { preset: "roundRect", adjust: round[0] / Math.min(r.w, r.h) };
     return { paths: [roundedPath(r, round)] };
   }
-  function roundedPath({ x, y, w, h }, [a, b, c, d]) {
-    const k = 0.5523;
+  // Each corner as one radius, or as one across and one down.
+  function roundedPath({ x, y, w, h }, corners) {
+    const [a, b, c, d] = corners.map((corner) => [corner].flat()).map(([across, down = across]) => ({ x: across, y: down }));
+    const k = 1 - 0.5523;
     const X = x + w;
     const Y = y + h;
     return [
-      ["M", x + a, y],
-      ["L", X - b, y],
-      ["C", X - b + b * k, y, X, y + b - b * k, X, y + b],
-      ["L", X, Y - c],
-      ["C", X, Y - c + c * k, X - c + c * k, Y, X - c, Y],
-      ["L", x + d, Y],
-      ["C", x + d - d * k, Y, x, Y - d + d * k, x, Y - d],
-      ["L", x, y + a],
-      ["C", x, y + a - a * k, x + a - a * k, y, x + a, y],
+      ["M", x + a.x, y],
+      ["L", X - b.x, y],
+      ["C", X - b.x * k, y, X, y + b.y * k, X, y + b.y],
+      ["L", X, Y - c.y],
+      ["C", X, Y - c.y * k, X - c.x * k, Y, X - c.x, Y],
+      ["L", x + d.x, Y],
+      ["C", x + d.x * k, Y, x, Y - d.y * k, x, Y - d.y],
+      ["L", x, y + a.y],
+      ["C", x, y + a.y * k, x + a.x * k, y, x + a.x, y],
       ["Z"],
     ];
   }
@@ -440,10 +497,12 @@
     const svg = el.ownerSVGElement;
     const alpha = opacityOf(el);
     const size = px(s.fontSize) * scale;
+    // A line under or through a block runs through everything in it that flows.
     const line = [];
-    for (let up = el; up && up !== slide && getComputedStyle(up).display.startsWith("inline"); up = up.parentElement)
+    for (let up = el; up && up !== slide; up = up.parentElement) {
       line.push(getComputedStyle(up));
-    line.push(s);
+      if (outOfFlow(line.at(-1)) || /^inline-/.test(line.at(-1).display)) break;
+    }
     const decor = (kind) => line.find((l) => l.textDecorationLine.includes(kind));
     const link = el.closest("a[href]");
     const under = decor("underline");
@@ -483,10 +542,21 @@
       shadow: strongest(shadowsOf(s.textShadow, alpha)),
       stroke: stroke ? { color: color(s.webkitTextStrokeColor, alpha), w: stroke } : undefined,
     };
-    if (s.backgroundClip === "text" && !color(s.webkitTextFillColor))
-      run.color = gradient(split(s.backgroundImage)[0], box(el), alpha) ?? color(s.color, alpha) ?? run.color;
-    if (s.backgroundClip === "text" && s.backgroundImage !== "none" && !run.color.stops)
-      note(el, "A patterned or radial text fill", "A single color is used for editable text");
+    // Transparent letters show the background that is clipped to them, their own or that of what they stand in.
+    let painter = !svg && !color(s.webkitTextFillColor) && el;
+    while (painter && painter !== slide && getComputedStyle(painter).backgroundClip !== "text") painter = painter.parentElement;
+    if (painter && painter !== slide) {
+      const ps = getComputedStyle(painter);
+      const layers = split(ps.backgroundImage);
+      const native = layers.length === 1 && fits(ps) && gradient(layers[0], box(painter), alpha);
+      range.selectNodeContents(el);
+      if (native) run.color = stretch(native, box(painter), box(range));
+      else {
+        const tints = (ps.backgroundImage.match(/rgba?\([^)]*\)/g) ?? []).map((tint) => color(tint, alpha)).filter(Boolean);
+        run.color = tints.sort((a, b) => b.a - a.a)[0] ?? color(ps.backgroundColor, alpha) ?? { hex: behindOf(painter).hex, a: 0 };
+        if (ps.backgroundImage !== "none") note(painter, "A patterned or radial text fill", "A single color is used for editable text");
+      }
+    }
     if (split(s.textShadow).length > 1) note(el, "several text shadows", "the strongest is kept");
     ink.font = `${s.fontStyle} ${s.fontWeight} ${size}px ${s.fontFamily}`;
     ink.fontStretch = "normal";
@@ -1006,6 +1076,12 @@
       return items;
     }
     p.bullet.color = color(getComputedStyle(el, "::marker").color);
+    // PowerPoint sets the mark like the first letter after it. Where the item starts in other type, one that nobody sees goes first.
+    const first = p.runs.find((run) => !run.stop);
+    const own = runOf(el, 1).run;
+    const type = ({ font, size }) => JSON.stringify([size, p.bullet.number && font]);
+    if (type(own) !== type(first))
+      p.runs.unshift({ ...own, text: "\u200b", underline: undefined, strike: undefined });
     hang(text, (p.bullet.number ? 1.4 : 0.95) * size);
     return items;
   }
@@ -1143,9 +1219,14 @@
       return "decorated lettering";
     const angle = Math.atan2(m.b, m.a);
     if (Math.abs(angle) < 1e-3) {
-      if (el.querySelector(":scope > tspan:is([x],[y])") && ![...el.childNodes].some((n) => n.nodeType === 3 && n.data.trim()))
-        return [...el.children].flatMap((t) => textBlock([...t.childNodes], t, getComputedStyle(t), ctx));
-      return textBlock([...el.childNodes], el, s, ctx);
+      // Words with a place of their own are a text of their own.
+      const texts = [];
+      for (const node of el.childNodes) {
+        if (!texts.length || node.matches?.("[x],[y]")) texts.push([]);
+        texts.at(-1).push(node);
+      }
+      return texts.flatMap((nodes) => nodes.length === 1 && nodes[0].nodeType === 1
+        ? textBlock([...nodes[0].childNodes], nodes[0], getComputedStyle(nodes[0]), ctx) : textBlock(nodes, el, s, ctx));
     }
     const home = el.getAttribute("transform");
     const up = el.parentElement.getScreenCTM();
@@ -1168,7 +1249,7 @@
     for (let up = el; up && up.localName !== "svg"; up = up.parentElement) {
       const s = getComputedStyle(up);
       if (raster.has(up)) return raster.get(up);
-      if (up.matches("g") && +s.opacity < 1 && up.childElementCount > 1) return "group opacity";
+      if (up.matches("g") && +s.opacity < 1 && up.querySelectorAll(`${LEAVES},use`).length > 1) return "group opacity";
       if (s.clipPath !== "none") return "clipped";
       if (s.mask !== "none" && s.maskImage !== "none") return "masked";
       if (s.filter !== "none") return "filtered";
@@ -1748,22 +1829,35 @@
       note(el, paintedCell ? "A cell needs its own picture" : "The cells do not line up in a grid", "Kept as editable text boxes and shapes instead of a table");
       return [...skin(el, s, box(el), ctx.alpha), ...children(el, s, { ...ctx, asBoxes: true, loose: true })];
     }
-    const layers = (cell) => {
-      const list = [];
-      for (let up = cell; up && up !== el; up = up.parentElement) list.push(up);
-      return list;
-    };
-    const own = skin(el, s, box(el), ctx.alpha);
-    if (own.length) under.push(...own);
-    const paint = (cell) => {
-      for (const layer of layers(cell)) {
+    const own = within(skin(el, s, box(el), ctx.alpha), el, ctx.clip);
+    under.push(...own);
+    const columns = [...el.querySelectorAll(":scope > colgroup")].flatMap((group) =>
+      group.children.length ? [...group.children].flatMap((col) => Array(col.span).fill([col, group])) : Array(group.span).fill([group]));
+    // What is seen behind the words of a cell: its own paint, then that of its row, section and column.
+    const paint = (cell, column) => {
+      const seen = [];
+      for (const layer of [cell, cell.parentElement, cell.parentElement.parentElement, ...(columns[column] ?? [])]) {
         const ls = getComputedStyle(layer);
-        if (skinned(ls) && (color(ls.backgroundColor) || ls.backgroundImage !== "none")) {
-          const fill = fillOf(layer, ls, box(layer), ctx.alpha);
-          if (fill) { sourceOf.set(fill, layer); return fill; }
-        }
+        const tint = color(ls.backgroundColor);
+        if (ls.backgroundClip === "text" || !tint && ls.backgroundImage === "none") continue;
+        seen.push({ layer, ls, tint, plain: ls.backgroundImage === "none" });
+        if (tint?.a === 1) break;
       }
-      return null;
+      if (!seen.length) return null;
+      const [{ layer, ls }] = seen;
+      let fill;
+      if (seen.every(({ plain }) => plain)) {
+        fill = seen.map(({ tint }) => tint).reduce((top, base) => laidOver(top, base));
+        fill.a *= ctx.alpha;
+      } else if (seen.length === 1) {
+        fill = fillOf(layer, ls, box(cell), ctx.alpha, box(layer));
+        if (fill?.stops) fill = stretch(fill, box(layer), box(cell));
+      } else {
+        note(cell, "A patterned or layered background", "The background is a picture; text stays editable");
+        fill = { ...shot(seen.map(({ layer }) => layer), box(cell), { bare: true }), alpha: 1 };
+      }
+      if (fill) sourceOf.set(fill, layer);
+      return fill;
     };
     const side = (cell, name, first, last) => {
       // collapsed borders may be set on the cell, its row, its section or the table
@@ -1802,7 +1896,7 @@
       // A badge or plate behind cell lettering must not cover the
       // lettering when the other cell objects are lifted out of the table.
       const empty = cs.emptyCells === "hide" && s.borderCollapse === "separate" && !inner.length;
-      const fill = empty ? null : paint(cell);
+      const fill = empty ? null : paint(cell, column);
       const behind = inner.filter((item, i) => item.kind !== "text" && inner.slice(i + 1).some((t) =>
         t.kind === "text" && overlaps(t, item)));
       const lift = !stacked || (fill && behind.length);
@@ -1877,7 +1971,7 @@
         }
       }
     }
-    if (own[0]?.adjust || (s.overflow === "hidden" && px(s.borderTopLeftRadius)))
+    if (painted.length && (px(s.borderTopLeftRadius) || (ctx.clip && trimmed(box(el), ctx.clip).some((radius) => radius > 2))))
       note(el, "rounded table corners", "PowerPoint tables have square corners");
     const result = {
       kind: "table",
@@ -1921,58 +2015,64 @@
       return null;
     }
     // Do not infer a comparison by stripping off the very units being compared.
-    const locale = new Intl.NumberFormat(el.closest("[lang]")?.lang || "en");
+    const lang = data.closest("[lang]")?.lang || "en";
+    const locale = new Intl.NumberFormat(lang);
     const mark = locale.formatToParts(1.5).find((part) => part.type === "decimal").value;
     const separator = locale.formatToParts(123456).find((part) => part.type === "group")?.value;
     const says = (cell) => cell.textContent.trim();
     const values = new Map();
     let unit, places = 0, grouped = false;
-    const fallback = (why = "Mixed units or ambiguous chart values") => {
+    const fallback = (why) => {
       note(el, why, "Kept the drawing instead of making a chart");
       return null;
     };
     if (data.querySelector("[data-value]")) return fallback("The hidden table has separate data-value overrides");
     if (rows.slice(1).some(([label]) => !says(label)) ||
-        rows[0].slice(1).some((cell) => !says(cell))) return fallback();
+        rows[0].slice(1).some((cell) => !says(cell))) return fallback("A row or column of the hidden table has no name");
     for (const cell of rows.slice(1).flatMap((row) => row.slice(1))) {
       const raw = says(cell).replaceAll("−", "-");
       if (!raw) continue;
+      const unread = `“${says(cell)}” in the hidden table is not one number as “${lang}” writes it`;
       const match = /^(-?)([^\d+()-]*?)(-?)(\d(?:[\d.,\s’']*\d)?)([^\d+()-]*)$/u.exec(raw);
-      if (!match || (match[1] && match[3])) return fallback();
+      if (!match || (match[1] && match[3])) return fallback(unread);
       const [, sign, prefix, minus, digits, suffix] = match;
       if (/[.,]$/.test(prefix) || /^[.,]/.test(suffix) ||
-          !/^\s*\p{Sc}?\s*$/u.test(prefix) || !/^\s*[\p{L}\p{Sc}%‰°/²³]*$/u.test(suffix)) return fallback();
+          !/^\s*\p{Sc}?\s*$/u.test(prefix) || !/^\s*[\p{L}\p{Sc}%‰°/²³]*$/u.test(suffix)) return fallback(unread);
       const [whole, fraction = "", more] = digits.split(mark);
       const groups = separator ? whole.split(separator) : [whole];
       if (more !== undefined || !/^\d*$/.test(fraction) || !/^\d+$/.test(groups[0]) ||
           (groups.length > 1 && (groups[0].length > 3 || groups[0][0] === "0")) ||
-          !groups.slice(1).every((g) => /^\d{3}$/.test(g))) return fallback();
+          !groups.slice(1).every((g) => /^\d{3}$/.test(g))) return fallback(unread);
       const value = Number(`${sign}${minus}${groups.join("")}.${fraction}`);
-      if (!Number.isFinite(value) || (whole + fraction).replace(/\D/g, "").length > 15) return fallback();
+      if (!Number.isFinite(value) || (whole + fraction).replace(/\D/g, "").length > 15) return fallback(unread);
       if (value < 0 && ["pie", "doughnut"].includes(kind[2])) return fallback("Negative slice in a pie or doughnut");
       values.set(cell, value);
       const labels = [prefix, suffix];
-      if (unit?.some((s, i) => s.trim() !== labels[i].trim())) return fallback();
+      if (unit?.some((s, i) => s.trim() !== labels[i].trim())) return fallback(`“${says(cell)}” in the hidden table has another unit than the values before it`);
       unit = labels;
       places = Math.max(places, fraction.length);
       grouped ||= groups.length > 1;
     }
-    if (!unit || places > 15) return fallback();
+    if (!unit || places > 15) return fallback("The hidden table has no values");
     const quote = (s) => s ? `"${s.replaceAll('"', '""')}"` : "";
     const format = quote(unit[0]) + (grouped ? "#,##0" : "0") + (places ? `.${"0".repeat(places)}` : "") + quote(unit[1]);
+    // A cell that differs from its table, or names a color itself, asks for that color.
     const plain = getComputedStyle(data).color;
-    const tint = (cell) => (getComputedStyle(cell).color === plain ? null : color(getComputedStyle(cell).color));
+    const tint = (cell) => cell.style.color || getComputedStyle(cell).color !== plain ? color(getComputedStyle(cell).color) : null;
     const caption = el.querySelector(":scope > figcaption");
-    const rect = box(el);
+    const es = getComputedStyle(el);
+    const [top, right, bottom, left] = ["Top", "Right", "Bottom", "Left"].map((side) => px(es[`border${side}Width`]) + px(es[`padding${side}`]));
+    const whole = box(el);
+    const rect = { x: whole.x + left, y: whole.y + top, w: whole.w - left - right, h: whole.h - top - bottom };
     if (caption?.checkVisibility()) {
       const bounds = box(caption);
       if (bounds.h >= rect.h - 1) return fallback("Caption beside the chart");
-      if (bounds.y <= rect.y + 1) {
-        rect.h -= bounds.h;
-        rect.y += bounds.h;
-      } else rect.h = Math.min(rect.h, bounds.y - rect.y);
-      if (rect.h < 1) return fallback();
+      const end = rect.y + rect.h;
+      if (bounds.y + bounds.h / 2 < rect.y + rect.h / 2) rect.y = Math.max(rect.y, bounds.y + bounds.h);
+      else rect.h = bounds.y - rect.y;
+      rect.h = Math.min(rect.h, end - rect.y);
     }
+    if (rect.w < 1 || rect.h < 1) return fallback("No room for a chart");
     // The chart takes the size most of the drawing's words have, not the one of a big number in a ring.
     const sizes = Map.groupBy(
       [...el.querySelectorAll("text,tspan,p,span,div")].filter(
@@ -2002,12 +2102,12 @@
       ...(direct ? [...values.keys()].map(says) : [])], (word) => word);
     if ([el, ...el.querySelectorAll("*")].some((part) => !caption?.contains(part) &&
         (painted.get(part)?.marker?.text || part.matches("use") && words.has(part))))
-      return fallback("Visible words the chart would not show");
+      return fallback("Words the chart would not show");
     const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       if (caption?.contains(node)) continue;
       const text = painted.get(node)?.text?.trim();
-      if (text && !labels.get(text)?.pop()) return fallback("Visible words the chart would not show");
+      if (text && !labels.get(text)?.pop()) return fallback(`“${text}”, which the chart would not show`);
     }
     exceptions.add(el);
     note(el, "A chart with a data table", "PowerPoint redraws the chart and its labels from the hidden table");
@@ -2026,7 +2126,7 @@
         alt: altOf(el),
         run,
         direct,
-        paper: behindOf(el).hex,
+        paper: behindOf(data).hex,
         series: rows[0].slice(1).map((head, i) => ({
           name: says(head),
           color: tint(head),
@@ -2202,9 +2302,13 @@
   function content(el, s, ctx) {
     if (el.matches("figure[data-chart]")) {
       const native = chart(el, ctx);
-      if (native) return native;
+      // The cards around the drawing stay; only the drawing makes room for the chart.
+      if (native) return [el, ...el.querySelectorAll(":has(svg)")].flatMap((card) => skin(card, getComputedStyle(card), box(card), ctx.alpha)).concat(native);
     }
-    if (el.localName === "svg") return drawing(el, ctx);
+    if (el.localName === "svg") {
+      const card = within(skin(el, s, box(el), ctx.alpha, ctx.clip && cut(ctx.clip, SLIDE)), el, ctx.clip);
+      return card.length ? group([...card, ...drawing(el, ctx)], el) : drawing(el, ctx);
+    }
     if (el.localName === "img") return image(el, s, ctx);
     if (el.localName === "table") return table(el, s, ctx);
     const r = box(el);
@@ -2223,17 +2327,7 @@
       if (!el.textContent.trim()) return picture(el, r, `clip-path ${s.clipPath}`);
       note(el, `clip-path ${s.clipPath}`, "drawn whole, so its text stays text");
     }
-    if (ctx.clip)
-      own = own
-        .map((item) => {
-          if (item.preset === "rect" && !item.line) {
-            const seen = cut(item, ctx.clip);
-            return { ...item, preset: undefined, ...seen, ...geometry(seen, trimmed(seen, ctx.clip)) };
-          }
-          if (!inside(item, ctx.clip)) note(el, "clipped by its container", "drawn whole");
-          return item;
-        })
-        .filter((item) => (item.w > 0 && item.h > 0) || item.preset === "line");
+    own = within(own, el, ctx.clip);
     if (clips) {
       const [top, right, bottom, left] = ["Top", "Right", "Bottom", "Left"].map((side) => px(s[`border${side}Width`]));
       const hole = { x: r.x + left, y: r.y + top, w: r.w - left - right, h: r.h - top - bottom };
@@ -2243,7 +2337,7 @@
       const clip = ctx.clip ? cut(ctx.clip, hole) : hole;
       ctx = { ...ctx, clip: { ...clip, round: trimmed(clip, hole, ctx.clip) } };
     }
-    if (s.columnCount !== "auto" || s.columnWidth !== "auto") {
+    if (columned(s)) {
       const left = px(s.paddingLeft) + px(s.borderLeftWidth);
       const inner = r.w - left - px(s.paddingRight) - px(s.borderRightWidth);
       const gap = s.columnGap === "normal" ? px(s.fontSize) : px(s.columnGap);
@@ -2257,6 +2351,15 @@
       }
     }
     let items = joinText(children(el, s, ctx));
+    // The line between two columns, as far as they hold something.
+    if (columned(s) && s.columnRuleStyle !== "none") {
+      const { n = 1, x, step, width } = ctx.columns ?? {};
+      const line = { color: color(s.columnRuleColor, ctx.alpha), w: px(s.columnRuleWidth), dash: dashOf({ style: s.columnRuleStyle }) };
+      const top = r.y + px(s.paddingTop) + px(s.borderTopWidth);
+      const h = r.y + r.h - px(s.paddingBottom) - px(s.borderBottomWidth) - top;
+      for (let i = 1; i < n; i++) if (line.color && items.some((item) => item.x > x + i * step - 2))
+        own.push({ kind: "shape", preset: "line", line, x: x + i * step - (step - width) / 2, y: top, w: 0, h });
+    }
     if (s.display === "list-item") items = bulletOf(el, s, items);
     // Join the paragraphs inside a list, but never absorb the following block
     // into it just because the two share a margin.
@@ -2448,11 +2551,12 @@
   }
   const accepts = {
     "outline-style": (v) => ["solid", "dashed", "dotted", "double"].includes(v),
-    "background-clip": (v, s) => split(s.backgroundImage).length > 1 || v === "padding-box" && !px(s.borderWidth) || !color(s.backgroundColor) && s.backgroundImage === "none",
+    "background-clip": (v, s) => v === "text" || split(s.backgroundImage).length > 1 || v === "padding-box" && !px(s.borderWidth) || !color(s.backgroundColor) && s.backgroundImage === "none",
     "background-origin": (_, s) => s.backgroundImage === "none" || split(s.backgroundImage).length > 1,
     "background-attachment": (v) => split(v).every((a) => a === "scroll"),
     "background-blend-mode": (_, s) => split(s.backgroundImage).length > 1,
-    "column-rule-width": (_, s) => s.columnRuleStyle === "none",
+    "column-rule-style": (v, s) => columned(s) && accepts["outline-style"](v),
+    "column-rule-width": (_, s) => s.columnRuleStyle === "none" || columned(s),
     "row-rule-width": (_, s) => s.rowRuleStyle === "none",
     "clip-path": (v, _, el) => el instanceof SVGElement || Boolean(cutout(v, box(el))),
     "text-transform": (v) => ["uppercase", "lowercase", "capitalize"].includes(v),
@@ -2462,13 +2566,16 @@
     "text-underline-offset": (v, s) => px(v) <= 0.2 * px(s.fontSize),
     "text-decoration-thickness": (v, s) => px(v) <= 0.12 * px(s.fontSize),
     "writing-mode": (v) => v.startsWith("vertical"),
+    // The note on vertical writing covers these.
+    "text-orientation": (_, s) => s.writingMode.startsWith("vertical"),
+    "-webkit-text-orientation": (_, s) => s.writingMode.startsWith("vertical"),
     "empty-cells": (v) => v === "hide",
     "border-image-source": (v) => v === "none",
   };
   for (const side of ["top", "right", "bottom", "left"])
     accepts[`border-${side}-style`] = accepts["outline-style"];
   for (const corner of ["top-left", "top-right", "bottom-left", "bottom-right"])
-    accepts[`border-${corner}-radius`] = (v, _, el) => !v.includes(" ") && !el.matches("td,th");
+    accepts[`border-${corner}-radius`] = (_, _s, el) => !el.matches("td,th");
 
   function cssAudit() {
     const probe = document.createElement("i");
@@ -2574,9 +2681,20 @@
     const { members, area, isolated } = layer;
     const rect = cut(cut(area, ctx.clip ?? SLIDE), SLIDE);
     if (rect.w <= 0 || rect.h <= 0) return [];
+    // A masked group composites its own inks in isolation. Blending that
+    // picture with the paper again would tint its translucent shadows and
+    // veil any editable letters underneath.
+    const masked = isolated || members.every((member) => member.matches("svg") &&
+      [member, ...member.querySelectorAll("*")].every((node) =>
+        getComputedStyle(node).mixBlendMode === "normal" || node.parentElement.closest("[mask]")));
+    // Bake the backdrop into the image unless that would cover an earlier live label.
+    const beneath = (other) => (other.compareDocumentPosition(el) & 4) && !other.contains(el) && !members.some((member) => member.contains(other)) &&
+      !other.closest("defs") && [...other.childNodes].some((node) => node.nodeType === 3 && node.data.trim()) && overlaps(rect, box(other));
+    const blend = masked ? "isolated" : [...slide.querySelectorAll("*")].some(beneath) ? "overprint" : "paper";
     const labels = [];
     for (const member of members) {
-      note(member, isolated ? "Overlapping translucent objects" : "Overlapping inks", "Kept as one picture; labels stay editable above it");
+      note(member, isolated ? "Overlapping translucent objects" : "Overlapping inks",
+        blend === "overprint" ? "Kept as one picture; the words under it show through less than in the browser" : "Kept as one picture; labels stay editable above it");
       if (member.matches("svg")) {
         for (const text of member.querySelectorAll("text")) {
           if (text.closest("defs") || !text.checkVisibility()) continue;
@@ -2597,23 +2715,10 @@
       for (const label of labels) for (const p of label.paragraphs ?? []) for (const run of p.runs) {
         const tint = run.color;
         if (!tint?.hex || !a) continue;
-        const rgb = (c, i) => parseInt(c.hex.slice(i, i + 2), 16);
-        const hex = [0, 2, 4].map((i) => Math.round(rgb(tint, i) * a + rgb(paper, i) * (1 - a))
-          .toString(16).padStart(2, "0")).join("").toUpperCase();
-        run.color = { hex, a: Math.min(1, tint.a / a) };
+        run.color = { hex: laidOver({ hex: tint.hex, a }, paper).hex, a: Math.min(1, tint.a / a) };
       }
     }
     const alt = [...new Set(members.map(altOf).filter(Boolean))].join("; ");
-    // A masked group composites its own inks in isolation. Blending that
-    // picture with the paper again would tint its translucent shadows and
-    // veil any editable letters underneath.
-    const masked = isolated || members.every((member) => member.matches("svg") &&
-      [member, ...member.querySelectorAll("*")].every((node) =>
-        getComputedStyle(node).mixBlendMode === "normal" || node.parentElement.closest("[mask]")));
-    // Bake the backdrop into the image unless that would cover an earlier live label.
-    const blend = masked ? "isolated" : [...el.parentElement.children].some((other) =>
-      (other.compareDocumentPosition(el) & 4) && !other.matches("defs") && other.textContent.trim() &&
-        [other, ...other.children].some((part) => overlaps(rect, box(part)))) ? "overprint" : "paper";
     return group([{ kind: "picture", ...rect, image: shot(members, rect, { solid: blend === "paper", blend }), alt }, ...labels], el);
   }
 
@@ -2891,12 +2996,15 @@
   };
   // The fonts asked for on slide i, element by element, to hold against what Chrome says it used.
   globalThis.typedFonts = () =>
-    [...document.querySelectorAll(".slide.active[data-ds-pptx-type], .slide.active [data-ds-pptx-type]")].map((el) => ({
-      chars: [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => painted.get(n)?.text ?? n.data).join(""),
-      font: styles.get(el).run.font,
-      text: describe(el),
-      mixed: [...el.children].some((child) => child.textContent.trim()),
-    }));
+    [...document.querySelectorAll(".slide.active[data-ds-pptx-type], .slide.active [data-ds-pptx-type]")].map((el) => {
+      const words = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => painted.get(n)?.text ?? n.data).join("");
+      return {
+        chars: words.trim() ? words : (painted.get(el)?.marker?.text ?? ""),
+        font: styles.get(el).run.font,
+        text: describe(el),
+        mixed: words.trim() && [...el.children].some((child) => child.textContent.trim()),
+      };
+    });
   const plainStyle = (s) =>
     Object.fromEntries(
       [

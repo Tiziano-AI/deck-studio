@@ -21,8 +21,8 @@ Then read the report. Under each slide, `notes` lists what PowerPoint can't do l
 the browser, for which element, and what became of it. It stayed as a picture, was
 simplified or was left out. If the audience would miss it, change the HTML and
 convert again. Expect that for text along a curve, masks, blended colors and
-filters, several shadows on one thing, a gradient inside letters, vertical writing
-and moving parts, of which only the last state remains.
+filters, several shadows on one thing, a radial or layered gradient inside letters,
+vertical writing and moving parts, of which only the last state remains.
 
 A number after an element, such as `(input 3)`, counts that kind of element on
 the slide in HTML order. Check prices, signs and punctuation where reading
@@ -64,11 +64,14 @@ labels:
 
 Series run across, categories down, all in one unit. Give each series' heading cell
 the color its series has in the drawing; in a pie or doughnut, which take one
-series, each category's heading cell. Use ordinary numbers in the deck's language
-with the same unit throughout. Keep negative values out of pies and doughnuts.
-Put any other visible words in a caption above or below the drawing. Otherwise
-the drawing stays a drawing. The exporter checks both the chart and its editable
-worksheet against the table.
+series, each category's heading cell. Write numbers as the deck's `lang` does, `4.8`
+in English and `4,8` in Italian, with the same unit throughout. Keep negative values
+out of pies and doughnuts. In the drawing, show only the table's names and values.
+Everything else, such as the numbers along an axis, its title or a remark, goes into
+a caption above or below. Otherwise the drawing stays a drawing, and the report names
+the word or number in the way. The exporter checks both the chart and its editable
+worksheet against the table. PowerPoint for Mac sets the legend and the categories
+in a typeface of its own if the deck's travels in the file.
 
 The types are `column`, `bar`, `line`, `area`,
 `pie`, `doughnut`, `stacked-column`, `stacked-bar` and `stacked-area`.
@@ -102,6 +105,11 @@ editing with them. It names them `DS …`, so that PowerPoint doesn't take anoth
 version from the computer. If a family comes in files for different ranges of
 letters, one word can use several numbered faces of that family. PowerPoint for
 Mac uses them; nobody has tried PowerPoint for Windows yet.
+
+If a deck is opened again on a Mac, or right after another with the same typefaces,
+PowerPoint can show some words in a different one. The file is fine: quit PowerPoint
+and open it again. Do that before you judge a deck there, and tell whoever will
+work with it on a Mac.
 
 `fonts.notEmbedded` in the report names every typeface the file needs and doesn't
 carry whole, with the reason. Tell the person. Without them PowerPoint substitutes

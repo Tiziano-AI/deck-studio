@@ -35,7 +35,7 @@ A sunlit Italian street wall where every piece of news is pasted up on paper, ov
 ## Slides you won't find in the deck
 - **Steps:** three to five bills, each pasted over the right edge of the one before and hung a little lower; big gothic numeral, day or name, one sentence.
 - **One sentence:** one white strip running in from the left edge of a bare wall at 160 %, with the tree's shadow above it.
-- **A correction:** leave the old figure printed and paste a small white slip with the new one over it, turned 1 degree.
+- **A correction:** leave the old figure printed and paste a small white slip with the new one over it, turned 1 degree. The check warns that the old figure is covered; that is right here, as long as both can be read.
 - **Options:** two or three pages side by side, edge to edge, one giant word each, then the same three facts at the same height.
 - **People or a quote:** the words on a bill in the speaker's colour, the name in gothic. A photo becomes a printed bill: square-cornered, in `.stock`, wrinkles on top.
 - **Your subject's objects:** draw them in SVG like a linocut: solid ink shapes standing on one solid ground, windows and wheels cut out in the paper colour, white only for snow or light. No outlines, no icon set. If the object isn't part of the explanation, leave it out.

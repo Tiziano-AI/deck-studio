@@ -11,7 +11,7 @@
   <figcaption><b class="num">47</b><span class="name">Ward 3</span></figcaption></figure>
 ```
 Keep the common CSS and the script at the end of `deck.html`. Change `data-run` and the bands, their hairs and the `<figcaption>` follow: below a `down` run, 24 px beyond an `across` run. **Change the printed number yourself.**
-- `down` hangs from `top` and takes a width. `across` starts at `left` and takes a height. The photograph always stands before that line, so the bars share a start.
+- `down` hangs from `top` and takes a width. `across` starts at `left` and takes a height. The photograph always stands before that line, so the bars share a start. To the left of an `across` run it needs height × image width ÷ image height × cut: start the run at least that far in, or the picture leaves the slide.
 - `data-photo="images/ward.jpg"` with no `<img>` gives the run alone, for tables, charts and beside text. Show the photograph itself on an earlier slide.
 - `<div class="strip">` lays `across` figures end to end; there `data-work="12"` makes the photograph itself 12 bands wide.
 - **One slide, one scale:** the same `data-band` for every run. Longest value × band must fit: 12 px down or 7 to 27 px across for up to about 50. Keep the unit for comparison even beyond 60 if the bands still read. If not, let a band be more (a week, €1,000) and say so in the key. 4.5 draws half a band.

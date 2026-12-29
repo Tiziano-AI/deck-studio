@@ -60,6 +60,9 @@ async function run() {
     const deck = await readDeck(source);
     stop.signal.throwIfAborted();
     const fonts = await chooseFonts(deck);
+    for (const { items, notes } of deck.slides)
+      if (items.some((item) => item.kind === "chart" && fonts.nameOf(item.run.font).embedded))
+        notes.find((note) => note.what === "A chart with a data table").how += "; on a Mac, its legend and categories in another typeface";
     const bytes = seal(await writeDeck({ ...deck, fonts }));
     Object.assign(report, summary(deck, fonts, bytes));
     await mkdir(dirname(target), { recursive: true });
@@ -97,7 +100,7 @@ async function checkWords(file, slides, report) {
     { encoding: "utf8", maxBuffer: 32 << 20, timeout: 60000, signal: stop.signal }).catch((error) => {
       throw new Error(`PowerPoint inspection failed: ${error.stdout || error.code || "interrupted"}`);
     });
-  const words = (s) => s.normalize("NFC").replaceAll("\u00ad", "").replace(/\u200e(\p{Sc})\u200e(?=\p{N})/gu, "$1").match(/\S+/gu) ?? [];
+  const words = (s) => s.normalize("NFC").replace(/[\u00ad\u200b]/gu, "").replace(/\u200e(\p{Sc})\u200e(?=\p{N})/gu, "$1").match(/\S+/gu) ?? [];
   for (const { slide, text, chartData } of JSON.parse(stdout).slides) {
     const expectedCharts = slides[slide - 1].items.filter((item) => item.kind === "chart").map(({ categories, series }) =>
       series.map(({ name, values }) => [name, categories, values]));
@@ -571,9 +574,9 @@ async function chooseFonts({ faces, drawn, slides }) {
       missing.set(typeface, !face.font.truetype ? "PowerPoint needs TrueType outlines for editable type" : `its license does not allow embedding in an editable file${along({ ...font, features })}`);
     if (face.font.embeddable && absent.length) {
       const file = embedded.get(`${typeface}|${slot}`);
-      file.missingGlyphs = [...new Set([...(file.missingGlyphs ?? []),
-        ...absent.map((c) => `U+${c.toString(16).toUpperCase()}`)])];
-      missing.set(typeface, `PowerPoint substitutes missing characters: ${file.missingGlyphs.join(", ")}`);
+      file.missingGlyphs = [...new Set([...(file.missingGlyphs ?? []), ...absent.map((c) => String.fromCodePoint(c))])];
+      const [shown, more] = [file.missingGlyphs.slice(0, 12), file.missingGlyphs.length - 12];
+      missing.set(typeface, `it lacks ${shown.join(" ")}${more > 0 ? ` and ${more} more` : ""}; PowerPoint takes them from another typeface`);
     }
     names.set(key, {
       typeface,

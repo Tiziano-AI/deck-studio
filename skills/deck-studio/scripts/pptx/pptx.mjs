@@ -448,6 +448,14 @@ function paint(fill, look) {
   const stops = [...fill.stops];
   if (stops[0].at > 0) stops.unshift({ ...stops[0], at: 0 });
   if (stops.at(-1).at < 1) stops.push({ ...stops.at(-1), at: 1 });
+  // PowerPoint mixes two colors as light, which looks paler. With a third between them it mixes as the browser does.
+  if (stops.length === 2 && stops[0].hex !== stops[1].hex) {
+    const [a, b] = stops;
+    const [of, to] = [a.a ?? 1, b.a ?? 1];
+    const mixed = [0, 2, 4].map((i) => (parseInt(a.hex.slice(i, i + 2), 16) * of + parseInt(b.hex.slice(i, i + 2), 16) * to) / (of + to || 1));
+    const hex = mixed.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("").toUpperCase();
+    stops.splice(1, 0, { hex, a: (of + to) / 2, at: (a.at + b.at) / 2 });
+  }
   // PowerPoint can discard stops in the same tenth of a percent, turning
   // a sharp cut into a long fade. Center the smallest reliable step on it.
   const step = Math.min(100, Math.floor(100000 / (stops.length - 1)));
@@ -644,7 +652,7 @@ function bulletXml(bullet, look) {
   const color = bullet.color ? `<a:buClr>${tint(bullet.color, look)}</a:buClr>` : "";
   const { number: type, start } = bullet;
   if (type)
-    return `${color}<a:buFont typeface="+mj-lt"/><a:buAutoNum${attrs({ type, startAt: start > 1 && start })}/>`;
+    return `${color}<a:buFontTx/><a:buAutoNum${attrs({ type, startAt: start > 1 && start })}/>`;
   return `${color}<a:buFont typeface="Arial"/><a:buChar char="${esc(bullet.char)}"/>`;
 }
 

@@ -23,7 +23,9 @@ export function chartParts(item, look, nameOf, lang) {
   const theme = Array.from({ length: 6 }, (_, i) => look.scheme.get(`accent${i + 1}`));
   const extra = ground > 128 ? ["238478", "E69636", "3264A8", "AD4563", "8257AD", "658238"]
     : ["5FE0C5", "FFB547", "82BDFF", "FC8794", "D6ABFF", "C5E97C"];
-  const palette = [...new Set([...theme.filter((c) => contrast(c) > 55), hex, ...extra])];
+  // No series borrows the color that another one asks for.
+  const asked = new Set([...tints, ...series.map((s) => s.color)].map((tint) => tint?.hex));
+  const palette = [...new Set([...theme.filter((c) => contrast(c) > 55), hex, ...extra])].filter((c) => !asked.has(c));
   const accent = (i) => color(palette[i % palette.length]);
   const strings = (ref, values) =>
     xml`
