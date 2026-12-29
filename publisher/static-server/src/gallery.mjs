@@ -38,7 +38,8 @@ function returnPath(value) {
   return value === '/' || value === '/collection' ? value : resourcePath(value) ?? '';
 }
 
-function shell({ site = {}, authenticated = false, visit = '', page, title, body }) {
+/** `visit`: the one this page was made for, so that it notices another. None for the answer to a form. */
+function shell({ site = {}, authenticated = false, visit, page, title, body }) {
   const name = typeof site.title === 'string' && site.title.trim() ? site.title.trim() : 'Decks';
   const branded = site.brand === 'smoothoperator';
   const titleText = `${title} · ${name}`;
@@ -52,7 +53,7 @@ function shell({ site = {}, authenticated = false, visit = '', page, title, body
     ? `<form action="/logout" method="post" class="logout"><button class="nav-link" type="submit">Sign out</button></form>`
     : '';
   return `<!doctype html>
-<html lang="en" data-brand="${branded ? 'smoothoperator' : 'neutral'}" data-visit="${escapeHtml(visit)}">
+<html lang="en" data-brand="${branded ? 'smoothoperator' : 'neutral'}"${visit === undefined ? '' : ` data-visit="${escapeHtml(visit)}"`}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -163,7 +164,7 @@ export function renderLogin({ authenticated = false, label = '', visit, site = {
       <form action="/login" method="post" class="key-form">
         <input type="hidden" name="return_to" value="${escapeHtml(returnPath(returnTo))}">
         <label class="key-label" for="access-key">Your access key</label>
-        <div class="keybox"><input id="access-key" name="key" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" required maxlength="256"${error ? ' aria-invalid="true" aria-describedby="key-error" autofocus' : note ? ' aria-describedby="key-note"' : ''}><button class="reveal icon-button" type="button" aria-label="Show key" aria-controls="access-key" aria-pressed="false" data-reveal-key data-enhance hidden>${icon('eye')}</button></div>
+        <div class="keybox"><input id="access-key" name="key" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" required maxlength="256" aria-describedby="key-error key-note"${error ? ' aria-invalid="true" autofocus' : ''}><button class="reveal icon-button" type="button" aria-label="Show key" aria-controls="access-key" aria-pressed="false" data-reveal-key data-enhance hidden>${icon('eye')}</button></div>
         ${error ? `<p class="error" id="key-error" role="alert">${escapeHtml(error)}</p>` : ''}
         <button class="button primary" type="submit">${authenticated ? hasTarget ? 'Change key and open deck' : 'Use this key' : hasTarget ? 'Open deck' : 'Open your collection'} ${icon('arrow')}</button>
       </form>

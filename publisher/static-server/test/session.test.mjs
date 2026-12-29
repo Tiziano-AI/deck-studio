@@ -4,7 +4,7 @@ import test from 'node:test';
 import { onSessionChange } from '../src/session.mjs';
 
 test('a page that comes back after a sign-out is told once, and not while Safari is still restoring it', async t => {
-  const names = ['window', 'document', 'localStorage'];
+  const names = ['window', 'document', 'localStorage', 'sessionStorage'];
   t.after(() => { for (const name of names) delete globalThis[name]; });
   globalThis.window = new EventTarget();
   globalThis.document = Object.assign(new EventTarget(), { cookie: 'a=1; decks_visit=first', documentElement: { dataset: { visit: 'first' } } });
@@ -34,4 +34,19 @@ test('a page that comes back after a sign-out is told once, and not while Safari
   onSessionChange(visit => { told.push(`third ${visit}`); });
   await pause(5);
   assert.deepEqual(told, ['out', 'second out']);
+  // Nor one whose cookie never reaches the server: once is enough, until another visit begins.
+  const kept = new Map();
+  globalThis.sessionStorage = { getItem: name => kept.get(name) ?? null, setItem: (name, value) => { kept.set(name, value); } };
+  for (const cookie of ['stuck', 'stuck', 'stuck', 'next']) {
+    document.cookie = `decks_visit=${cookie}`;
+    onSessionChange(visit => { told.push(`fourth ${visit}`); });
+    await pause(5);
+  }
+  assert.deepEqual(told.filter(said => said.startsWith('fourth')), ['fourth stuck', 'fourth next']);
+  // The answer to a form names no visit: loading it again would send the form again.
+  delete document.documentElement.dataset.visit;
+  onSessionChange(() => { told.push('fifth'); });
+  comeBack();
+  await pause(5);
+  assert.ok(!told.includes('fifth'));
 });

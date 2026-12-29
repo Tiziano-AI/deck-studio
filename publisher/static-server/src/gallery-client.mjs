@@ -65,10 +65,11 @@ async function submit(event) {
   document.querySelector('[role="alert"]')?.remove();
   if (key) key.ariaInvalid = null;
   const answer = await fetch(form.action, { method: 'POST', headers: { accept: 'application/json' }, body, redirect: 'error', signal: AbortSignal.timeout(15000) })
-    .then(response => response.json()).catch(() => null);
+    .then(async response => ({ ...await response.json(), status: response.status })).catch(() => ({}));
   // Anything on the way can answer, and an answer can break off. What the server did shows in its cookie.
   const now = visit();
-  const next = answer?.ok === true && /^\//.test(answer.data?.location) && new URL(location.origin + answer.data.location);
+  const { location: path } = (answer.status === 200 && answer.ok === true && answer.data) || {};
+  const next = typeof path === 'string' && path.startsWith('/') && new URL(location.origin + path);
   if (form === keyForm ? !['', before, 'out'].includes(now) : now === 'out') {
     // The other windows close what they show even if the way on is lost from here.
     announce();
@@ -80,9 +81,9 @@ async function submit(event) {
     return;
   }
   wait(null);
-  const { code, message: reason } = (form === keyForm && answer?.error) || {};
-  const refusal = ['key_refused', 'busy'].includes(code) && typeof reason === 'string' && reason;
-  const wrong = refusal && code === 'key_refused';
+  const { code, message: reason } = (form === keyForm && answer.ok === false && answer.error) || {};
+  const refusal = { 401: 'key_refused', 429: 'busy' }[answer.status] === code && typeof reason === 'string' && reason.trim();
+  const wrong = refusal && answer.status === 401;
   if (wrong && key.value !== body.get('key')) return; // Another key stands there by now, and nobody has checked that one.
   const message = document.createElement('p');
   message.setAttribute('role', 'alert');
@@ -93,7 +94,6 @@ async function submit(event) {
       ? 'Your browser didn’t keep this site’s cookie, so your key can’t open anything. Allow cookies here and try again.'
       : 'This site isn’t answering. Look at your connection and try again.');
     form.querySelector('.keybox').after(message);
-    key.setAttribute('aria-describedby', message.id);
     key.ariaInvalid = wrong ? 'true' : null;
     if (wrong) {
       key.value = '';
@@ -141,9 +141,9 @@ if (file && performance.getEntriesByType('navigation')[0]?.type === 'navigate') 
 
 /** Load this page again as whoever is signed in now. */
 function showSession() {
-  // At /login itself this page may be the answer to a key, and reloading it would send that key again.
+  // To load the answer to a form again is to send the form again; such a page names no visit.
   // At a file's address, reloading would fetch the file and leave this page as it is.
-  if (location.pathname === '/login' ? !location.search : keyForm && /\.\w+$/.test(location.pathname)) {
+  if (root.dataset.visit === undefined || keyForm && /\.\w+$/.test(location.pathname)) {
     location.replace(`/login?return_to=${encodeURIComponent(keyForm?.elements.return_to.value ?? '')}${location.hash}`);
   } else location.reload();
 }

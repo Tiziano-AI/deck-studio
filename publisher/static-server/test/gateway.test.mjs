@@ -246,9 +246,10 @@ test("sessions and policy persist through restart; missing/corrupt policy never 
   titles((await f.request("/collection", { cookie: session.cookie })).text, ["beta", "gamma"], ["alpha"]);
   renameSync(f.policyPath, `${f.policyPath}.held`);
   assert.equal((await f.request("/")).status, 503);
-  writeFileSync(`${f.policyPath}.held`, "not a sqlite policy");
-  // A page that didn't name the visit would load itself again and again.
-  assert.match((await f.request("/", { cookie: `${session.cookie}; decks_visit=0123456789ab`, headers: { accept: "text/html" } })).text, /data-visit="0123456789ab"/);
+  // Without its policy the gallery knows nobody. A page that named another visit than the browser's would load itself again.
+  const lost = (await f.request("/", { cookie: `${session.cookie}; decks_visit=0123456789ab`, headers: { accept: "text/html" } })).text;
+  assert.match(lost, /data-visit="0123456789ab"/);
+  assert.doesNotMatch(lost, /Sign out/);
   assert.equal((await f.request("/decks/alpha/r1/deck.pdf")).status, 503);
   await f.stop();
   assert.throws(() => createGateway({ libraryRoot: f.libraryRoot, policyPath: f.policyPath, managementToken: f.managementToken }), /Policy is missing/);
@@ -275,7 +276,7 @@ test("only the gallery's own pages sign a visitor in or out, and a new key ends 
   assert.equal(session.headers.get("location"), "/decks/beta/r1/");
   assert.match(session.headers.get("set-cookie"), /^decks_session=ds_[\w-]{43}; Path=\/; HttpOnly; SameSite=Lax; Max-Age=43200, decks_visit=[0-9a-f]{12}; Path=\/; SameSite=Lax; Max-Age=43200$/);
 
-  const content = { "content-type": "application/x-www-form-urlencoded" };
+  const content = { "content-type": "application/x-www-form-urlencoded", accept: "text/html" };
   const body = new URLSearchParams({ key: south.secret, return_to: "/collection" }).toString();
   for (const from of [{ origin: "https://evil.test" }, { origin: "null" }, {}, { origin: f.base, "sec-fetch-site": "cross-site" },
     { origin: f.base, "sec-fetch-site": "same-site" }, { origin: f.base, "sec-fetch-site": "none" }, { origin: f.base, "sec-fetch-site": "" }]) {
@@ -283,6 +284,8 @@ test("only the gallery's own pages sign a visitor in or out, and a new key ends 
       const refused = await f.request(path, { method: "POST", cookie: session.cookie, headers: { ...content, ...from }, body });
       assert.equal(refused.status, 403, `${path} ${JSON.stringify(from)}`);
       assert.equal(refused.headers.get("set-cookie"), null);
+      // Its script would load the page again when another visit begins, and so send the form once more, from this site.
+      assert.doesNotMatch(refused.text, /data-visit/);
     }
   }
   assert.equal((await f.request("/collection", { cookie: session.cookie })).status, 200, "none of them touched the session");
@@ -290,6 +293,9 @@ test("only the gallery's own pages sign a visitor in or out, and a new key ends 
   assert.equal((await f.request("/login")).headers.get("referrer-policy"), "same-origin");
 
   const switched = await f.login(south.secret, { cookie: session.cookie, returnTo: "/decks/beta/r1/" });
+  // Of two cookies with one name the first counts, as it does in the page. One without a value isn't ours.
+  const twice = await f.request("/collection", { cookie: `decks_visit1; ${session.cookie}; decks_visit=here; ${switched.cookie}; decks_visit=above`, headers: { accept: "text/html" } });
+  assert.deepEqual([twice.status, /data-visit="(\w*)"/.exec(twice.text)[1]], [401, "here"]);
   const visit = result => /decks_visit=(\w+)/.exec(result.headers.get("set-cookie"))[1];
   assert.notEqual(switched.cookie, session.cookie);
   assert.notEqual(visit(switched), visit(session), "which is how the other tabs notice");

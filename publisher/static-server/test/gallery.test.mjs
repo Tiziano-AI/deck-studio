@@ -9,7 +9,7 @@ const deck = {
 };
 
 test('the public entrance links to the actual deck, PDF and cover', () => {
-  const page = renderGallery({ decks: [deck] });
+  const page = renderGallery({ decks: [deck], visit: '' });
   assert.match(page, /<html lang="en" data-brand="neutral" data-visit="">/);
   assert.match(page, /<h1 id="gallery-title">Public decks\.<\/h1>/);
   assert.match(page, /href="\/decks\/sample\/release\/\?return_to=%2F"/);
@@ -80,7 +80,7 @@ test('login posts the key and hidden return target with associated field errors'
   assert.match(page, /action="\/login" method="post"/);
   assert.match(page, /name="return_to" value="\/decks\/private\/release\/deck.html"/);
   assert.match(page, /name="key" type="password"/);
-  assert.match(page, /aria-invalid="true" aria-describedby="key-error"/);
+  assert.match(page, /aria-describedby="key-error key-note" aria-invalid="true"/);
   assert.match(page, /id="key-error" role="alert">Key not recognised\./);
   assert.match(page, /<title>Error: Open this deck · Decks<\/title>/);
   assert.doesNotMatch(page, /name="key"[^>]*value=|>private<|Private deck title/);

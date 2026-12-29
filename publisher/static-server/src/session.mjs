@@ -9,8 +9,16 @@ export function announce() {
 /** Tell this tab when another one signs in or out. `act` receives "out" after a sign-out.
     Each change is told once, and again when someone returns to the tab if `act` answers false. */
 export function onSessionChange(act) {
-  // The page names the visit it was made for: another may have begun while it was loading.
-  let seen = visit() && document.documentElement.dataset.visit;
+  // The page names the visit it was made for: another may have begun while it was loading. The answer to a form names none.
+  const made = document.documentElement.dataset.visit;
+  if (made === undefined) return;
+  let seen = visit() && made;
+  // If loading it again didn't help, something keeps this cookie from the server, and the page must not go on trying.
+  if (seen !== visit()) try {
+    const tried = `${made} ${visit()}`;
+    if (sessionStorage.getItem('decks.tried') === tried) seen = visit();
+    sessionStorage.setItem('decks.tried', tried);
+  } catch { /* Without storage nobody can tell. */ }
   // Not at once: Safari drops a reload asked for while it is still bringing back a page it kept.
   const check = () => setTimeout(async () => {
     const now = visit();

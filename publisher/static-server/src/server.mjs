@@ -20,19 +20,28 @@ function equal(left, right) {
   return typeof left === "string" && typeof right === "string" && timingSafeEqual(Buffer.from(verifier(left)), Buffer.from(verifier(right)));
 }
 
+/** Of two cookies with one name the browser puts the closer one first, and so does `document.cookie`. */
 function cookies(request) {
-  return new Map((request.headers.cookie ?? "").split(";").map(part => {
+  const sent = new Map();
+  for (const part of (request.headers.cookie ?? "").split(";")) {
     const separator = part.indexOf("=");
-    return [part.slice(0, separator).trim(), part.slice(separator + 1).trim()];
-  }).filter(([key]) => key));
+    const name = part.slice(0, Math.max(0, separator)).trim();
+    if (name && !sent.has(name)) sent.set(name, part.slice(separator + 1).trim());
+  }
+  return sent;
 }
 
 function cookie(value, production, clear = false) {
   return [`${COOKIE_NAME}=${value}`, "Path=/", "HttpOnly", "SameSite=Lax", `Max-Age=${clear ? 0 : 43200}`, ...(production ? ["Secure"] : [])].join("; ");
 }
 
-/** Read by src/session.mjs: open tabs notice a sign-in or sign-out by a changed value. It grants nothing.
-    Each page also names the one it was made for. */
+/** The visit a page was made for. The answer to a form names none: to load that page again is to send the form again,
+    and with this site as its sender, whoever sent it first. */
+function visitOf(request) {
+  return ["GET", "HEAD"].includes(request.method) ? cookies(request).get("decks_visit") ?? "" : undefined;
+}
+
+/** Read by src/session.mjs: open tabs notice a sign-in or sign-out by a changed value. It grants nothing. */
 function visitCookie(value, production) {
   return [`decks_visit=${value}`, "Path=/", "SameSite=Lax", "Max-Age=43200", ...(production ? ["Secure"] : [])].join("; ");
 }
@@ -168,8 +177,8 @@ export function createGateway({ libraryRoot, policyPath, managementToken, origin
       // No request targets, credential bodies, SQL errors or raw secrets enter logs/results.
       if (readsPages(request)) {
         const [title, text] = PROBLEMS[status] ?? ["That didn't work.", "Go back and try again."];
-        let reader = { visit: cookies(request).get("decks_visit"), site: siteInfo };
-        try { reader = readerOf(viewer(request)); } catch { /* Without a policy there is no session to show. */ }
+        let reader = { visit: visitOf(request), site: siteInfo };
+        try { policy.assertAvailable(); reader = readerOf(viewer(request)); } catch { /* Without a policy there is no session to show. */ }
         html(response, status, renderProblem({ ...reader, title, text })); return;
       }
       send(response, status, { ok: false, error: { code: known ? error.code : "unavailable", message: known ? error.message : "Gateway dependency unavailable; no access granted." } });
@@ -186,9 +195,8 @@ export function createGateway({ libraryRoot, policyPath, managementToken, origin
     return typeof authorization === "string" && authorization.startsWith("Bearer ") && equal(authorization.slice(7), managementToken);
   }
   function viewer(request) {
-    const sent = cookies(request);
-    const value = sent.get(COOKIE_NAME);
-    return { value, session: policy.session(value), visit: sent.get("decks_visit") };
+    const value = cookies(request).get(COOKIE_NAME);
+    return { value, session: policy.session(value), visit: visitOf(request) };
   }
   /** What keeps other sites from signing a visitor in or out: every browser names the page a form was sent from. */
   function sameOrigin(request) {

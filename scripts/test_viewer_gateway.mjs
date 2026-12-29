@@ -522,8 +522,13 @@ test("the key page follows its address and the other tabs, and says when nothing
     [{ status: 401, json: { message: "Unauthorized" } }, "This site isn’t answering."],
     [{ status: 401, json: { ok: false, error: { code: "proxy", message: "Proxy login required" } } }, "This site isn’t answering."],
     [{ status: 429, json: [] }, "This site isn’t answering."],
-    [{ status: 503, json: { ok: false, error: { code: "busy", message: { retry: 60 } } } }, "This site isn’t answering."],
-    [{ status: 500, json: { ok: false, data: { location: "/portal" } } }, "This site isn’t answering."],
+    [{ status: 429, json: { ok: false, error: { code: "busy", message: { retry: 60 } } } }, "This site isn’t answering."],
+    [{ status: 503, json: { ok: false, error: { code: "busy", message: "Backend overloaded" } } }, "This site isn’t answering."],
+    [{ status: 502, json: { ok: false, error: { code: "key_refused", message: "Upstream refused" } } }, "This site isn’t answering."],
+    [{ status: 401, json: { ok: true, error: { code: "key_refused", message: "Upstream refused" } } }, "This site isn’t answering."],
+    [{ status: 401, json: { ok: false, error: { code: "key_refused", message: "  " } } }, "This site isn’t answering."],
+    [{ status: 500, json: { ok: true, data: { location: "/portal" } } }, "This site isn’t answering."],
+    [{ status: 200, json: { ok: true, data: { location: ["/portal"] } } }, "This site isn’t answering."],
     [{ status: 200, json: { ok: true } }, "This site isn’t answering."],
     [{ status: 302, headers: { location: "/healthz" } }, "This site isn’t answering."],
     [{ status: 429, json: { ok: false, error: { code: "busy", message: "Wait a minute." } } }, "Wait a minute."],
@@ -761,6 +766,54 @@ test("the key page follows its address and the other tabs, and says when nothing
   assert.equal(await second.evaluate(() => sessionStorage.getItem("left")), "password:");
   assert.deepEqual(errors, []);
   await context.close();
+});
+
+test("no other site signs a visitor in or out, and no cookie keeps a page loading", async t => {
+  const f = await fixture(t);
+  await selected(f, "talk");
+  const keys = [];
+  for (const label of ["Team", "Other"]) {
+    keys.push((await f.api("keys", { label, scope: "collection" })).json.data);
+    await f.api("decks/talk/grant", { key_id: keys.at(-1).key_id });
+  }
+  const browser = await launchBrowser();
+  t.after(() => browser.close());
+  const context = await browser.newContext();
+  const [home, visited] = [await context.newPage(), await context.newPage()];
+  await home.goto(`${f.base}/login?return_to=%2Fcollection`);
+  await home.getByLabel("Your access key", { exact: true }).fill(keys[0].secret);
+  await home.keyboard.press("Enter");
+  await home.getByRole("heading", { name: "Team", exact: true }).waitFor();
+
+  const posts = [];
+  visited.on("request", request => { if (request.method() === "POST") posts.push(request.url()); });
+  for (const path of ["/logout", "/login", "/login?x=1"]) {
+    posts.length = 0;
+    await visited.route("http://elsewhere.test/", route => route.fulfill({ contentType: "text/html",
+      body: `<form method="post" action="${f.base}${path}"><input name="key" value="${keys[1].secret}"><input name="return_to" value="/collection"></form><script>document.forms[0].submit()</script>` }));
+    await visited.goto("http://elsewhere.test/").catch(() => {}); // It leaves at once.
+    await visited.getByRole("heading", { name: "This page can't be opened.", exact: true }).waitFor();
+    await visited.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await visited.waitForTimeout(300);
+    assert.deepEqual(posts, [`${f.base}${path}`], "the refused form is not sent again");
+    await home.reload();
+    await home.getByRole("heading", { name: "Team", exact: true }).waitFor();
+  }
+
+  // Another gallery above this address, or a cookie that only the server sees, gives a page two visits to choose from.
+  for (const hidden of [false, true]) {
+    await context.addCookies([["/", "above"], ["/decks", "closer"]].map(([path, value]) =>
+      ({ name: "decks_visit", value, domain: "127.0.0.1", path, httpOnly: hidden && path === "/decks" })));
+    await context.clearCookies({ name: "decks_session" });
+    let loads = 0;
+    const count = response => { if (response.request().isNavigationRequest()) loads += 1; };
+    visited.on("response", count);
+    await visited.goto(`${f.base}/decks/talk/r1/`);
+    await visited.waitForTimeout(500);
+    visited.off("response", count);
+    await visited.getByRole("heading", { name: "Open this deck.", exact: true }).waitFor();
+    assert.equal(loads, hidden ? 2 : 1);
+  }
 });
 
 test("a browser without JavaScript finds a way into every deck, and out again", async t => {
