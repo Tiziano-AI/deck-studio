@@ -120,7 +120,7 @@ if (frame) {
     }
   });
   const source = new URL(frame.dataset.deckSrc, location.href);
-  source.hash = slideHash(location.hash);
+  source.hash = location.hash; // A slide, or something on one: the presentation knows where it is.
   frame.src = source.href;
   window.addEventListener('hashchange', restoreSlide);
   window.addEventListener('popstate', restoreSlide);
@@ -133,9 +133,10 @@ if (frame) {
 const isPublic = frame?.hasAttribute('data-public');
 onSessionChange(async visit => {
   if (!visit) return;
-  const { status } = await fetch(location.pathname, { method: 'HEAD' }).catch(() => ({}));
+  if (visit === 'out' && !isPublic) { location.reload(); return; }
+  const { status } = await fetch(location.pathname, { method: 'HEAD', signal: AbortSignal.timeout(15000) }).catch(() => ({}));
   if (status === 200) return;
   // 404: a newer release has taken this one's place, so nobody can say whether the key would open it.
-  if ([401, 403].includes(status) || (!isPublic && (visit === 'out' || status === 404))) { location.reload(); return; }
+  if ([401, 403].includes(status) || (status === 404 && !isPublic)) { location.reload(); return; }
   return false;
 });

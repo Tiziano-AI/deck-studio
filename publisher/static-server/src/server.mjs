@@ -123,6 +123,9 @@ const PROBLEMS = {
   503: ["This page is temporarily unavailable.", "Try again in a few minutes."],
 };
 
+// A deck, one of its releases, and what somebody asks for in it
+const DECK_ROUTE = /^\/decks\/([A-Za-z0-9][A-Za-z0-9_-]{0,127})\/([A-Za-z0-9][A-Za-z0-9_-]{0,127})\/(.*)$/;
+
 function readsPages(request) {
   return (request.headers.accept ?? "").includes("text/html") && !/^\/(?:api|ui)\//.test(request.url ?? "");
 }
@@ -194,6 +197,15 @@ export function createGateway({ libraryRoot, policyPath, managementToken, origin
   function readerOf({ session }) {
     return { authenticated: Boolean(session), label: session?.label ?? "", site: siteInfo };
   }
+  /** Sends a visitor on after a sign-in or sign-out: a page's own script gets the address, a plain form the page. */
+  function sendOn(request, response, location, cookies) {
+    if (request.headers.accept === "application/json") { send(response, 200, { ok: true, data: { location } }, { "set-cookie": cookies }); return; }
+    response.writeHead(303, { location, "set-cookie": cookies }); response.end();
+  }
+  function refuseKey(request, response, status, target, message) {
+    if (request.headers.accept === "application/json") send(response, status, { ok: false, error: { code: "key_refused", message } });
+    else loginForm(request, response, status, target, { error: message });
+  }
   function loginForm(request, response, status, target, { error = "", refused = false } = {}) {
     html(response, status, renderLogin({ ...readerOf(viewer(request)), error, refused, returnTo: returnPath(target, "") }));
   }
@@ -201,14 +213,14 @@ export function createGateway({ libraryRoot, policyPath, managementToken, origin
   /** Whether this session already opens what someone is asking for: their collection, or a deck's page or file. */
   function opens(target, session) {
     if (!session || target === "/collection") return Boolean(session && target);
-    const [, deckId, releaseId] = /^\/decks\/([A-Za-z0-9][A-Za-z0-9_-]{0,127})\/([^/]+)\//.exec(target) ?? [];
+    const [, deckId, releaseId] = DECK_ROUTE.exec(target) ?? [];
     const deck = deckId ? policy.deck(deckId) : null;
     return deck !== null && deck.release_id === releaseId && policy.canRead(deck, session);
   }
   /** A page says that a file is ready before fetching it. Without the file, its own address tells what is wrong. */
   function isFile(target) {
-    const [, deckId, releaseId, file] = /^\/decks\/([^/]+)\/([^/]+)\/(deck\.(?:pdf|pptx))$/.exec(target) ?? [];
-    try { return Boolean(file) && library.release(deckId, releaseId).artifacts.has(file); } catch { return false; }
+    const [, deckId, releaseId, file] = DECK_ROUTE.exec(target) ?? [];
+    try { return ["deck.pdf", "deck.pptx"].includes(file) && library.release(deckId, releaseId).artifacts.has(file); } catch { return false; }
   }
 
   async function publish(request, deckId) {
@@ -309,10 +321,10 @@ export function createGateway({ libraryRoot, policyPath, managementToken, origin
         } catch (error) {
           if (error.status !== 429) throw error;
           response.setHeader("retry-after", "60");
-          loginForm(request, response, 429, input.return_to, { error: "Many people are signing in right now. Wait a minute, then enter your key once more." }); return;
+          refuseKey(request, response, 429, input.return_to, "Many people are signing in right now. Wait a minute, then enter your key once more."); return;
         }
         if (!key) {
-          loginForm(request, response, 401, input.return_to, { error: "That key doesn't work. Check that you copied all of it, or ask the person who sent it for the current one." }); return;
+          refuseKey(request, response, 401, input.return_to, "That key doesn't work. Check that you copied all of it, or ask the person who sent it for the current one."); return;
         }
         let target = returnPath(input.return_to, "");
         if (!target) {
@@ -320,8 +332,7 @@ export function createGateway({ libraryRoot, policyPath, managementToken, origin
           target = decks.length === 1 ? presentationBase(decks[0].deck_id, decks[0].release_id) : "/collection";
         }
         const location = isFile(target) && opens(target, key) ? `/login?return_to=${encodeURIComponent(target)}` : encodeURI(target);
-        response.writeHead(303, { location, "set-cookie": [cookie(value, production), visitCookie(randomBytes(6).toString("hex"), production)] });
-        response.end(); return;
+        sendOn(request, response, location, [cookie(value, production), visitCookie(randomBytes(6).toString("hex"), production)]); return;
       }
       throw new GatewayError("method_not_allowed", "Use GET or POST for login.", 405);
     }
@@ -329,7 +340,7 @@ export function createGateway({ libraryRoot, policyPath, managementToken, origin
       if (request.method !== "POST") throw new GatewayError("method_not_allowed", "Logout requires POST.", 405);
       sameOrigin(request);
       policy.deleteSession(viewer(request).value);
-      response.writeHead(303, { location: "/?signed_out", "set-cookie": [cookie("", production, true), visitCookie("out", production)] }); response.end(); return;
+      sendOn(request, response, "/?signed_out", [cookie("", production, true), visitCookie("out", production)]); return;
     }
     if (!["GET", "HEAD"].includes(request.method)) throw new GatewayError("method_not_allowed", "This route is read-only.", 405);
     if (pathname === "/favicon.ico") { response.writeHead(204); response.end(); return; }
@@ -363,10 +374,9 @@ export function createGateway({ libraryRoot, policyPath, managementToken, origin
       return;
     }
     if (pathname.startsWith("/decks/")) {
-      const match = /^\/decks\/([^/]+)\/([^/]+)\/(.*)$/.exec(pathname);
-      const bare = /^\/decks\/([A-Za-z0-9_-]+)\/([A-Za-z0-9._-]+)$/.exec(pathname);
+      const match = DECK_ROUTE.exec(pathname);
       // Mail programs and people drop the last slash.
-      if (bare) { response.writeHead(308, { location: `${pathname}/${new URL(request.url, actualOrigin()).search}` }); response.end(); return; }
+      if (!match && DECK_ROUTE.test(`${pathname}/`)) { response.writeHead(308, { location: `${pathname}/${new URL(request.url, actualOrigin()).search}` }); response.end(); return; }
       if (!match) throw new GatewayError("not_found", "Deck resource not found.", 404);
       const [ , deckId, releaseId, leaf ] = match;
       const path = leaf || "deck.html";

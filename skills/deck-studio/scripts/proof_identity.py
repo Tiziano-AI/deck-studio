@@ -14,8 +14,8 @@ SECRET_WORDS = ("DECKS_SITE_PASSWORD", "DECKS_SESSION_SECRET", "DECKS_MANAGEMENT
 
 
 # A folder in somebody's home on macOS, Linux or Windows, but no web address such as github.com/users; a file URL; a secret.
-FORBIDDEN = re.compile(r"(?<![\w)\]}])/Users/|(?<![\w)\]}])/home/[\w.-]+/|\b[A-Za-z]:\\+Users\\|"
-                       rf"(?i:(?<![\w+.-])file:/|{'|'.join(SECRET_WORDS)})")
+FORBIDDEN = re.compile(r"(?<![\w)\]}])/Users/|(?<![\w)\]}])/home/[\w.-]+/|"
+                       rf"(?i:\b[a-z]:[\\/]+users[\\/]|(?<![\w+.-])file:/|{'|'.join(SECRET_WORDS)})")
 
 
 def forbidden_text(text: str) -> str | None:

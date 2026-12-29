@@ -47,7 +47,7 @@ export function writeRelease(root, deckId, releaseId = "r1", { schema = 3, title
   // These deliberately synthetic receipts exercise binding and admission, not
   // actual browser execution, PDF fidelity, or a visual-quality judgment.
   const files = {
-    "deck.html": `<!doctype html><html><head><meta charset="utf-8"><title>${title}</title><link rel="stylesheet" href="assets/deck.css"></head><body data-web-slides-studio><div class="deck-viewport"><main class="deck-stage"><section class="slide active"><h1>${title}</h1></section><section class="slide"><h2>Contract fixture</h2></section><section class="slide"><h2>Synthetic acceptance only</h2></section></main></div><script src="assets/deck.js"></script></body></html>`,
+    "deck.html": `<!doctype html><html><head><meta charset="utf-8"><title>${title}</title><link rel="stylesheet" href="assets/deck.css"></head><body data-web-slides-studio><div class="deck-viewport"><main class="deck-stage"><section class="slide active"><h1>${title}</h1></section><section class="slide"><h2>Contract fixture</h2></section><section class="slide"><h2 id="end">Synthetic acceptance only</h2></section></main></div><script src="assets/deck.js"></script></body></html>`,
     "deck.pdf": `%PDF-1.4\nSynthetic ${deckId}/${releaseId}\n%%EOF`,
     "cover.svg": `<svg xmlns="http://www.w3.org/2000/svg"><title>${title}</title></svg>`,
     "cover.png": syntheticPng,

@@ -308,7 +308,27 @@ test("only the gallery's own pages sign a visitor in or out, and a new key ends 
     const nowhere = await f.login(north.secret, { returnTo: `/decks/${id}/r1/deck.pdf` });
     assert.equal(nowhere.headers.get("location"), `/decks/${id}/r1/deck.pdf`);
     assert.equal((await f.request("/collection", { cookie: nowhere.cookie })).status, 200);
+    const page = await f.request(`/decks/${id}/r1/deck.pdf`, { cookie: nowhere.cookie, headers: { accept: "text/html" } });
+    assert.equal(page.status, 404);
+    assert.match(page.text, /There&#39;s nothing at this address\.|There's nothing at this address\./);
+    assert.equal((await f.request(`/decks/${id}/r1`)).status, 404);
   }
+  // The page's own script asks for the way on instead of being sent there, so that nothing else on the network can pass for the answer.
+  const script = (path, fields, cookie) => f.request(path, { method: "POST", cookie, headers: { ...content, origin: f.base, accept: "application/json" },
+    body: new URLSearchParams(fields).toString() });
+  const entered = await script("/login", { key: north.secret, return_to: "/decks/beta/r1/" });
+  assert.equal(entered.status, 200);
+  assert.deepEqual(JSON.parse(entered.text), { ok: true, data: { location: "/decks/beta/r1/" } });
+  const cookie = entered.headers.get("set-cookie").split(";", 1)[0];
+  assert.equal((await f.request("/collection", { cookie })).status, 200);
+  const wrong = await script("/login", { key: "dv_wrong", return_to: "" });
+  assert.equal(wrong.status, 401);
+  assert.equal(JSON.parse(wrong.text).error.code, "key_refused");
+  assert.match(JSON.parse(wrong.text).error.message, /^That key doesn't work\./);
+  const left = await script("/logout", {}, cookie);
+  assert.deepEqual([left.status, JSON.parse(left.text).data], [200, { location: "/?signed_out" }]);
+  assert.match(left.headers.get("set-cookie"), /^decks_session=;.*Max-Age=0, decks_visit=out;/);
+  assert.equal((await f.request("/collection", { cookie })).status, 401);
   assert.equal((await f.request("/api/v1/keys", { headers: { authorization: `Bearer ${f.managementToken}`, origin: f.base } })).status, 401);
 });
 

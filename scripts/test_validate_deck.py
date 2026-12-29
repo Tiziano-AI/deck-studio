@@ -108,7 +108,7 @@ class DeckStructureTests(unittest.TestCase):
                 validate(deck(linked=True).replace("stage.css", url), {"stage.js": JS})
 
     def test_private_paths_and_secret_tokens_rejected_in_html_and_local_code(self):
-        for token in ("/Users/private/file", "../../Users/private/file", "/home/private/file", r"C:\Users\private", "FILE:///private/file",
+        for token in ("/Users/private/file", "../../Users/private/file", "/home/private/file", r"C:\Users\private", r"c:\users\private", "D:/users/private", "FILE:///private/file",
                       "file:/etc/hosts", "openai_api_key", "DECKS_MANAGEMENT_TOKEN"):
             with self.assertRaisesRegex(ValueError, "private path or a secret"):
                 validate(deck(token))

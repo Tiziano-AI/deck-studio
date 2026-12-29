@@ -1,4 +1,4 @@
-import { onSessionChange, visit } from './session.mjs';
+import { announce, onSessionChange } from './session.mjs';
 
 // Only display preferences live here. Access keys and sessions belong to the server.
 const root = document.documentElement;
@@ -59,34 +59,41 @@ async function submit(event) {
   event.preventDefault();
   if (asking) return;
   const form = event.currentTarget;
-  const before = visit();
   wait(form);
   document.querySelector('[role="alert"]')?.remove();
-  let refusal;
+  let status;
+  let answer;
   try {
-    const answer = await fetch(form.action, { method: 'POST', body: new URLSearchParams(new FormData(form)), signal: AbortSignal.timeout(15000) });
-    if (answer.redirected) {
-      // The key opens the slide this address names now.
-      const slide = form === keyForm && /^#slide-[1-9]\d*$/.test(location.hash) ? location.hash : '';
-      if (slide && answer.url === location.href.slice(0, -slide.length)) location.reload();
-      else location.assign(answer.url + slide);
-      return;
+    const response = await fetch(form.action, { method: 'POST', headers: { accept: 'application/json' }, body: new URLSearchParams(new FormData(form)), signal: AbortSignal.timeout(15000) });
+    status = response.status;
+    answer = await response.json();
+  } catch { /* No answer, or none of this server's. */ }
+  if (answer?.ok) {
+    // The other windows close what they show even if the way on is lost from here.
+    announce();
+    const next = new URL(answer.data.location, location.href);
+    if (form === keyForm) {
+      next.hash = location.hash; // The key opens the slide this address names now.
+      showKey(false);
+      key.value = '';
     }
-    refusal = new DOMParser().parseFromString(await answer.text(), 'text/html').querySelector('[role="alert"]')?.textContent;
-  } catch { /* No answer, or only half of one. */ }
-  // The server did as it was asked, and the page after that got lost.
-  if (visit() !== before) { showSession(); return; }
+    if (next.href === location.href) location.reload();
+    else location.assign(next);
+    return;
+  }
   wait(null);
   const message = document.createElement('p');
   message.setAttribute('role', 'alert');
   if (form === keyForm) {
     message.className = 'error';
     message.id = 'key-error';
-    message.textContent = refusal ?? 'This site isn’t answering, so your key couldn’t be checked. Look at your connection and try again.';
+    const refusal = [401, 429].includes(status) ? answer?.error.message : undefined;
+    message.textContent = refusal ?? 'This site isn’t answering. Look at your connection and try again.';
     form.querySelector('.keybox').after(message);
     key.setAttribute('aria-describedby', message.id);
-    key.ariaInvalid = refusal ? 'true' : null;
-    if (refusal) {
+    const wrong = Boolean(refusal) && status === 401;
+    key.ariaInvalid = wrong ? 'true' : null;
+    if (wrong) {
       key.value = '';
       key.focus();
     }
@@ -107,19 +114,17 @@ document.querySelector('.skip-link').addEventListener('click', event => {
 });
 
 const reveal = document.querySelector('[data-reveal-key]');
-if (reveal && key) {
-  reveal.addEventListener('click', () => {
-    const show = key.type === 'password';
-    key.type = show ? 'text' : 'password';
-    reveal.setAttribute('aria-label', show ? 'Hide key' : 'Show key');
-    reveal.setAttribute('aria-pressed', String(show));
-  });
+function showKey(show) {
+  key.type = show ? 'text' : 'password';
+  reveal.setAttribute('aria-label', show ? 'Hide key' : 'Show key');
+  reveal.setAttribute('aria-pressed', String(show));
+}
+if (key) {
+  reveal.addEventListener('click', () => showKey(key.type === 'password'));
   // A restored browser page must not bring back a key, least of all a readable one.
   window.addEventListener('pageshow', event => {
     if (event.persisted) key.value = '';
-    key.type = 'password';
-    reveal.setAttribute('aria-label', 'Show key');
-    reveal.setAttribute('aria-pressed', 'false');
+    showKey(false);
   });
 }
 for (const control of document.querySelectorAll('[data-enhance]')) control.hidden = false;
@@ -139,6 +144,6 @@ function showSession() {
   } else location.reload();
 }
 onSessionChange(() => {
-  if (key?.value) return false; // Someone is typing, and this form still works.
+  if (asking || key?.value) return false; // This page is about to leave, or someone is typing and the form still works.
   showSession();
 });

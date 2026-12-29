@@ -182,9 +182,13 @@
     }
   };
 
-  const isInteractive = (target) => target instanceof Element && Boolean(target.closest(
-    'a, button, label, input, textarea, select, summary, video, audio, [contenteditable]:not([contenteditable="false"]), [tabindex]:not(.deck-stage), .deck-controls, [role="button"], [role="link"], [role="textbox"], [role="slider"], [role="menu"], [role="tablist"]',
-  ));
+  // A slide, or something around the slides, can take the focus without being something to operate.
+  const isInteractive = (target) => {
+    const control = target instanceof Element && target.closest(
+      'a, button, label, input, textarea, select, summary, video, audio, [contenteditable]:not([contenteditable="false"]), [tabindex], .deck-controls, [role="button"], [role="link"], [role="textbox"], [role="slider"], [role="menu"], [role="tablist"]',
+    );
+    return Boolean(control) && !control.matches('.slide') && !control.querySelector('.slide');
+  };
 
   // Whether the target lies in a box that scrolls that way, such as a wide table.
   const scrolls = (target, way) => {

@@ -503,9 +503,24 @@ test("the key page follows its address and the other tabs, and says when nothing
   assert.equal(new URL(first.url()).hash, "#slide-3", "the address still names the slide to open");
   await context.setOffline(true);
   await enter(first, team.secret);
-  await alert(first, "This site isn’t answering, so your key couldn’t be checked.");
-  assert.equal(await first.getByLabel("Your access key", { exact: true }).inputValue(), team.secret, "the key is still there for the next try");
+  const field = first.getByLabel("Your access key", { exact: true });
+  const kept = async words => {
+    await alert(first, words);
+    assert.deepEqual([await field.inputValue(), await field.getAttribute("aria-invalid")], [team.secret, null], "the key is still there for the next try");
+  };
+  await kept("This site isn’t answering.");
   await context.setOffline(false);
+  // Something on the way answers instead of the gallery, or too many people ask at once: neither says anything about the key.
+  for (const [reply, words] of [
+    [{ status: 502, contentType: "text/html", body: '<p role="alert">Bad gateway</p>' }, "This site isn’t answering."],
+    [{ status: 401, contentType: "text/html", body: '<p role="alert"></p>' }, "This site isn’t answering."],
+    [{ status: 429, json: { ok: false, error: { code: "key_refused", message: "Wait a minute." } } }, "Wait a minute."],
+  ]) {
+    await first.route("**/login", route => route.fulfill(reply));
+    await enter(first, team.secret);
+    await kept(words);
+    await first.unrouteAll();
+  }
   await enter(first, "half a key");
   await alert(first, "That key doesn't work.");
 
@@ -525,11 +540,13 @@ test("the key page follows its address and the other tabs, and says when nothing
   await context.setOffline(false);
   const signOut = second.getByRole("button", { name: "Sign out", exact: true });
   const status = async () => (await context.request.get(`${f.base}/collection`)).status();
-  await second.route("**/logout", route => route.fulfill({ status: 503, contentType: "text/html", body: "" }));
-  await signOut.click();
-  await alert(second, unsure);
-  await second.unrouteAll();
-  assert.equal(await status(), 200);
+  for (const reply of [{ status: 503, contentType: "text/html", body: "" }, { status: 302, headers: { location: "/?signed_out" } }]) {
+    await second.route("**/logout", route => route.fulfill(reply));
+    await signOut.click();
+    await alert(second, unsure);
+    await second.unrouteAll();
+    assert.equal(await status(), 200);
+  }
 
   // Whatever part of an answer is lost, nobody is told what the page can't know.
   let lost;
@@ -552,11 +569,41 @@ test("the key page follows its address and the other tabs, and says when nothing
   await second.keyboard.press("Enter");
   await currentSlide(second, 2);
   assert.equal(sent, 1);
+
+  // The connection goes right after the sign-out: the other window closes its private deck all the same, without asking anybody.
+  await currentSlide(first, 3);
+  await first.route("**/decks/talk/r1/", route => route.request().method() === "HEAD" ? undefined : route.continue());
   await second.goto(`${f.base}/collection`);
   lost = "/?signed_out";
   await signOut.click();
-  await second.getByRole("button", { name: "Open your collection", exact: true }).waitFor();
+  await first.getByRole("heading", { name: "Open this deck.", exact: true }).waitFor();
   assert.equal(await status(), 401);
+  lost = "";
+  await second.goto(`${f.base}/?signed_out`);
+  await second.getByRole("status").getByText("You’re signed out").waitFor();
+
+  // Coming back to the tab while it is still leaving doesn't stop it on the way.
+  await second.goto(`${f.base}/login`);
+  await second.route("**/collection", async route => { await new Promise(resolve => setTimeout(resolve, 400)); await route.continue(); });
+  await second.evaluate(() => { setInterval(() => window.dispatchEvent(new Event("focus")), 20); });
+  await enter(second, team.secret);
+  await second.getByRole("heading", { name: "Team", exact: true }).waitFor();
+  await second.getByRole("button", { name: "Sign out", exact: true }).click();
+  await second.waitForURL(`${f.base}/?signed_out`);
+  await first.getByRole("heading", { name: "Open this deck.", exact: true }).waitFor();
+
+  // An address can name something on a slide. And a key somebody made readable isn't left standing on the page behind.
+  await first.unrouteAll();
+  await first.goto(`${f.base}/decks/talk/r1/#end`);
+  await first.evaluate(() => addEventListener("pagehide", () => {
+    const { type, value } = document.getElementById("access-key");
+    sessionStorage.setItem("left", `${type}:${value}`);
+  }));
+  await field.fill(team.secret);
+  await first.getByRole("button", { name: "Show key", exact: true }).click();
+  await field.press("Enter");
+  await currentSlide(first, 3);
+  assert.equal(await first.evaluate(() => sessionStorage.getItem("left")), "password:");
   assert.deepEqual(errors, []);
   await context.close();
 });

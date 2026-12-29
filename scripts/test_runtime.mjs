@@ -188,6 +188,13 @@ test("what an author puts on a slide keeps its own keys and taps, and a link fin
   await page.getByRole("link", { name: "Note" }).tap();
   await page.waitForFunction(() => WebSlidesStudio.current() === 2 && location.hash === "#slide-3");
   assert.deepEqual(await place(), before, "the browser's own jump moves no slide");
+  // Something that only takes the focus for a script or a skip link isn't a control.
+  await page.evaluate(() => { for (const part of [document.body, ...document.querySelectorAll(".slide")]) part.tabIndex = -1; });
+  await page.locator("#note").tap();
+  assert.equal(await current(), 1, "a tap on the left goes back");
+  await page.locator(".slide.active").focus();
+  await page.keyboard.press("ArrowRight");
+  assert.equal(await current(), 2);
 });
 
 test("a sideways swipe turns the page; a short, steep, two-finger or zoomed-in one doesn't, nor one that scrolls a table", async (t) => {
