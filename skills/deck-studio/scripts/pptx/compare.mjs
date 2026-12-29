@@ -15,7 +15,8 @@ const HIDE = `[data-ds-lettering] { background: none !important; }
 /** What the browser shows of the open slide, with its settled picture and what it painted of each node. Leaves the page
  *  as it was, and a page it cannot read to `compare` to report. */
 export async function view(page, frame, paint) {
-  const marks = paint.flatMap(({ marker }, i) => (marker?.text?.trim() ? [[i, marker.text.trim(), marker.at]] : []));
+  // Chrome calls a list's square a large one, and draws it small.
+  const marks = paint.flatMap(({ marker }, i) => (marker?.text?.trim() ? [[i, marker.text.trim().replace("■", "▪"), marker.at]] : []));
   const seen = await page.evaluate(look, [".slide.active", marks]).catch((error) => ({ error }));
   const still = await page.addStyleTag({ content: STILL });
   const hide = await page.addStyleTag({ content: HIDE });
@@ -70,7 +71,7 @@ const DREW = "Seen by drawing the finished file again";
 const KINDS = {
   hidden: "Words hidden or run over in the PowerPoint", pale: "Words hard to read in the PowerPoint", bared: "Words that only the PowerPoint shows",
   color: "Words in another color in the PowerPoint", order: "Signs on the other side of a number in the PowerPoint",
-  wide: "Words much wider in the PowerPoint", narrow: "Words much narrower in the PowerPoint", moved: "Words in another place in the PowerPoint",
+  apart: "Words pulled apart in the PowerPoint", wide: "Words much wider in the PowerPoint", narrow: "Words much narrower in the PowerPoint", moved: "Words in another place in the PowerPoint",
   out: "Words run out of their box in the PowerPoint", on: "A line under or through words runs on in the PowerPoint",
   spilled: "Large letters show where the browser cuts them off", cut: "Large letters are cut off in the PowerPoint",
   missing: "Something drawn here is missing in the PowerPoint", extra: "Something drawn here shows only in the PowerPoint",
@@ -86,7 +87,7 @@ function told(found, boxes, unread) {
     const elements = [...Map.groupBy(list, (one) => one.box)].map(([box, own]) => {
       const [l, t, r, b] = [0, 1, 2, 3].map((i) => Math.round(Math[i < 2 ? "min" : "max"](...own.map(({ area: [x, y, w, h] }) => [x, y, x + w, y + h][i]))));
       const words = own.flatMap((one) => one.words ?? []);
-      return `${boxes[box].name} at ${l},${t} (${r - l}×${b - t})${words.length ? `: ${words.slice(0, 8).join(", ")}${words.length > 8 ? " …" : ""}` : ""}`;
+      return `${boxes[box].name} at ${l},${t} (${r - l}×${b - t})${own.every((one) => one.thin) ? ", only thin lines of it" : ""}${words.length ? `: ${words.slice(0, 8).join(", ")}${words.length > 8 ? " …" : ""}` : ""}`;
     });
     notes.push({ what: KINDS[kind], how: DREW, elements });
   }
@@ -171,7 +172,8 @@ export function look([selector, marks]) {
   // Lettering cut out of a background goes with the words.
   for (const el of root.querySelectorAll("*")) if (getComputedStyle(el).webkitBackgroundClip === "text") el.dataset.dsLettering = "";
   for (const el of [root, ...root.querySelectorAll("*")]) if (el.getClientRects().length && !el.closest("defs, symbol")) box(el);
-  // A piece is what stands between spaces on one line, and each sign of a script written without spaces.
+  // A piece is what stands between spaces on one line, and each sign of a script written without spaces. Where the reading
+  // direction changes within a word, the rest of it stands somewhere else on the line.
   const pieces = [];
   const range = document.createRange();
   const pen = new OffscreenCanvas(1, 1).getContext("2d");
@@ -199,6 +201,7 @@ export function look([selector, marks]) {
     while (block !== root && getComputedStyle(block).display.startsWith("inline")) block = block.parentElement;
     for (const { 0: word, index: from } of node.data.matchAll(/[\p{sc=Han}\p{sc=Hira}\p{sc=Kana}\p{sc=Hang}]|[^\s\p{sc=Han}\p{sc=Hira}\p{sc=Kana}\p{sc=Hang}]+/gu)) {
       let piece;
+      const turns = /[\u0590-\u08ff]/.test(word);
       const ink = pen.measureText(style.textTransform === "uppercase" ? word.toUpperCase() : word);
       for (let i = from; i < from + word.length; i++) {
         range.setStart(node, i);
@@ -206,7 +209,8 @@ export function look([selector, marks]) {
         const r = range.getBoundingClientRect();
         const c = node.data[i].replace(/\p{Cf}/u, "");
         if (!r.width || !c) continue;
-        if (!piece || Math.abs(r.y + r.height / 2 - piece.y - piece.h / 2) > piece.h * 0.6) {
+        const away = turns && piece && Math.max(r.x - piece.x - piece.w, piece.x - r.right) > gap + size / 2;
+        if (!piece || away || Math.abs(r.y + r.height / 2 - piece.y - piece.h / 2) > piece.h * 0.6) {
           piece = { text: "", signs: [], x: r.x, y: r.y, w: 0, h: r.height, box: box(block), card: cardOf(parent), size, lined, ink };
           pieces.push(piece);
         }
@@ -379,7 +383,8 @@ async function judge({ pages, files, seen, file, charts }) {
     const kind = !fill && stood > 40 && stands < stood / 3 ? "missing" : !fill && stands > 40 && stood < stands / 3 ? "extra"
       : far(was, is) < total(patch, (i) => gap(pageBare, i, twinBare, i)) / patch.length / 2 ? "mixed" : Math.abs(change) < far(was, is) / 2 ? "other"
         : `${Math.abs(change) > 60 ? "much " : ""}${change > 0 ? "lighter" : "darker"}`;
-    found.push({ kind, box, area });
+    // Of a frame or an outline, only the lines may differ, and the place says little about that.
+    found.push({ kind, box, area, thin: Math.min(area[2], area[3]) > 30 && patch.length * 4 < (area[2] * area[3]) / 5 });
   }
 
   // --- the words
@@ -430,7 +435,7 @@ async function judge({ pages, files, seen, file, charts }) {
     for (const a of block) {
       const b = partner.get(a);
       const [cells, there] = [cellsOf(a), cellsOf(b)];
-      if (a.w < 2 || a.h < 6 || b.w < 2 || !cells.length || !there.length || !/[\p{L}\p{N}]/u.test(a.text)) continue;
+      if (a.w < 2 || a.h < 6 || b.w < 2 || !cells.length || !there.length || !(a.mark || /[\p{L}\p{N}]/u.test(a.text))) continue;
       const over = twins.filter((o) => o !== b && overlap(b, o));
       const free = without(there, over);
       const was = inkOf(cells, page, pageBare);
@@ -445,8 +450,9 @@ async function judge({ pages, files, seen, file, charts }) {
       // Later words now on top of these. Words without a partner may be the page's own, made by its styles: ask the pictures.
       const changed = there.filter((i) => !free.includes(i) && gap(page, i, twin, i) > 60).length / Math.max(1, there.length - free.length);
       const by = over.filter((o) => o.order > b.order && share(b, o) > 0.1 && (partner.has(o) ? changed > 0.08 && share(a, partner.get(o)) < 0.05 : changed > 0.25));
-      const lost = is !== was && (is.contrast < 0.12 * was.contrast || is.much * there.length < 0.6 * was.much * cells.length * Math.min(1, (b.w / a.w) ** 2));
-      pairs.push({ a, b, was, is, by, hidden: by.length > 0 || lost });
+      const lost = is !== was && (is.contrast < 0.12 * was.contrast || !a.mark && is.much * there.length < 0.6 * was.much * cells.length * Math.min(1, (b.w / a.w) ** 2));
+      // A line through the words belongs to them in the one and is drawn over them in the other: the whole must differ too.
+      pairs.push({ a, b, was, is, by, far: far(tone(page, cells), tone(twin, there)), hidden: by.length > 0 || lost });
     }
     if (!pairs.length) continue;
     const wide = (list, side) => total(list, (pair) => pair[side].w);
@@ -456,14 +462,23 @@ async function judge({ pages, files, seen, file, charts }) {
     const clear = pairs.filter((p) => !p.hidden);
     const pale = most(clear.filter((p) => p.is.contrast < 0.5 * p.was.contrast));
     say("pale", pale);
-    if (!pale.length) say("color", most(clear.filter((p) => far(p.was.color, p.is.color) > 60)));
+    if (!pale.length) say("color", most(clear.filter((p) => far(p.was.color, p.is.color) > 60 && p.far > 0.05 * far(p.was.color, p.is.color))));
     say("order", pairs.filter(({ a, b }) => !a.mark && plain(a.shown) !== plain(b.shown)), ({ a, b }) => `“${a.shown}” reads “${b.shown}”`);
     const ratio = wide(pairs, "b") / wide(pairs, "a");
+    const { size } = pairs[0].a;
     if (ratio > 1.25 || ratio < 0.8) say(ratio > 1 ? "wide" : "narrow", pairs);
+    else say("wide", pairs.filter(({ a, b }) => b.w > 1.4 * a.w && b.w > a.w + size));
+    // How far it is from each word to the one on its right, whatever comes next in reading order
+    const large = Math.max(...pairs.map(({ a }) => a.size));
+    const [open, opened] = ["a", "b"].map((side) => new Map(pairs.map(({ [side]: one }) => {
+      const right = pairs.map((pair) => pair[side]).filter((o) => o.x > one.x && Math.abs(o.y + o.h / 2 - one.y - one.h / 2) < 0.6 * large);
+      return [one, right.length ? Math.max(0, Math.min(...right.map((o) => o.x)) - one.x - one.w) : 0];
+    })));
+    const usual = Math.max(...open.values()) + 1.2 * large;
+    say("apart", pairs.filter(({ a, b }) => !a.mark && opened.get(b) > usual));
     // Reflow within a block is ordinary; a block that has gone somewhere else as a whole is not.
     const shift = ({ a, b }) => [b.x + b.w / 2 - a.x - a.w / 2, b.y + b.h / 2 - a.y - a.h / 2];
     const [dx, dy] = [0, 1].map((i) => pairs.map((pair) => shift(pair)[i]).sort((a, b) => a - b)[pairs.length >> 1]);
-    const { size } = pairs[0].a;
     const along = pairs.filter((pair) => Math.abs(shift(pair)[0] - dx) < size && Math.abs(shift(pair)[1] - dy) < size / 2);
     if ((Math.abs(dy) > 1.1 * size || Math.abs(dx) > 1.5 * size) && along.length > 0.8 * pairs.length) say("moved", pairs);
     else say("moved", pairs.filter((pair) => pair.a.mark && Math.abs(shift(pair)[0]) > 1.5 * size));

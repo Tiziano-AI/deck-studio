@@ -148,7 +148,6 @@
   // ---------- type ----------
 
   const DECORATIONS = { sng: "solid", dbl: "double", dotted: "dotted", dash: "dashed", wavy: "wavy" };
-  // A gradient starts again on every line.
   function runStyle(props) {
     const face = get(props, "latin")?.getAttribute("typeface") ?? "Arial";
     const size = num(props, "sz", 1800) / 50;
@@ -162,10 +161,34 @@
     return `line-height:0;font:${num(props, "i") ? "italic" : "normal"} ${num(props, "b") ? 700 : 400} ${raised ? (size * 2) / 3 : size}px/0 '${face}',Arial;
       color:${ink};letter-spacing:${num(props, "spc") / 50}px;font-kerning:${num(props, "kern") ? "normal" : "none"};
       ${raised ? `position:relative;top:${-raised * size}px;` : ""}
-      ${grad ? `-webkit-text-fill-color:transparent;-webkit-background-clip:text;-webkit-box-decoration-break:clone;background-image:linear-gradient(${turnOf(grad) + 90}deg,${stopsOf(grad).map((s) => `${s.color} ${s.at}%`)});` : ""}
+      ${grad ? `-webkit-text-fill-color:transparent;-webkit-background-clip:text;background-repeat:no-repeat;background-image:linear-gradient(${turnOf(grad) + 90}deg,${stopsOf(grad).map((s) => `${s.color} ${s.at}%`)});` : ""}
       ${under || struck ? `text-decoration:${[under && "underline", struck && "line-through"].filter(Boolean).join(" ")} ${under ?? "solid"} ${get(props, "uFill") ? color(get(props, "uFill", "solidFill")) : ink};` : ""}
       ${line ? `-webkit-text-stroke:${line.w}px ${line.color};` : ""}${cast ? `text-shadow:${cast.x}px ${cast.y}px ${cast.blur * 2}px ${cast.color};` : ""}
       ${{ all: "text-transform:uppercase", small: "font-variant-caps:small-caps" }[props.getAttribute("cap")] ?? ""}`;
+  }
+  // PowerPoint spreads a gradient over the whole line its words stand on, from the room left before the line to the last
+  // letter of whatever run, and starts it again on the next.
+  function spread(line) {
+    const rows = [];
+    for (const word of line.querySelectorAll("[data-word]")) {
+      const middle = word.offsetTop + word.offsetHeight / 2;
+      const size = parseFloat(getComputedStyle(word).fontSize);
+      if (!rows.length || Math.abs(rows.at(-1).middle - middle) > Math.max(size, rows.at(-1).size) / 2) rows.push({ middle, size, words: [] });
+      rows.at(-1).words.push(word);
+      rows.at(-1).size = Math.max(rows.at(-1).size, size);
+    }
+    const style = getComputedStyle(line);
+    for (const [i, { words, size }] of rows.entries()) {
+      const inked = words.filter((word) => word.textContent.trim());
+      const lead = parseFloat(getComputedStyle(line.parentElement).paddingInlineStart) + (i ? 0 : parseFloat(style.textIndent));
+      const left = Math.min(...inked.map((word) => word.offsetLeft)) - (style.direction === "rtl" ? 0 : lead);
+      const right = Math.max(...inked.map((word) => word.offsetLeft + word.offsetWidth)) + (style.direction === "rtl" ? lead : 0);
+      const top = (i + 0.5) * parseFloat(style.lineHeight) - 0.975 * size;
+      for (const word of inked) {
+        word.style.backgroundSize = `${right - left}px ${1.2 * size}px`;
+        word.style.backgroundPosition = `${left - word.offsetLeft}px ${top - word.offsetTop}px`;
+      }
+    }
   }
   const below = new Map(); // the part of an em each of this computer's own faces keeps under its line
   function descent(props) {
@@ -178,15 +201,16 @@
     return below.get(face);
   }
   // In a right-to-left language PowerPoint sets a sign before a number apart from it, and in Arabic script one after it
-  // too, unless Latin letters lead: "+18.5%" reads "%18.5+". A mark without width has the browser do the same. A text that
+  // too, unless the last letters before it are Latin or another number follows: "+18.5%" reads "%18.5+", but "24/7" and
+  // "SpO₂ < 94%" stay. A mark without width has the browser do the same. A text that
   // brings such marks itself is left to them.
   const RTL = /^(ar|fa|ur|he|yi)\b/;
   function ordered(run) {
     const text = get(run, "t").textContent;
     const lang = get(run, "rPr").getAttribute("lang");
     if (!RTL.test(lang) || /[\u200e\u200f\u202a-\u202e\u2066-\u2069]/.test(text)) return text;
-    return text.replace(/\S*\d\S*/gu, (word) => /^[^\d]*\p{Script=Latin}/u.test(word) ? word
-      : word.replace(/([^\d\p{L}])(?=\d)(?<!\d.)/gu, "$1\u200f").replace(/^(\D*\d[\d.,:]*)(?=[^\d.,:])/u, RTL.exec(lang)[1] === "he" ? "$1" : "$1\u200f"));
+    return text.replace(/\S*\d\S*/gu, (word, at) => /\p{Script=Latin}[^\p{L}\d]*$/u.test(text.slice(0, at) + /^\D*/.exec(word)[0]) ? word
+      : word.replace(/([^\d\p{L}])(?=\d)(?<!\d.)/gu, "$1\u200f").replace(/^(\D*\d[\d.,:]*)(?=[^\d.,:](?!\d))/u, RTL.exec(lang)[1] === "he" ? "$1" : "$1\u200f"));
   }
   const numeral = (type, n) => /^alpha/.test(type) ? String.fromCharCode((/Uc/.test(type) ? 64 : 96) + n) : String(n);
 
@@ -203,7 +227,9 @@
       const [type, start] = [auto?.getAttribute("type") ?? "", num(auto, "startAt", 1)];
       count = series === type + start ? count + 1 : 0;
       series = type + start;
-      const mark = auto ? `${numeral(type, start + count)}.` : get(props, "buChar")?.getAttribute("char");
+      const char = get(props, "buChar")?.getAttribute("char");
+      const mark = auto ? `${numeral(type, start + count)}.` : get(props, "buFont")?.getAttribute("typeface") === "Wingdings" && char === "§" ? "▪" : char;
+      const ramped = [...p.children].some((run) => get(run, "rPr", "gradFill"));
       const lines = [[]];
       for (const run of p.children) {
         if (run.localName === "r") lines.at(-1).push(run);
@@ -212,7 +238,7 @@
       const share = num(get(props, "lnSpc", "spcPct"), "val", 1e5) / 1e5;
       const lead = lines[0][0] && get(lines[0][0], "rPr");
       const indent = px(props, "indent");
-      const bullet = mark && lead && `<span style="${runStyle(lead)};display:inline-block;text-indent:0;width:${-indent}px;color:${get(props, "buClr") ? color(get(props, "buClr")) : "inherit"}" data-mark>${esc(mark)}</span>`;
+      const bullet = mark && lead && `<span style="${runStyle(lead)};display:inline-block;text-indent:0;width:${-indent}px;color:${get(props, "buClr") ? color(get(props, "buClr")) : "inherit"};-webkit-text-fill-color:currentcolor;background:none" data-mark>${esc(mark)}</span>`;
       const strong = /\p{L}/u.test(p.textContent) || !lead;
       const rtl = props?.hasAttribute("rtl") || strong ? num(props, "rtl") : RTL.test(lead.getAttribute("lang"));
       return `<div dir="${rtl ? "rtl" : "ltr"}" style="text-align:${align};margin-top:${num(get(props, "spcBef", "spcPts"), "val") / 50}px;
@@ -224,7 +250,11 @@
           const pitch = 1.2 * size * share;
           const seat = Math.max(0.75 * pitch, share > 1.001 ? 0 : pitch - descent(styles[0]) * size);
           return `<div style="position:relative;top:${seat - pitch / 2}px;font-size:0;line-height:${pitch}px;min-height:${pitch}px;text-indent:${i ? 0 : indent}px">${
-            i ? "" : (bullet ?? "")}${runs.map((run) => `<span lang="${get(run, "rPr").getAttribute("lang")}"${get(run, "rPr", "rtl") && !num(get(run, "rPr", "rtl"), "val", 1) ? ' dir="ltr"' : ""} style="${runStyle(get(run, "rPr"))}">${esc(ordered(run))}</span>`).join("")}</div>`;
+            i ? "" : (bullet ?? "")}${runs.map((run) => {
+              const words = ramped ? ordered(run).split(/(?<=[\s\u2010-\u2014-])(?=\S)/) : [ordered(run)]; // where a line can break
+              return `<span lang="${get(run, "rPr").getAttribute("lang")}"${get(run, "rPr", "rtl") && !num(get(run, "rPr", "rtl"), "val", 1) ? ' dir="ltr"' : ""}>${
+                words.map((word) => `<span${ramped ? " data-word" : ""} style="${runStyle(get(run, "rPr"))}">${esc(word)}</span>`).join("")}</span>`;
+            }).join("")}</div>`;
         }).join("")}</div>`;
     }).join("");
     const [l, t, r, b] = box.insets;
@@ -333,6 +363,7 @@
     const back = get(slide, "cSld", "bg", "bgPr");
     document.body.innerHTML = `<div id="slide">${picture(filled(back, ["M0 0H1920V1080H0Z"], 1920, 1080))}${
       [...get(slide, "cSld", "spTree").children].map(object).join("")}</div>`;
+    for (const line of new Set([...document.querySelectorAll("[data-word]")].map((word) => word.parentElement.parentElement))) spread(line);
     media = files;
     document.body.className = "";
     await Promise.all([...document.querySelectorAll("image")].map(async (image) => {

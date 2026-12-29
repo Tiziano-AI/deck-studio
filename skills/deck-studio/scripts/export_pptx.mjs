@@ -73,6 +73,9 @@ async function run() {
       await writeFile(candidate, bytes, { flag: "wx" });
       await checkWords(candidate, deck.slides, report);
       await checkLook(deck, bytes, report);
+      // What is true of a whole slide needs no list of everything on it.
+      for (const { notes } of report.slides) for (const { elements } of notes)
+        if (elements.length > 10) elements.splice(8, Infinity, `and ${elements.length - 8} more`);
       if (!report.errors.length) {
         const current = await destination(target);
         if (current?.ino !== prior?.ino || current?.dev !== prior?.dev || current?.ctimeNs !== prior?.ctimeNs)
@@ -358,16 +361,20 @@ async function fontsDrawn(cdp, page, drawn, notes) {
     if (!previous || (main.isCustomFont !== previous.isCustomFont ? main.isCustomFont : previous.glyphCount < main.glyphCount))
       drawn.set(key, { ...main, chars, strings });
 
-    // A web font's CSS alias need not be its family name.
+    if (wanted[i].markOnly) continue; // Chrome can't tell the mark of a list from the words after it.
+    // A web font's CSS alias need not be its family name, and a weight of a computer's font can have a name of its own.
     const first = wanted[i].font.families.split(",")[0].trim().replace(/^["']|["']$/g, "");
-    if (!main.isCustomFont && !generic.test(first) && first.toLowerCase() !== main.familyName.toLowerCase()) {
-      addNote(notes, wanted[i].text, `The browser used ${main.familyName} for text set in ${first}`,
-        "Check the replacement font and line breaks in PowerPoint");
-    }
-    const mixed = new Set(others.map((other) => other.familyName).filter((name) => name !== main.familyName));
-    if (mixed.size)
-      addNote(notes, wanted[i].text, `The browser drew some of these characters in ${[...mixed].join(" and ")}, which ${main.familyName} lacks`,
+    const asked = main.isCustomFont || generic.test(first) ? main.familyName : first;
+    const weight = /^( (thin|hairline|extra|ultra|semi|demi|light|book|regular|medium|bold|heavy|black))*$/i;
+    const isAsked = (name) => name.toLowerCase().startsWith(asked.toLowerCase()) && weight.test(name.slice(asked.length));
+    const names = [...new Set([main, ...others].map((font) => font.familyName))];
+    const instead = names.filter((name) => !isAsked(name)).join(" and ");
+    if (instead && names.some(isAsked))
+      addNote(notes, wanted[i].text, `The browser drew some of these characters in ${instead}, which ${asked} lacks`,
         "PowerPoint can choose different substitutes for missing letters or symbols");
+    else if (instead)
+      addNote(notes, wanted[i].text, `The browser used ${instead} for text set in ${asked}`,
+        "Check the replacement font and line breaks in PowerPoint");
   }
 }
 

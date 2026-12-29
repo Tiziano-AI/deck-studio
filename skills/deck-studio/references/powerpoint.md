@@ -24,28 +24,34 @@ convert again. Expect that for text along a curve, masks, blended colors and
 filters, several shadows on one thing, a radial or layered gradient inside letters,
 vertical writing and moving parts, of which only the last state remains. Links to
 web pages, email addresses and other slides stay; any other, such as a phone
-number, becomes plain text.
+number, becomes plain text that still looks like a link.
 
 A number after an element, such as `(input 3)`, counts that kind of element on
-the slide in HTML order. A piece of a drawing has its place there instead. Check
-prices, signs and punctuation where reading directions meet, and the space between
-labels where another font stands in.
+the slide in HTML order. A piece of a drawing has its place there instead. Of more
+than ten elements, a note names eight and counts the rest.
+
+In Arabic or Hebrew text, PowerPoint can set a letter or sign on the other side of
+its number: “4B” reads “B4”, and a “98.2%” standing alone “%98.2”. Wrap such a piece
+in `<span dir="ltr">` and convert again. Where another font stands in, check the
+space between labels.
 
 The command also draws the finished file again in the browser and compares it with
-the page. Whatever an audience would see differently, for whatever reason, becomes a
-note as well, with the element and its place in the slide's 1920 × 1080 pixels:
+the page. A difference it finds becomes a note as well, whatever its cause, with the
+element and its place in the slide's 1920 × 1080 pixels:
 “Much lighter in the PowerPoint”, `<div.card> "Uptime" at 200,300 (700×300)`. If a
 note already names that loss for the element, the finding stands there under `seen`.
 Look at each place. Hidden or unreadable words always need a repair.
 
-It draws by PowerPoint's rules, but it isn't PowerPoint. It can't see an arrow that
-PowerPoint turns into an emoji, a typeface it replaces or a line it breaks
-elsewhere. It passes over charts PowerPoint draws itself, very faint things, lines
-and corners of a few pixels, and words that only move within their paragraph. Words
-inside a picture count as part of the picture. “Not compared” in a note names
-something in the file the check doesn't know; `compared: false` means that it
-couldn't run at all; the command prints the reason. Neither stops the export. A
-report without such notes doesn't replace looking.
+It draws by PowerPoint's rules, as far as they are known, but it isn't PowerPoint.
+It can't see an arrow that PowerPoint turns into an emoji, a typeface it replaces, a
+line it breaks elsewhere or a double underline that closes up under small type. It
+passes over charts PowerPoint draws itself, very faint things, lines and corners of
+a few pixels, and words that only move within their paragraph. Words inside a
+picture count as part of the picture. “Not compared” in a note names something in
+the file the check doesn't know; `compared: false` means that it couldn't run at
+all; the command prints the reason. Neither stops the export. Pages with effects it
+hadn't met before have shown losses that neither the converter nor this check named,
+so a report without notes doesn't replace looking at every slide.
 
 ## Charts
 
@@ -68,15 +74,17 @@ labels:
 Series run across, categories down, all in one unit. Give each series' heading cell
 the color its series has in the drawing; in a pie or doughnut, which take one
 series, each category's heading cell. Write numbers as the deck's `lang` does, `4.8`
-in English and `4,8` in Italian, with the same unit throughout. Keep negative values
-out of pies and doughnuts. In the drawing, show only the table's names and, with a
-single series, its values; with several, PowerPoint draws a scale instead of a
-number on each bar.
-Everything else, such as the numbers along an axis, its title or a remark, goes into
-a caption above or below. Otherwise the drawing stays a drawing, and the report names
-the word or number in the way. The exporter checks both the chart and its editable
-worksheet against the table. PowerPoint for Mac sets the legend and the categories
-in a typeface of its own if the deck's travels in the file.
+in English and `4,8` in Italian, with the same unit throughout. In PowerPoint, the
+settings of the computer decide between point and comma, so an Italian chart shows
+`4.8` on an English one. Keep negative values out of pies and doughnuts. In the
+drawing, show only the table's names and, with a single series, its values; with
+several, PowerPoint draws a scale instead of a number on each bar. Everything else,
+such as the numbers along an axis, its title or a remark, goes into a caption above
+or below. Otherwise the drawing stays a drawing, and the report names the word or
+number in the way. A panel drawn inside the `<svg>` goes with the drawing: give the
+`<figure>` a background or border instead. The exporter checks both the chart and
+its editable worksheet against the table. PowerPoint for Mac sets the legend and the
+categories in a typeface of its own if the deck's travels in the file.
 
 The types are `column`, `bar`, `line`, `area`,
 `pie`, `doughnut`, `stacked-column`, `stacked-bar` and `stacked-area`.
@@ -99,9 +107,15 @@ tables: `native.slides` in the command's report counts both. Repair the HTML, no
 same thing.
 
 LibreOffice is only a stand-in, and it draws some things worse than PowerPoint
-does. If the person will work in PowerPoint and you can open the file there, change
-a sentence in a copy, save it and reopen it. If you can't, say that nobody has
-opened it in PowerPoint.
+does. If you can open the file in PowerPoint, look at every slide there too. If the
+person will work in it, also change a sentence in a copy, save it and reopen it. If
+you can't, say that nobody has opened it in PowerPoint.
+
+Two things behave differently from slides made by hand; tell whoever will edit them.
+A highlight within a line, and a colored or thick line through words, are shapes of
+their own: they stay where they are when the words around them change. And words that
+only just fitted keep their line breaks, so a longer sentence there runs on until
+somebody makes the box wider and turns on wrapping.
 
 ## Typefaces
 

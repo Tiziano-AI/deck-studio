@@ -655,7 +655,8 @@ function bulletXml(bullet, look) {
   const { number: type, start } = bullet;
   if (type)
     return `${color}<a:buFontTx/><a:buAutoNum${attrs({ type, startAt: start > 1 && start })}/>`;
-  return `${color}<a:buFont typeface="Arial"/><a:buChar char="${esc(bullet.char)}"/>`;
+  const face = bullet.char === "§" ? 'typeface="Wingdings" pitchFamily="2" charset="2"' : 'typeface="Arial"';
+  return `${color}<a:buFont ${face}/><a:buChar char="${esc(bullet.char)}"/>`;
 }
 
 function paragraphs(text, { look, nameOf, click, lang }, cell) {

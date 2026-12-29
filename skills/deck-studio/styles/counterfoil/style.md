@@ -18,6 +18,7 @@ Wrong for a rally, a product tour or a speculative story that ought not to carry
 - Midnight #102953 records; marine #266E97 explains. Assign vermilion #C33B21 to one precise failure, here a missed connection. Nothing else gets red.
 - On #FBFCF8 give only the chosen option a pale #E0EFF5 band, from its row to the ticket and the vote. Savings get weight, not colour. Reverse into midnight only for the picture.
 - Start at 100 px in. Leave a hand’s width between the proposition and the reckoning. A plate can run off the edge; lettering can’t. Keep engraving away from counters, fine figures and sources.
+- Every block has a height of its own on the page (`--y`). When your headline takes a second line, move what stands below it.
 - Give comparable quantities a common zero. Print the units, period and denominator; carry a limit right through the plot. Make alternatives comparable by moving one variable and showing the consequence on the same line.
 - Use 1–2 px internal rules, 3–4 px at a change of reasoning, a double rule beneath the balance. No box around the ledger. A tint selects; a weight change or hatch preserves the distinction in monochrome.
 

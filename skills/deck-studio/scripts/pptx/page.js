@@ -15,7 +15,7 @@
   let notes;
   let shots;
   let shotCount = 0;
-  let blends, exceptions, clippedText, painted, raster, floats, words, auditIssues, initials;
+  let blends, exceptions, clippedText, painted, ramped, raster, floats, words, auditIssues, initials;
   const sourceOf = new WeakMap();
 
   const note = (el, what, how) => {
@@ -553,6 +553,17 @@
   }
   // ---------- text ----------
 
+  // The box a background is laid out in, as it lies around the middle of one line: that of an inline element goes on from
+  // line to line, as if they stood side by side.
+  function ribbon(el, y) {
+    const parts = [...el.getClientRects()];
+    if (parts.length < 2 || getComputedStyle(el).webkitBoxDecorationBreak === "clone") return box(el);
+    const off = (q) => Math.abs((q.top + q.bottom) / 2 - y);
+    const at = y === undefined ? 0 : parts.indexOf(parts.toSorted((a, b) => off(a) - off(b))[0]);
+    const long = (list) => list.reduce((sum, q) => sum + q.width, 0);
+    return { x: parts[at].left - long(parts.slice(0, at)), y: parts[at].top, w: long(parts), h: parts[at].height };
+  }
+
   const styles = new WeakMap();
   function runOf(el, scale) {
     if (styles.has(el)) return styles.get(el);
@@ -569,7 +580,12 @@
     const decor = (kind) => line.find((l) => l.textDecorationLine.includes(kind));
     const link = el.closest("a[href]");
     const under = decor("underline");
+    const through = decor("line-through");
     const clipped = s.webkitTextFillColor !== s.color ? s.webkitTextFillColor : s.color;
+    // PowerPoint strikes words through in their own color, with a line of its own weight.
+    const heavy = px(through?.textDecorationThickness) * scale;
+    const struck = through && (through.textDecorationColor !== clipped || heavy > 0.1 * size) &&
+      { color: color(through.textDecorationColor, alpha), w: heavy || Math.max(1, size / 10) };
     const stroke = px(s.webkitTextStrokeWidth) * scale;
     const features = [
       ...s.fontVariantNumeric.split(" ").flatMap((name) => FIGURES[name] ?? []),
@@ -597,7 +613,7 @@
       underline: under?.textDecorationStyle,
       underlineColor:
         under && under.textDecorationColor !== clipped ? color(under.textDecorationColor, alpha) : undefined,
-      strike: Boolean(decor("line-through")) || undefined,
+      strike: Boolean(through && !struck) || undefined,
       caps: s.textTransform === "uppercase" ? "all" : s.fontVariantCaps === "small-caps" ? "small" : undefined,
       direction: s.direction,
       lang: el.closest("[lang]")?.lang || undefined,
@@ -606,15 +622,18 @@
       stroke: stroke ? { color: color(s.webkitTextStrokeColor, alpha), w: stroke } : undefined,
     };
     // Transparent letters show the background that is clipped to them, their own or that of what they stand in.
+    let ramp;
     let painter = !svg && !color(s.webkitTextFillColor) && el;
     while (painter && painter !== slide && getComputedStyle(painter).backgroundClip !== "text") painter = painter.parentElement;
     if (painter && painter !== slide) {
       const ps = getComputedStyle(painter);
       const layers = split(ps.backgroundImage);
-      const native = layers.length === 1 && fits(ps) && gradient(layers[0], box(painter), alpha);
-      range.selectNodeContents(el);
-      if (native) run.color = stretch(native, box(painter), box(range));
-      else {
+      const native = layers.length === 1 && fits(ps) && gradient(layers[0], ribbon(painter), alpha);
+      if (native) {
+        ramp = { native, painter };
+        const [{ hex, a }] = native.stops;
+        run.color = { hex, a };
+      } else {
         const tints = (ps.backgroundImage.match(/rgba?\([^)]*\)/g) ?? []).map((tint) => color(tint, alpha)).filter(Boolean);
         run.color = tints.sort((a, b) => b.a - a.a)[0] ?? color(ps.backgroundColor, alpha) ?? { hex: behindOf(painter).hex, a: 0 };
         if (ps.backgroundImage !== "none") note(painter, "A patterned or radial text fill", "A single color is used for editable text");
@@ -627,6 +646,8 @@
     const word = px(s.wordSpacing) * scale;
     const extra = {
       run,
+      ramp,
+      struck,
       word,
       leading: px(s.lineHeight) * scale || m.fontBoundingBoxAscent + m.fontBoundingBoxDescent,
       transform: s.textTransform,
@@ -890,6 +911,7 @@
         }, title && !i) : []);
       }
       const parts = [];
+      const bars = [];
       const say = (text, t, extra) => {
         const run = { ...t.run, ...extra };
         const { runs } = parts.at(-1);
@@ -946,12 +968,32 @@
           // Other measured gaps, e.g. padding inside an inline highlight.
           const next = line.chars[j + 1];
           const space = next ? next.left - c.right : 0;
-          if (space > 0.03 * line.size && !rtl) c.room = (c.room ?? c.right - c.left) + space;
+          // Where the reading direction changes, the next letter stands on the other side of a whole phrase.
+          if (space > 0.03 * line.size && !rtl && !line.chars.some((o) => o.left > c.right - 1 && o.right < next.left + 1 && o.right > o.left))
+            c.room = (c.room ?? c.right - c.left) + space;
         });
-        for (const c of line.chars) {
+        const tints = new Map();
+        const tintOf = ({ ramp }) => {
+          if (!tints.has(ramp)) {
+            const whole = ribbon(ramp.painter, line.base - 0.35 * line.size);
+            const part = { x: line.left, y: line.base - 0.975 * line.size, w: line.right - line.left, h: 1.2 * line.size };
+            tints.set(ramp, { ...stretch(ramp.native, whole, part), ramp: { native: ramp.native, whole, part, first: line === parts.at(-1).lines[0] } });
+          }
+          return tints.get(ramp);
+        };
+        for (const [j, c] of line.chars.entries()) {
+          const { struck } = c.t;
+          if (struck?.color && line.chars[j - 1]?.t.struck !== struck) {
+            const end = line.chars.findIndex((o, k) => k > j && o.t.struck !== struck);
+            const long = line.chars.slice(j, end < 0 ? undefined : end);
+            const [left, right] = [Math.min(...long.map((o) => o.left)), Math.max(...long.map((o) => o.right))];
+            bars.push({ kind: "shape", preset: "rect", x: left, y: c.base - (c.t.height - c.t.descent) / 3 - struck.w / 2,
+              w: right - left, h: struck.w, fill: struck.color });
+          }
           const rise = line.base - c.base;
           const space = (c.tab ? c.right - c.left - c.t.space : kept * spread(c)) + (/[ \u00a0]/.test(c.c) ? c.t.word : 0);
           say(c.c, c.t, {
+            ...(c.t.ramp ? { color: tintOf(c.t) } : {}),
             ...(space ? { spacing: c.t.run.spacing + space } : {}),
             ...(c.room ? { spacing: c.room - (c.right - c.left) + c.t.run.spacing } : {}),
             ...(Math.abs(rise) > 0.12 * line.size ? { rise } : {}),
@@ -999,7 +1041,7 @@
           // A cell containing only a left-to-right isolate keeps the cell's alignment,
           // not the surrounding paragraph direction. Never reorder the source characters.
           const direction = live.every((r) => r.direction === live[0].direction) ? live[0]?.direction : s.direction;
-          if (bidi && live.some((r) => r.direction !== direction || (direction === "rtl" && /[\p{N}\p{Sc}()%a-z]/iu.test(r.text))))
+          if (bidi && live.some((r) => r.direction !== direction || (direction === "rtl" && /\p{N}[^\s\p{N}.,:]|[^\s\p{N}.,:]\p{N}/u.test(r.text))))
             note(el, "Mixed reading directions", "Check the order of numbers, signs and punctuation in PowerPoint");
           // Measure the stand-in while the browser is still available. Whether it
           // will actually be used is known only after the font inventory is in.
@@ -1030,6 +1072,7 @@
             indent: (align === "l" || align === "just") && !near(lead, edge) ? lead - edge : undefined,
           };
         });
+      ramped.push(...paragraphs);
       // A positioned inline can paint above the cell it sits in.
       const letters = chars.filter((c) => c.node);
       for (const p of paragraphs) sourceOf.set(p, letters);
@@ -1068,6 +1111,7 @@
           most: Math.min(...full.map((l) => reach(l) + (l.next ?? Infinity))),
           loose: ctx.loose || svg || splitFlow || Boolean(column),
         },
+        ...bars,
       ];
     }
   }
@@ -1113,7 +1157,8 @@
     return out;
   }
 
-  const BULLETS = { disc: "•", circle: "◦", square: "▪", "disclosure-closed": "▸", "disclosure-open": "▾" };
+  // The square is Wingdings', as in PowerPoint's own lists: the one of Unicode is an emoji on a Mac, large and shiny.
+  const BULLETS = { disc: "•", circle: "◦", square: "§", "disclosure-closed": "▸", "disclosure-open": "▾" };
   const FIGURES = {
     "tabular-nums": '"tnum"',
     "proportional-nums": '"pnum"',
@@ -2195,7 +2240,7 @@
         return fallback(`“${text}”, which the chart would not show${!direct && [...values.keys()].some((cell) => says(cell) === text) ? ": it has a scale instead of these numbers" : ""}`);
     }
     exceptions.add(el);
-    note(el, "A chart with a data table", "PowerPoint redraws the chart and its labels from the hidden table");
+    note(el, "A chart with a data table", `PowerPoint redraws the chart and its labels from the hidden table${places || grouped ? "; its numbers take the decimal and thousands signs of the computer that shows them" : ""}`);
     return [
       {
         kind: "chart",
@@ -2650,6 +2695,9 @@
     // PowerPoint sets its own underline; so near the one in the page nobody sees the difference.
     "text-underline-offset": (v, s) => px(v) <= 0.2 * px(s.fontSize),
     "text-decoration-thickness": (v, s) => px(v) <= 0.12 * px(s.fontSize),
+    // Each line of an inline element gets a box, or a gradient, of its own.
+    "box-decoration-break": (v) => v === "clone",
+    "-webkit-box-decoration-break": (v) => v === "clone",
     "writing-mode": (v) => v.startsWith("vertical"),
     // The note on vertical writing covers these.
     "text-orientation": (_, s) => s.writingMode.startsWith("vertical"),
@@ -3028,6 +3076,7 @@
     initials = findInitials();
     const visible = visibleText();
     floats = [];
+    ramped = [];
     prepare();
     blends = scanEffects();
     const heading = [...slide.querySelectorAll("h1")]
@@ -3097,6 +3146,13 @@
       item.items?.forEach(strip);
     };
     items.forEach(strip);
+    // PowerPoint spreads a gradient over all of the line its words stand on, with the room that is left before the line,
+    // and starts it again on the next.
+    for (const p of ramped) for (const run of p.runs) if (run.color.ramp) {
+      const { native, whole, part, first } = run.color.ramp;
+      const lead = p.left + ((first && p.indent) || 0);
+      run.color = stretch(native, whole, { ...part, x: part.x - (p.rtl ? 0 : lead), w: part.w + lead });
+    }
     const speech = document.createElement("div");
     for (const aside of slide.querySelectorAll("aside.notes[hidden]")) speech.append(aside.cloneNode(true), "\n");
     // Hidden notes have no innerText layout. Keep inline emphasis within its cue.
@@ -3121,11 +3177,13 @@
   globalThis.typedFonts = () =>
     [...document.querySelectorAll(".slide.active[data-ds-pptx-type], .slide.active [data-ds-pptx-type]")].map((el) => {
       const words = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => painted.get(n)?.text ?? n.data).join("");
+      const deeper = [...el.children].some((child) => child.textContent.trim());
       return {
         chars: words.trim() ? words : (painted.get(el)?.marker?.text ?? ""),
         font: styles.get(el).run.font,
         text: describe(el),
-        mixed: words.trim() && [...el.children].some((child) => child.textContent.trim()),
+        mixed: words.trim() && deeper,
+        markOnly: !words.trim() && deeper,
       };
     });
   const plainStyle = (s) =>

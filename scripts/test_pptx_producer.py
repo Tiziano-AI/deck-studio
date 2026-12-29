@@ -222,6 +222,14 @@ class InstalledPackageTests(unittest.TestCase):
                     self.assertFalse((package / "__pycache__").exists())
 
 
+def colors_in(deck):
+    """Reads the colors under a node, whether written there or named after the theme."""
+    theme = ET.fromstring(deck.read("ppt/theme/theme1.xml"))
+    scheme = {n.tag.split("}")[-1]: n[0].get("val") for n in theme.find(".//a:clrScheme", inspection.NS)}
+    scheme.update(tx1=scheme["dk1"], bg1=scheme["lt1"], tx2=scheme["dk2"], bg2=scheme["lt2"])
+    return lambda node: [scheme.get(c.get("val"), c.get("val")) for c in node.iter() if c.tag.endswith(("}srgbClr", "}schemeClr"))]
+
+
 @unittest.skipUnless(os.environ.get("DECKS_TEST_NATIVE_PPTX") == "1", "enable the installed producer with DECKS_TEST_NATIVE_PPTX=1")
 class NativeProducerIntegrationTests(unittest.TestCase):
     """Run the actual command, including Chrome, once for the successful cases."""
@@ -1021,12 +1029,7 @@ class NativeProducerIntegrationTests(unittest.TestCase):
         with zipfile.ZipFile(target) as deck:
             slides = {name: ET.fromstring(deck.read(f"ppt/slides/slide{i}.xml")) for i, name in enumerate(cases, 1)}
             plot, many = (ET.fromstring(deck.read(f"ppt/charts/chart{i}.xml")) for i in (1, 2))
-            theme = ET.fromstring(deck.read("ppt/theme/theme1.xml"))
-        scheme = {n.tag.split("}")[-1]: n[0].get("val") for n in theme.find(".//a:clrScheme", ns)}
-        scheme.update(tx1=scheme["dk1"], bg1=scheme["lt1"], tx2=scheme["dk2"], bg2=scheme["lt2"])
-
-        def colors(node):
-            return [scheme.get(c.get("val"), c.get("val")) for c in node.iter() if c.tag.endswith(("}srgbClr", "}schemeClr"))]
+            colors = colors_in(deck)
 
         def saying(name, word, tag="p:sp"):
             return next(n for n in slides[name].iterfind(f".//{tag}", ns) if word in "".join(n.itertext()))
@@ -1144,6 +1147,53 @@ class NativeProducerIntegrationTests(unittest.TestCase):
             self.assertIn("Covered", "".join(slides["ink"].itertext()))
         with self.subTest("a missing letter is named, not numbered"):
             self.assertIn("it lacks \u2197;", json.dumps(report["fonts"]["notEmbedded"], ensure_ascii=False))
+
+    def test_lines_of_several_colors_scripts_and_marks_stay_as_drawn(self):
+        ramp = "background:linear-gradient(90deg,#ff0000,#0000ff);-webkit-background-clip:text;color:transparent"
+        cases = {
+            "ramp": f"""<h2 style="width:600px;margin:0;font:700 96px/1.1 Arial;{ramp}">Every line starts anew</h2>
+                <p style="font:96px Arial">Grow <span style="{ramp}">fast</span></p>""",
+            "struck": """<h1 style="font:40px Arial;color:#dd0000"><s style="text-decoration-thickness:6px">$14</s> $12 <s>$11</s></h1>
+                <table style="border-spacing:0;font:40px Arial"><tr><td><s style="text-decoration-color:#dd0000">Hall</s></td><td>Yard</td></tr></table>""",
+            "scripts": '<p style="font:40px Arial">Ward \u0645\u0631\u062d\u0628\u0627 \u0628\u0643\u0645 open, \u05e9\u05dc\u05d5\u05dd too</p>',
+            "square": '<ul style="list-style:square;font:40px Arial"><li>Point</li></ul>',
+            "faces": '<p style="font:40px Nowhere,Arial">Go \u2197 up</p>' + '<p style="font:20px Normal;margin:0">Go \u2197</p>' * 12,
+        }
+        target, report = self.convert("lines", "".join(f'<section class="slide">{body}</section>' for body in cases.values()))
+        ns = inspection.NS
+        notes = {name: slide["notes"] for name, slide in zip(cases, report["slides"])}
+        with zipfile.ZipFile(target) as deck:
+            slides = {name: ET.fromstring(deck.read(f"ppt/slides/slide{i}.xml")) for i, name in enumerate(cases, 1)}
+            colors = colors_in(deck)
+
+        def runs(name):
+            return {r.findtext("a:t", namespaces=ns).strip(): r.find("a:rPr", ns) for r in slides[name].iterfind(".//a:r", ns)}
+
+        def bounds(shape):
+            at, size = shape.find(".//a:off", ns), shape.find(".//a:ext[@cx]", ns)
+            return [int(v) / 6350 for v in (at.get("x"), at.get("y"), size.get("cx"), size.get("cy"))]
+
+        with self.subTest("PowerPoint spreads a gradient over the whole line, whichever words have it"):
+            def reds(run):
+                return [round(int(stop.get("pos")) / 1000) for stop in run.iterfind(".//a:gs", ns) if colors(stop) == ["FF0000"]]
+            self.assertEqual([reds(runs("ramp")[words]) for words in ("Every line", "starts anew")], [[0], [0]])
+            self.assertAlmostEqual(reds(runs("ramp")["fast"])[-1], 62, delta=1)  # "Grow " takes that much of the line
+        with self.subTest("a line in a color or weight of its own is drawn over the words"):
+            self.assertEqual({text: run.get("strike") for text, run in runs("struck").items()},
+                             {"$14 $12": None, "$11": "sngStrike", "Hall": None, "Yard": None})
+            bars = [bounds(n) for n in slides["struck"].iterfind(".//p:sp", ns) if colors(n.find("p:spPr", ns)) == ["DD0000"]]
+            self.assertEqual([round(h) for *_, h in bars], [6, 4])
+            self.assertAlmostEqual(bars[0][2], 3 * 0.556 * 40, delta=1)
+        with self.subTest("words of another direction get no room added between them"):
+            self.assertEqual({text: run.get("spc") for text, run in runs("scripts").items() if abs(int(run.get("spc", 0))) > 20}, {})
+        with self.subTest("a square is not the one a Mac shows as an emoji"):
+            [mark] = slides["square"].iterfind(".//a:buFont", ns)
+            self.assertEqual([mark.get("typeface"), slides["square"].find(".//a:buChar", ns).get("char")], ["Wingdings", "\u00a7"])
+        with self.subTest("a text gets one note on its typefaces, and a long list ends with a count"):
+            nowhere, lacking = [note for note in notes["faces"] if note["what"].startswith("The browser")]
+            self.assertRegex(nowhere["what"], "^The browser used .* and .* for text set in Nowhere$")
+            self.assertIn("drew some of these characters", lacking["what"])
+            self.assertEqual([len(lacking["elements"]), lacking["elements"][-1]], [9, "and 4 more"])
 
     def test_chart_amounts_units_and_series_are_visible_on_a_plain_slide(self):
         # A legend alone cannot tell a reader the amount or unit. Placing labels

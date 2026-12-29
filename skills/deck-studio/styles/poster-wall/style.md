@@ -8,7 +8,7 @@ A sunlit Italian street wall where every piece of news is pasted up on paper, ov
 - **Paper colour is a party.** Give each side one colour and keep it to the end (`--one` yellow, `--two` pink). White is the voice of the deck and whatever is new or shared. Blue and brick are ground, never a party. A third party: green `#a9cf9f`. Not cream: only very old paper yellows.
 - **Black is weight, red happens once.** Ink is `--ink`. Red marks at most one figure or line on a slide.
 - **Bodoni speaks, the gothic counts.** Headlines and names Bodoni 900, 56 px and up (38 in a table head). Reading text Bodoni 500 at 32 to 60 px, 800 for stress; no italic. Figures, years and facts to compare: Archivo ExtraCondensed 600 or 800, from 32 px. Sentence case, ranged left; only notices are centred.
-- **Big words fill their sheet.** Set the word, measure it before turning it, multiply the size until about 40 px of paper is left each side ("Baruffa" 203 px, "Alta" 366 px, same width). The Bodoni has no kern after W, or for Tw: wrap that capital in `<span class="kern">`.
+- **Big words fill their sheet.** Set the word, measure it before turning it, multiply the size until about 40 px of paper is left each side ("Baruffa" 203 px, "Alta" 366 px, same width). The Bodoni has no kern after W, or for Tw: wrap that capital in `<span class="kern">`. Set tight, a word with g, p, q or y runs into the line below: give it more leading.
 - **Hand-hung, not messy.** Turn title strips and the two opening bills up to 1.6 degrees, notices up to 0.5, chart strips up to 0.15, anything with a table on it or a level line 0. Neighbours lean different ways. Real paste holds it: no tape, pins, rounded corners or paper curls.
 - **Light comes from the upper left, always.** Never mirror a picture or a shadow.
 
@@ -23,7 +23,7 @@ A sunlit Italian street wall where every piece of news is pasted up on paper, ov
 | `wrinkles.webp` | creases for any paper colour, and for ink | crop it, never stretch it |
 | `shade.webp` | olive-tree shadow, upper left, over words too | on two or three slides, over large type only |
 | `torn.jpg` | five layers, newest left, oldest right | labels step down to the right with the tears; new count or colours: edit `LAYERS` in `source/torn.py`, which prints where words fit. No Python: leave a layer blank, or use overlapping bills |
-| `ladder.webp` | work in progress, an ending, a start | right side, full height, once in a deck |
+| `ladder.webp` | work in progress, an ending, a start | right side, full height, once in a deck; keep words clear of it |
 
 ## Drawing evidence
 - **Amounts:** strips from one straight left edge, one scale from zero, figure inside the end, and the bare wall beside it for what is missing. Put the headline in the corner the short strips leave.
