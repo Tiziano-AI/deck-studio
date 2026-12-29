@@ -3,6 +3,7 @@ import JSZip from "jszip";
 import { LINE, seatOf } from "./fonts.mjs";
 import { chartParts } from "./chart.mjs";
 import { attrs, esc, XML, xml } from "./xml.mjs";
+import { unsealed } from "../proof_identity.mjs";
 
 const REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/";
 const NS = [
@@ -16,8 +17,6 @@ const angle = (degrees) => ((Math.round(degrees * 60000) % 21600000) + 21600000)
 // Things PowerPoint added to the format later travel in an extension list, under the id it knows them by.
 const extension = (uri, body) => `<a:extLst><a:ext uri="${uri}">${body}</a:ext></a:extLst>`;
 const microsoft = (prefix, name) => `xmlns:${prefix}="http://schemas.microsoft.com/office/drawing/${name}"`;
-
-export const exportMark = "Deck Studio HTML export";
 
 /** A BCP 47 tag with the region Office expects: "it" is "it-IT". */
 const locale = (tag) => {
@@ -275,7 +274,7 @@ export async function writeDeck({ title, lang, slides, media, fonts }) {
       </Types>
     `,
   );
-  return zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE", comment: exportMark + "0".repeat(64) });
+  return zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE", comment: unsealed });
 }
 
 const tree = (shapes, background = "") =>

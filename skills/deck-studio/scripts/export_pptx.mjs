@@ -6,9 +6,9 @@ import { lstat, mkdir, mkdtemp, readFile, rename, rmdir, unlink, writeFile } fro
 import { basename, dirname, join, resolve } from "node:path";
 import { parseArgs, promisify } from "node:util";
 import { captureDeck, DESKTOP, safeError } from "./capture_runtime.mjs";
-import { replaceFile } from "./proof_identity.mjs";
+import { isSealed, replaceFile, seal } from "./proof_identity.mjs";
 import { embedFont, officeName, openFont, outlineText, restyled } from "./pptx/fonts.mjs";
-import { exportMark, writeDeck } from "./pptx/pptx.mjs";
+import { writeDeck } from "./pptx/pptx.mjs";
 
 const usage = "node export_pptx.mjs DECK.html DECK.pptx [--report FILE.json]";
 const kind = "pptx-conversion";
@@ -27,11 +27,6 @@ async function destination(path) {
   return file;
 }
 
-const stamp = (data) => createHash("sha256").update(data.subarray(0, -64)).digest("hex");
-function isExport(data) {
-  return data.subarray(-64 - exportMark.length).equals(Buffer.from(exportMark + stamp(data)));
-}
-
 async function run() {
   const { positionals, values } = parseArgs({
     allowPositionals: true, options: { report: { type: "string", multiple: true }, help: { type: "boolean", short: "h" } },
@@ -42,8 +37,7 @@ async function run() {
   if (positionals.length !== 2 || !/\.html?$/i.test(source) || !/\.pptx$/i.test(target) ||
       (values.report && (values.report.length !== 1 || !/\.json$/i.test(reportPath)))) throw new Error(usage);
   const prior = await destination(target);
-  // Some editors preserve ZIP comments, but not the exact bytes we exported.
-  if (prior && !isExport(await readFile(target)))
+  if (prior && !isSealed(await readFile(target)))
     throw new Error("Choose a new PowerPoint name: the destination may contain someone’s edits.");
   if (reportPath && await destination(reportPath)) {
     const earlier = await readFile(reportPath, "utf8").then(JSON.parse).catch(() => null);
@@ -65,8 +59,7 @@ async function run() {
     const deck = await readDeck(source);
     stop.signal.throwIfAborted();
     const fonts = await chooseFonts(deck);
-    const bytes = await writeDeck({ ...deck, fonts });
-    bytes.write(stamp(bytes), bytes.length - 64, "ascii");
+    const bytes = seal(await writeDeck({ ...deck, fonts }));
     Object.assign(report, summary(deck, fonts, bytes));
     await mkdir(dirname(target), { recursive: true });
     const temp = await mkdtemp(join(dirname(target), ".pptx-"));

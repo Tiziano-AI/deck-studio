@@ -3,7 +3,7 @@
 import { lstat, mkdir, readFile, stat } from "node:fs/promises";
 import { basename, dirname, extname, resolve } from "node:path";
 import { PDFDocument } from "pdf-lib";
-import { identity, replaceFile } from "./proof_identity.mjs";
+import { identity, isSealed, replaceFile, seal, unsealed } from "./proof_identity.mjs";
 import { captureDeck, DESKTOP, safeError } from "./capture_runtime.mjs";
 import { LIBRARY_DELIVERY } from "./delivery_profile.mjs";
 
@@ -58,8 +58,7 @@ async function destination(path) {
   return file;
 }
 
-// Recognize earlier exports by receipt, and new ones by producer even without --proof.
-const PRODUCER = "Deck Studio";
+// Replace only an export nobody has changed since: by its seal or, for versions that wrote none, by its report.
 async function preflight(pdf, proof) {
   let earlier;
   if (proof && await destination(proof)) {
@@ -71,10 +70,8 @@ async function preflight(pdf, proof) {
   const bytes = await readFile(pdf);
   const bound = earlier?.ok && earlier.pdf === basename(pdf) && earlier.artifact?.path === earlier.pdf &&
     earlier.artifact.bytes === bytes.length && earlier.artifact.sha256 === identity(earlier.pdf, bytes).sha256;
-  if (!bound) {
-    const doc = await PDFDocument.load(bytes, { updateMetadata: false }).catch(() => null);
-    if (doc?.getProducer() !== PRODUCER) throw new Error("Choose a new PDF name or supply its previous --proof report.");
-  }
+  if (!bound && !isSealed(bytes))
+    throw new Error("Choose a new PDF name: the destination may contain someone’s notes or edits.");
   return target;
 }
 
@@ -94,7 +91,7 @@ async function run() {
 
   try {
     const doc = await PDFDocument.create();
-    doc.setProducer(PRODUCER);
+    doc.setProducer("Deck Studio");
     let bytes;
     report.source = await captureDeck(deck, viewport, "pdf", async (page, count, screenshotAt) => {
       report.slideCount = count;
@@ -104,7 +101,7 @@ async function run() {
         const image = await doc.embedPng(await screenshotAt(index));
         doc.addPage([viewport.width, viewport.height]).drawImage(image, viewport);
       }
-      bytes = await doc.save();
+      bytes = seal(Buffer.concat([await doc.save(), Buffer.from(`\n%${unsealed}`)]));
       report.pageCount = (await PDFDocument.load(bytes)).getPageCount();
       if (!bytes.length || report.pageCount !== count) throw new Error("pdf_page_count_mismatch");
     });

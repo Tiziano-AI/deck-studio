@@ -616,6 +616,20 @@ test("PDF export carries the deck title and never overwrites another file as its
   const before = await readFile(pdf);
   assert.equal((await PDFDocument.load(before)).getTitle(), "R&D — Café review");
 
+  // Notes in a PDF somebody received survive the next export, whichever way their reader saves:
+  // added after our bytes, or written anew with our name still in it.
+  const report = await readFile(pdfReport, "utf8");
+  const reader = await PDFDocument.load(before, { updateMetadata: false });
+  reader.addPage();
+  assert.match(reader.getProducer(), /Deck Studio/);
+  for (const noted of [Buffer.concat([before, Buffer.from("\n%%EOF\n")]), Buffer.from(await reader.save())]) {
+    await writeFile(pdf, noted);
+    await assert.rejects(exportTo(pdfReport), /someone’s notes or edits/);
+    assert.deepEqual(await readFile(pdf), noted);
+    assert.equal(await readFile(pdfReport, "utf8"), report);
+  }
+  await writeFile(pdf, before);
+
   // A dynamic request, absent from the source markup, turns even our own PDF
   // into a render input. A directory alias must not hide that collision.
   await symlink(root, join(root, "alias"));

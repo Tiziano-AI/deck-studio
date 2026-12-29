@@ -20,6 +20,19 @@ export function identity(path, bytes) {
   return { path, sha256: createHash("sha256").update(bytes).digest("hex"), bytes: bytes.length };
 }
 
+// An export ends with its own hash, in a place its format ignores (a ZIP comment, a line after a PDF's end).
+// Anything a person or another program saves afterwards breaks the seal, whatever the file still says about its maker.
+const MARK = "Deck Studio HTML export";
+const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
+export const unsealed = MARK + "0".repeat(64);
+export function seal(bytes) {
+  bytes.write(digest(bytes.subarray(0, -64)), bytes.length - 64, "ascii");
+  return bytes;
+}
+export function isSealed(bytes) {
+  return bytes.subarray(-64 - MARK.length).equals(Buffer.from(MARK + digest(bytes.subarray(0, -64))));
+}
+
 export function sourceCapture(root) {
   const realRoot = realpath(root);
   const files = new Map();
