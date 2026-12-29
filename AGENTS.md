@@ -55,6 +55,11 @@ Then the tests of what you changed. Those marked * need a prepared package
 | Gallery (Node 26 only) | `npm test --prefix publisher/static-server` |
 | What the check and the gallery share | `node --test scripts/test_delivery_profile.mjs scripts/test_delivery_gateway.mjs scripts/test_viewer_gateway.mjs` * |
 
+Run every suite together on Linux, also when you work on a Mac: a virtual machine
+or container on the same computer will do. On macOS each start of the full Chrome
+leaves Mach ports in WindowServer that only a logout frees, and a complete run
+starts it again and again. On the Mac itself, run only the tests of what you changed.
+
 A new or changed style is finished when somebody has looked at every slide in
 Chrome, in Safari and on Linux. Each has shown faults the other two didn't.
 
