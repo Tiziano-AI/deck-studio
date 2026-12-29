@@ -6,6 +6,7 @@ import importlib.util
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -454,6 +455,43 @@ class NativeProducerIntegrationTests(unittest.TestCase):
             elif "Estimated" in value and "system interface font" in json.dumps(report["fonts"]):
                 self.assertLess(int(r.find("a:rPr", ns).get("spc", "0")), 0)
         self.assertEqual(sum(r.text in ("↗", "⚠") for r in c.findall(".//a:t", ns)), 2)
+
+    def test_a_line_moved_in_stays_in_its_text_box(self):
+        icon = '<i style="display:inline-block;width:40px;height:20px"></i>'
+        target, _ = self.convert("indents", f"""
+          <section class="slide"><style>.slide{{font:30px/1.4 Arial}} p{{width:500px;margin:0 0 30px}}
+              h1{{font:150px/.8 Arial;margin:150px}}</style>
+            <h1 style="rotate:-5deg">Sea<br><span style="display:inline-block;margin-left:48px">Legs</span></h1></section>
+          <section class="slide"><h1>Up<br><span style="margin-left:80px">and</span><br>
+            <span style="margin-left:160px">down</span><br>again</h1></section>
+          <section class="slide"><h1 style="rotate:-5deg">Sea <span style="margin-left:48px">Legs</span></h1></section>
+          <section class="slide"><p>{icon} An icon stands before a paragraph that wraps over three lines of this box.</p>
+            <p>The icon stands after a paragraph that wraps over the lines of this box {icon}</p>
+            <p>{icon.replace("height:20px", "height:90px;vertical-align:middle")} A tall icon moves the second line of this
+              paragraph down.</p></section>""")
+        ns = inspection.NS
+        slides = []
+        with zipfile.ZipFile(target) as deck:
+            for i in range(1, 5):
+                boxes = {}
+                for shape in ET.fromstring(deck.read(f"ppt/slides/slide{i}.xml")).findall(".//p:sp", ns):
+                    paragraphs = shape.findall(".//a:p", ns)
+                    text = "|".join("".join("|" if n.tag.endswith("}br") else n.findtext("a:t", "", ns) for n in p)
+                                    for p in paragraphs)
+                    moved = [tuple(round(int(p.find("a:pPr", ns).get(k)) / 6350) for k in ("marL", "indent"))
+                             for p in paragraphs if p.find("a:pPr", ns) is not None]
+                    boxes[text] = moved, shape.find("p:spPr", ns)
+                slides.append(boxes)
+        self.assertEqual(slides[0]["Sea|Legs"][0], [(48, -48)])
+        self.assertEqual(slides[1]["Up|and|down|again"][0], [(80, -80), (0, 160)])
+        # A piece of a turned line has only its own line's height: PowerPoint seats a taller box's words elsewhere.
+        for word in ("Sea", "Legs"):
+            self.assertAlmostEqual(int(slides[2][word][1].find("a:xfrm/a:ext", ns).get("cy")) / 6350, 120, delta=1)
+        first = next(v for k, v in slides[3].items() if re.match("An icon.*three lines of this box", k))
+        self.assertGreater(first[0][0][1], 40)
+        texts = [line for k in slides[3] for line in k.split("|")]
+        self.assertTrue(any(re.match("The icon stands after.*of this box$", x) for x in texts), texts)
+        self.assertTrue(any(x.startswith("A tall icon") and "down" not in x for x in texts), texts)
 
     def test_unicode_ranges_can_change_in_the_middle_of_an_editable_word(self):
         make = """import subset from 'subset-font'; import fs from 'node:fs';

@@ -665,6 +665,15 @@
     };
     nodes.forEach(visit);
     const clipped = ctx.clip && !svg && trimText(chars, el, s, ctx.clip);
+    // Between words, an object or a margin takes a place of its own. With no words on one side
+    // of it before the next typed break, it only moves the line in, which an indent does.
+    const edge = (list) => !list.find((c) => c.stop || c.node)?.node;
+    const indents = !rtl && /start|left|justify/.test(s.textAlign)
+      ? new Set(chars.filter((c, i) => c.boundary && (edge(chars.slice(0, i).reverse()) || edge(chars.slice(i + 1)))))
+      : new Set();
+    let moved = false; // the space after it is part of the indent
+    if (indents.size)
+      chars.splice(0, chars.length, ...chars.filter((c) => !(moved = indents.has(c) || (moved && c.c === " "))));
     while (chars.length && (chars.at(-1).stop || chars.at(-1).c === " ")) chars.pop();
     const items = [];
     // A positioned inline drawing still belongs to its own paint layer,
@@ -737,12 +746,14 @@
         }
         line.chars.push(c);
       }
-      // Neither a float nor the space reserved for an inline object reflows with editable text.
-      if (lines.length > 1 && (splitFlow || floats.some((f) => overlaps(f, r))) &&
+      const startOf = (line) => Math.min(...line.chars.map((c) => c.left));
+      // Neither a float, the space reserved for an inline object, nor the line it makes taller reflows with editable text.
+      const uneven = indents.size && lines.some((l, i) => i && l.soft &&
+        !near(l.base - lines[i - 1].base, Math.max(...l.chars.map((c) => c.t.leading)), 0.04 * l.size));
+      if (lines.length > 1 && (splitFlow || uneven || floats.some((f) => overlaps(f, r))) &&
           lines.every((l, i) => !i || !l.soft || l.chars[0]?.gap || lines[i-1].chars.at(-1)?.c === " ")) {
         return lines.flatMap((line, i) => line.chars.length ? compose(line.chars, {
-          left: Math.min(...line.chars.map((c) => c.left)), right: Math.max(...line.chars.map((c) => c.right)),
-          top: line.base - line.ascent, bottom: line.base + line.descent,
+          left: startOf(line), right: Math.max(...line.chars.map((c) => c.right)),
         }, title && !i) : []);
       }
       const parts = [];
@@ -756,11 +767,16 @@
       };
       lines.forEach((line, i) => {
         // A paragraph has one line spacing, so a break between lines of different size, or further apart than the rest, starts a new one.
+        // So does a break before a line moved in on its own: only the first line of a paragraph can start elsewhere.
         line.leading = Math.max(0, ...line.chars.map((c) => c.t.leading));
+        const own = parts.at(-1)?.lines;
+        const next = lines[i + 1];
         if (
           !i ||
           (!line.soft &&
-            (!near(line.size, lines[i - 1].size, 0.03 * line.size) ||
+            ((indents.size && own.length > 1 && !near(startOf(line), startOf(own[1]))) ||
+              (indents.size && next?.soft && !near(startOf(line), startOf(next))) ||
+              !near(line.size, lines[i - 1].size, 0.03 * line.size) ||
               !near(line.base - lines[i - 1].base, line.leading, 0.04 * line.size)))
         )
           parts.push({ runs: [], lines: [] });
@@ -886,6 +902,12 @@
         Object.assign(sides, { left: middle - half, right: middle + half });
       }
       if (align === "l") for (const p of paragraphs) p.left = near(p.edge, sides.left) ? 0 : p.edge - sides.left;
+      // One piece of a divided text is no taller than its own lines.
+      if (splitFlow || column) {
+        const a = paragraphs[0], b = paragraphs.at(-1);
+        sides.top = a.base - (a.leading + a.ascent - a.descent) / 2;
+        sides.bottom = b.last + (b.leading - b.ascent + b.descent) / 2;
+      }
       const reach = (l) => (align === "l" || align === "just" ? l.left - sides.left : 0); // how far in a line starts
       const top = full[0].base - full[0].size;
       const bottom = full.at(-1).base + full.at(-1).descent;
