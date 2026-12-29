@@ -172,6 +172,7 @@
       Home: () => goTo(0, "keyboard"),
       End: () => goTo(slides.length - 1, "keyboard"),
       r: () => reset("keyboard"),
+      R: () => reset("keyboard"), // with Caps Lock on
     };
 
     const action = actions[event.key];

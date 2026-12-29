@@ -299,7 +299,9 @@ def scan_native_pptx_text(path: Path, *, max_entries: int, max_expanded: int, ma
                 parser = ET.XMLParser(target=PolicyTreeBuilder(insert_comments=True, insert_pis=True))
                 document = ET.fromstring(archive.read(row), parser=parser)
                 for node in document.iter():
-                    for text in (node.text, node.tail, *node.attrib.values()):
+                    # A paragraph's words can be cut into pieces of different type.
+                    whole = "".join(node.itertext()) if str(node.tag).endswith(("}p", "}si")) else None
+                    for text in (node.text, node.tail, whole, *node.attrib.values()):
                         if text:
                             ensure_clean_text(text, part_label)
 

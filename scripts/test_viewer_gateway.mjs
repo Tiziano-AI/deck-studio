@@ -139,6 +139,10 @@ test("hosted viewers enhance the existing pill without reducing the viewport or 
     await currentSlide(page, 3);
     await page.keyboard.press("r");
     await currentSlide(page, 1);
+    await page.keyboard.press("End");
+    await currentSlide(page, 3);
+    await page.keyboard.press("R");
+    await currentSlide(page, 1);
     const reloadedFrame = deckFrame(page);
 
     // Many presenters' clickers send B for "black screen"; the talk must not vanish.

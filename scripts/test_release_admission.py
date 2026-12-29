@@ -457,6 +457,7 @@ class ReleaseAdmissionTests(unittest.TestCase):
             "escaped text": lambda text: text.replace("Synthetic native fixture 1", "&#47;Users&#47;private"),
             "escaped attribute": lambda text: text.replace('name="Synthetic text"', 'name="file:&#47;&#47;private"'),
             "XML comment": lambda text: text.replace("</p:sld>", "<!-- /Users/private --></p:sld>"),
+            "path in two pieces": lambda text: text.replace("Synthetic native fixture 1", "See /Us</a:t></a:r><a:r><a:t>ers/private"),
             "secret variable name": lambda text: text.replace("Synthetic native fixture 1", "OPENAI_API_KEY"),
             "UTF16 XML": lambda text: text.replace("Synthetic native fixture 1", "/Users/private").encode("utf-16"),
         }
