@@ -152,6 +152,8 @@ a.cover:hover img { transform: scale(1.025); }
   .gallery { padding: 36px 20px 52px; }
   .gallery-top { gap: 12px; align-items: flex-start; margin-bottom: 24px; }
   .gallery h1 { font-size: min(2.4375rem, 12vw); max-width: 7em; }
+  .message { padding: 36px 20px; }
+  .message h1 { font-size: min(2.3125rem, 12vw); }
   .count { margin-top: 14px; font-size: .5625rem; }
   .tools { margin-bottom: 25px; }
   .layouts { display: none; } /* One column looks the same either way. */

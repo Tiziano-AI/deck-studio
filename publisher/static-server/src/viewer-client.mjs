@@ -38,28 +38,23 @@ function integrateControls(child) {
   button(frame.dataset.pdf, '_blank', 'Print or save the PDF', 'M7 8V3h10v5M7 17H4V8h16v9h-3M7 14h10v7H7z').rel = 'noopener';
   const link = button(frame.dataset.returnTo, '_top', frame.dataset.returnLabel, 'm3 10 9-7 9 7M5 9v11h5v-6h4v6h5V9');
   link.dataset.viewerReturn = '';
-  link.setAttribute('aria-keyshortcuts', 'B');
 
   // Existing releases predate icon links. Keep the shared pill's geometry,
   // focus reveal and touch access without changing its auto-hide mechanism.
   const style = child.document.createElement('style');
   style.textContent = '.deck-controls .deck-button{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;text-decoration:none;vertical-align:middle}.deck-controls svg{flex:none}.deck-controls{bottom:calc(22px + env(safe-area-inset-bottom));flex-wrap:wrap;justify-content:center;width:max-content;max-width:calc(100vw - 16px);border-radius:26px}@media(pointer:coarse){.deck-controls .deck-button{min-width:44px;height:44px}}';
   child.document.head.append(style);
-  child.addEventListener('keydown', event => {
-    if (event.defaultPrevented || event.repeat || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.key.toLowerCase() !== 'b') return;
-    if (event.target instanceof child.Element && !controls.contains(event.target) && event.target.closest('a,button,input,textarea,select,summary,video,audio,[contenteditable]:not([contenteditable="false"]),[tabindex]:not([tabindex="-1"]),[role="button"],[role="link"],[role="textbox"],[role="slider"],[role="menu"],[role="tablist"]')) return;
-    event.preventDefault();
-    location.assign(frame.dataset.returnTo);
-  });
 }
 
 function followLink(event) {
   if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-  const link = event.target?.closest?.('a[href]');
-  if (!link || link.hasAttribute('download') || !['', '_self'].includes((link.target || '').toLowerCase())) return;
+  // Attributes, because the properties of a link inside an SVG are not text.
+  const link = event.target?.closest?.('a');
+  const href = link?.getAttribute('href') ?? link?.getAttribute('xlink:href');
+  if (href == null || link.hasAttribute('download') || !['', '_self'].includes((link.getAttribute('target') || '').toLowerCase())) return;
   const child = presentationWindow();
   if (!child) return;
-  const target = new URL(link.href, child.location.href);
+  const target = new URL(href, child.document.baseURI);
   // Keep in-deck fragments (including slide links) inside the presentation.
   if (target.origin === child.location.origin && target.pathname === child.location.pathname && target.search === child.location.search && target.hash) {
     if (!slideHash(target.hash)) return;
@@ -133,6 +128,9 @@ if (frame) {
 // An expired session, or a server that can't be reached, leaves a talk alone.
 onSessionChange(async visit => {
   if (!visit) return;
-  const answer = visit === 'out' ? null : await fetch(location.pathname, { method: 'HEAD' }).catch(() => ({}));
-  if (!answer || [401, 403].includes(answer.status)) location.reload();
+  const { status } = await fetch(location.pathname, { method: 'HEAD' }).catch(() => ({}));
+  if (status === 200) return;
+  // 404: a newer release has taken this one's place, so nobody can say whether the key would open it.
+  if (visit === 'out' || [401, 403, 404].includes(status)) location.reload();
+  return false;
 });

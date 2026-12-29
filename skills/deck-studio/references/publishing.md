@@ -95,10 +95,9 @@ couldn't be read.
 ## Share the link
 
 Share `/decks/<deck_id>/<release_id>/` on the gallery's address, with the slash.
-The slides fill the window, and the gallery adds a button (and the key **B**)
-that leads back to the collection, or to the public page. `#slide-7` at the end
-opens slide 7. The PDF and the PowerPoint download from the gallery, for the
-same people.
+The slides fill the window, and the gallery adds a button that leads back to the
+collection, or to the public page. `#slide-7` at the end opens slide 7. The PDF
+and the PowerPoint download from the gallery, for the same people.
 
 Then look at it as the audience will: in a private window, with the key if there
 is one. The deck opens, moves and downloads. Without a key, a private deck's

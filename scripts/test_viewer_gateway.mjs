@@ -115,11 +115,10 @@ test("hosted viewers enhance the existing pill without reducing the viewport or 
     const frame = deckFrame(page);
     assert.equal(new URL(frame.url()).pathname, "/decks/public/r1/deck.html");
     assert.equal(await frame.locator(".deck-controls").count(), 1);
-    const home = frame.getByRole("link", { name: "Back to public decks (B)", exact: true });
+    const home = frame.getByRole("link", { name: "Back to public decks", exact: true });
     assert.equal(await home.count(), 1);
     assert.equal(await home.getAttribute("href"), "/");
     assert.equal(await home.getAttribute("target"), "_top");
-    assert.equal(await home.getAttribute("aria-keyshortcuts"), "B");
     assert.equal(await home.locator("svg").count(), 1);
     const reset = frame.getByRole("button", { name: "Reset to first slide", exact: true });
     assert.equal(await reset.locator("svg").count(), 1, "the accepted literal-R runtime is enhanced without republishing");
@@ -142,28 +141,8 @@ test("hosted viewers enhance the existing pill without reducing the viewport or 
     await currentSlide(page, 1);
     const reloadedFrame = deckFrame(page);
 
-    if (viewport.width > 600) {
-      const viewerUrl = page.url();
-      for (const key of ["Control+b", "Meta+b", "Alt+b", "Shift+b", "Escape"]) await unchangedAfterKey(page, key, viewerUrl);
-      await reloadedFrame.evaluate(() => {
-        const input = document.createElement("input");
-        input.id = "test-input";
-        document.body.append(input);
-        input.focus();
-      });
-      await unchangedAfterKey(page, "b", viewerUrl);
-      assert.equal(await reloadedFrame.locator("#test-input").inputValue(), "b");
-      await reloadedFrame.evaluate(() => {
-        document.querySelector("#test-input").remove();
-        const stage = document.querySelector(".deck-stage");
-        stage.focus();
-        stage.dispatchEvent(new KeyboardEvent("keydown", { key: "b", bubbles: true, cancelable: true, isComposing: true }));
-      });
-      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(resolve)));
-      assert.equal(page.url(), viewerUrl, "composition must not invoke the return shortcut");
-      await reloadedFrame.evaluate(() => document.querySelector(".deck-stage").addEventListener("keydown", event => event.preventDefault(), { once: true }));
-      await unchangedAfterKey(page, "b", viewerUrl);
-    }
+    // Many presenters' clickers send B for "black screen"; the talk must not vanish.
+    for (const key of ["b", "Escape"]) await unchangedAfterKey(page, key, page.url());
 
     await reloadedFrame.waitForFunction(() => document.querySelector(".deck-controls").dataset.visible === "false");
     await pillShown(reloadedFrame, false);
@@ -192,13 +171,6 @@ test("hosted viewers enhance the existing pill without reducing the viewport or 
     await page.emulateMedia({ media: "print" });
     assert.match(await page.locator("body").innerText(), /^This page doesn’t print\. .* a PDF with all 3 slides, one to a page\.$/);
     await page.emulateMedia({ media: "screen" });
-    await deckFrame(page).getByRole("button", { name: "Next slide", exact: true }).focus();
-    await page.keyboard.press("b");
-    await page.waitForURL(`${f.base}/`);
-    await page.goto(`${f.base}/decks/public/r1/#slide-2`);
-    await currentSlide(page, 2);
-    await page.keyboard.press("b");
-    await page.waitForURL(`${f.base}/`);
     assert.deepEqual(errors, []);
     await context.close();
   }
@@ -215,7 +187,7 @@ test("hosted viewers enhance the existing pill without reducing the viewport or 
   await pillShown(touchFrame, true);
   await currentSlide(touchPage, 1);
   assert.deepEqual(await assertViewerBounds(touchPage, touchViewport), touchBounds);
-  const touchHome = touchFrame.getByRole("link", { name: "Back to public decks (B)", exact: true });
+  const touchHome = touchFrame.getByRole("link", { name: "Back to public decks", exact: true });
   const hitTarget = await touchHome.boundingBox();
   assert.ok(hitTarget.width >= 44 && hitTarget.height >= 44, "the home icon has a usable touch target");
   // A phone zoomed to 200% has half the width.
@@ -239,20 +211,20 @@ test("hosted viewers enhance the existing pill without reducing the viewport or 
   assert.equal(await deckFrame(page).locator("[data-viewer-return]").getAttribute("href"), "/collection");
   await page.keyboard.press("End");
   await currentSlide(page, 3);
-  await clickReturn(page, "Back to collection (B)");
+  await clickReturn(page, "Back to collection");
   await page.waitForURL(`${f.base}/collection`);
   assert.equal(await page.getByRole("heading", { name: "Team", exact: true }).count(), 1);
   await page.goto(`${f.base}/decks/private/r1/#slide-2`);
   await currentSlide(page, 2);
   await page.reload();
   await currentSlide(page, 2);
-  await page.keyboard.press("b");
+  await clickReturn(page, "Back to collection");
   await page.waitForURL(`${f.base}/collection`);
   // Public-gallery arrival remains explicit even for an authenticated reader.
   await page.goto(f.base);
   await page.getByRole("link", { name: "Open Title-public", exact: true }).click();
   await currentSlide(page, 1);
-  await clickReturn(page, "Back to public decks (B)");
+  await clickReturn(page, "Back to public decks");
   await page.waitForURL(`${f.base}/`);
 
   for (const leaf of ["deck.html", "assets/deck.js"]) {
@@ -314,7 +286,7 @@ test("a visitor gets from the empty public gallery into a private deck by typing
     await enter(single.secret);
     await page.waitForURL(url => url.pathname === "/decks/solo/r1/");
     await currentSlide(page, 1);
-    await page.keyboard.press("b");
+    await clickReturn(page, "Back to collection");
     await page.waitForURL(`${f.base}/collection`);
     assert.equal(await page.getByRole("heading", { name: "One deck", exact: true }).count(), 1);
 
@@ -353,6 +325,8 @@ test("a visitor's tabs agree after a sign-out, a new key and a download, and Bac
   const f = await fixture(t);
   await selected(f, "talk");
   await selected(f, "other");
+  await selected(f, "open");
+  await f.api("decks/open/public", { public: true });
   const team = (await f.api("keys", { label: "Team", scope: "collection" })).json.data;
   const one = (await f.api("keys", { label: "One", scope: "collection" })).json.data;
   for (const deck of ["talk", "other"]) await f.api(`decks/${deck}/grant`, { key_id: team.key_id });
@@ -379,6 +353,10 @@ test("a visitor's tabs agree after a sign-out, a new key and a download, and Bac
   const list = await tab("/collection");
   const talk = await tab("/decks/talk/r1/#slide-2");
   await currentSlide(talk, 2);
+  // Nothing that happens to keys closes a public deck.
+  const open = await tab("/decks/open/r1/#slide-2");
+  await currentSlide(open, 2);
+  await open.evaluate(() => { window.sameTalk = true; });
   const typing = await tab("/login");
   await typing.getByLabel("Your access key", { exact: true }).fill("half a key");
 
@@ -403,7 +381,7 @@ test("a visitor's tabs agree after a sign-out, a new key and a download, and Bac
   await currentSlide(talk, 2);
   await talk.goForward();
   await currentSlide(talk, 3);
-  await talk.keyboard.press("b");
+  await clickReturn(talk, "Back to collection");
   await talk.waitForURL(`${f.base}/collection`);
   await talk.goBack();
   await currentSlide(talk, 3);
@@ -421,8 +399,11 @@ test("a visitor's tabs agree after a sign-out, a new key and a download, and Bac
   await enter(list, "Open deck");
   await download;
   await shows(list, "Your PowerPoint file is ready.");
+  await list.setViewportSize({ width: 160, height: 600 });
   await list.reload();
   await shows(list, "Your PowerPoint file is ready.");
+  assert.equal(await list.evaluate(() => document.documentElement.scrollWidth), 160, "a small phone at 200% shows the whole page");
+  await list.setViewportSize({ width: 1280, height: 800 });
   await list.getByRole("link", { name: "Open your collection", exact: true }).click();
   await shows(list, "Team");
   assert.deepEqual(files, ["talk.pptx"], "neither a reload nor leaving fetches the file again");
@@ -444,6 +425,24 @@ test("a visitor's tabs agree after a sign-out, a new key and a download, and Bac
   await talk.getByText("The key you used opens One, but not this deck.").waitFor();
   await currentSlide(other, 3);
   assert.equal(await other.evaluate(() => window.sameTalk), true, "a talk the new key opens is never interrupted");
+
+  // That answer settles the new key: once access runs out, neither a return to the talk nor another setting ends it.
+  await context.clearCookies({ name: "decks_session" });
+  const asked = [];
+  other.on("request", request => asked.push(request.method()));
+  await other.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await list.evaluate(() => localStorage.setItem("decks.theme", "light"));
+  await other.evaluate(() => new Promise(resolve => setTimeout(resolve, 200)));
+  assert.deepEqual(asked, []);
+
+  // The next key can't open it any more, because another release has taken its place.
+  writeRelease(f.libraryRoot, "other", "r2");
+  assert.equal((await f.api("decks/other/publish", { release_id: "r2" })).status, 200);
+  await list.goto(`${f.base}/login`);
+  await enter(list, "Open your collection", team.secret);
+  await shows(other, "There's nothing at this address.");
+  await currentSlide(open, 2);
+  assert.equal(await open.evaluate(() => window.sameTalk), true, "a public deck stays open throughout");
   assert.deepEqual(errors, []);
   await context.close();
 });
@@ -493,6 +492,7 @@ test("ordinary evidence links leave the viewer while slide, popup and download l
         });
         nav.append(link);
       }
+      nav.insertAdjacentHTML("beforeend", '<svg width="60" height="20"><a id="test-drawn" href="#slide-3"><rect width="60" height="20"/></a></svg>');
       document.body.append(nav);
     });
     return frame;
@@ -502,6 +502,10 @@ test("ordinary evidence links leave the viewer while slide, popup and download l
   await frame.locator("#test-fragment").click();
   await currentSlide(page, 2);
   assert.equal(new URL(frame.url()).pathname, "/decks/links/r1/deck.html");
+  await frame.locator("#test-drawn").click();
+  await currentSlide(page, 3);
+  await frame.locator("#test-fragment").click();
+  await currentSlide(page, 2);
   await frame.locator("#test-prevented").click();
   assert.equal(await frame.locator("#test-prevented").getAttribute("data-handled"), "true");
   assert.equal(page.url(), `${viewerUrl}#slide-2`, "an author-handled link must not trigger top navigation");

@@ -38,7 +38,7 @@ test("canonical audience URLs wrap an unchanged deck and preserve the entry coll
   assert.match(viewer.text, /\btitle="A &lt;b&gt;deck&lt;\/b&gt; &amp; &quot;direction&quot;"/);
   assert.doesNotMatch(viewer.text, /A <b>deck<\/b>/);
   assert.equal(returnTarget(viewer.text), "/");
-  assert.match(viewer.text, /data-return-label="Back to public decks \(B\)"/);
+  assert.match(viewer.text, /data-return-label="Back to public decks"/);
   assert.equal(viewer.headers.get("cache-control"), "no-store");
   const directives = new Map(viewer.headers.get("content-security-policy").split(";").map(value => {
     const [name, ...sources] = value.trim().split(/\s+/);
@@ -50,7 +50,7 @@ test("canonical audience URLs wrap an unchanged deck and preserve the entry coll
 
   const keyed = await f.request("/decks/viewer/r1/", { cookie: session.cookie });
   assert.equal(returnTarget(keyed.text), "/collection");
-  assert.match(keyed.text, /data-return-label="Back to collection \(B\)"/);
+  assert.match(keyed.text, /data-return-label="Back to collection"/);
   for (const [query, expected] of [["/", "/"], ["/collection", "/collection"]]) {
     const response = await f.request(`/decks/viewer/r1/?return_to=${encodeURIComponent(query)}`, { cookie: session.cookie });
     assert.equal(response.status, 200);

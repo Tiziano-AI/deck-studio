@@ -77,7 +77,7 @@ if (file && performance.getEntriesByType('navigation')[0]?.type === 'navigate') 
 }
 
 onSessionChange(() => {
-  if (key?.value) return; // Someone is typing, and this form still works.
+  if (key?.value) return false; // Someone is typing, and this form still works.
   // At /login itself this page may be the answer to a key, and reloading it would send that key again.
   if (location.pathname === '/login' && !location.search) {
     location.replace(`/login?return_to=${encodeURIComponent(keyForm?.elements.return_to.value ?? '')}${location.hash}`);
