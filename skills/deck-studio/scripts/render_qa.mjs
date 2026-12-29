@@ -411,6 +411,23 @@ async function borrowedLetters(cdp, declared) {
   const { nodeId } = await cdp.send("DOM.querySelector", { nodeId: root.nodeId, selector: ".slide.active, .slide.visible" });
   const find = (node) => (node.nodeId === nodeId ? node : node.children?.reduce((found, child) => found ?? find(child), undefined));
   const loans = [];
+  // Each letter is laid out alone, out of sight, to see which ones that other font draws.
+  const lettersIn = async (nodeId, familyName) => {
+    const { object } = await cdp.send("DOM.resolveNode", { nodeId });
+    const { result: { objectId } } = await cdp.send("Runtime.callFunctionOn", { objectId: object.objectId, functionDeclaration: `function () {
+      const alone = document.createElement("span");
+      alone.style.cssText = "position:absolute;visibility:hidden";
+      for (const letter of new Set(this.data.replace(/\\s/g, ""))) alone.append(document.createTextNode(letter));
+      this.after(alone);
+      alone.getBoundingClientRect(); // lays them out
+      return alone;
+    }` });
+    const { node } = await cdp.send("DOM.describeNode", { objectId, depth: 1 });
+    const { nodeIds } = await cdp.send("DOM.pushNodesByBackendIdsToFrontend", { backendNodeIds: node.children.map((child) => child.backendNodeId) });
+    const drawn = await Promise.all(nodeIds.map((id) => cdp.send("CSS.getPlatformFontsForNode", { nodeId: id })));
+    await cdp.send("Runtime.callFunctionOn", { objectId, functionDeclaration: "function () { this.remove(); }" });
+    return node.children.map((child) => child.nodeValue).filter((_, index) => drawn[index].fonts.some((font) => font.familyName === familyName));
+  };
   const visit = async (node, parent) => {
     for (const child of node.children ?? []) await visit(child, node);
     if (node.nodeType !== 3 || !node.nodeValue.trim()) return;
@@ -421,7 +438,7 @@ async function borrowedLetters(cdp, declared) {
     if (!declared.includes(families[0].toLowerCase())) return;
     for (const { familyName, isCustomFont } of fonts)
       if (!isCustomFont && !families.some((name) => name.toLowerCase() === familyName.toLowerCase()))
-        loans.push({ text: node.nodeValue.trim().replace(/\s+/g, " "), family: families[0], drawnIn: familyName });
+        loans.push({ text: node.nodeValue.trim().replace(/\s+/g, " "), family: families[0], drawnIn: familyName, letters: await lettersIn(node.nodeId, familyName) });
   };
   await visit(find(root));
   return loans;
@@ -461,8 +478,8 @@ function sayWarnings({ index, probe }) {
   const [small, ...others] = probe.smallFontWarnings.toSorted((a, b) => a.fontSizePx - b.fontSizePx);
   return [
     ...(small ? [`type under 24 px, the smallest ${small.fontSizePx} px: ${quote(small)}${others.length ? `, and ${others.length} more` : ""}`] : []),
-    ...[...Map.groupBy(probe.borrowedLetters, ({ family, drawnIn }) => `${family} lacks a letter, drawn here in ${drawnIn}`)]
-      .map(([what, [first, ...more]]) => `${what}: ${quote(first)}${more.length ? `, and ${more.length} more` : ""}`),
+    ...[...Map.groupBy(probe.borrowedLetters, ({ family, drawnIn }) => `${family}, drawn here in ${drawnIn}`)]
+      .map(([where, loans]) => `Letters missing from the font ${where}: ${[...new Set(loans.flatMap(({ letters }) => letters))].join(" ")} in ${quote(loans[0])}${loans.length > 1 ? `, and ${loans.length - 1} more` : ""}`),
     ...probe.overlapWarnings.map(({ a, b }) => `${quote(a)} and ${quote(b)} overlap`),
     ...probe.coveredTextWarnings.map(({ element, coveredBy }) => `${quote(element)} is covered by ${quote(coveredBy)}`),
     ...probe.densityWarnings.map(({ textWords, textChars, reason }) => `${textWords} words, ${textChars} characters: ${reason}`),

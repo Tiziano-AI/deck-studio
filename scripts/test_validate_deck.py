@@ -108,11 +108,19 @@ class DeckStructureTests(unittest.TestCase):
                 validate(deck(linked=True).replace("stage.css", url), {"stage.js": JS})
 
     def test_private_paths_and_secret_tokens_rejected_in_html_and_local_code(self):
-        for token in ("/Users/private/file", "file:///private/file", "OPENAI_API_KEY", "DECKS_MANAGEMENT_TOKEN"):
-            with self.assertRaisesRegex(ValueError, "private|secret-like"):
+        for token in ("/Users/private/file", "FILE:///private/file", "openai_api_key", "DECKS_MANAGEMENT_TOKEN"):
+            with self.assertRaisesRegex(ValueError, "private path or a secret"):
                 validate(deck(token))
-            with self.assertRaisesRegex(ValueError, "private|secret-like"):
+            with self.assertRaisesRegex(ValueError, "private path or a secret"):
                 validate(deck(linked=True), {"stage.css": CSS, "stage.js": JS + f"/*{token}*/"})
+
+    def test_sound_decks_that_look_unusual_pass(self):
+        validate(deck("See https://github.com/users/octocat, https://example.com/Users/list and GET /users/42"))
+        for css in ('.a::before{content:"/*"}' + CSS, '.a::before{content:"{"}' + CSS, CSS.replace("}", ";.card{color:red;&:hover{color:blue}}}", 1)):
+            with self.subTest(css=css):
+                validate(deck(linked=True), {"stage.css": css, "stage.js": JS})
+        with self.assertRaisesRegex(ValueError, "display:none"):
+            validate(deck(linked=True), {"stage.css": CSS.replace("}", ";.slide{display:none}}", 1), "stage.js": JS})
 
     def test_stage_size_in_comment_or_unrelated_css_does_not_count(self):
         for css in (f"/* {CSS} */", ".other{width:1920px;height:1080px}", ".deck-stage .child{width:1920px;height:1080px}"):

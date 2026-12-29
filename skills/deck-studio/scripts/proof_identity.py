@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from pathlib import Path, PurePosixPath
 
 
@@ -13,8 +14,9 @@ SECRET_WORDS = ("DECKS_SITE_PASSWORD", "DECKS_SESSION_SECRET", "DECKS_MANAGEMENT
 
 
 def forbidden_text(text: str) -> str | None:
-    lowered = text.lower()
-    return next((token for token in ("/Users/", "file://", *SECRET_WORDS) if token.lower() in lowered), None)
+    """A path into somebody's home or a file URL, but no address such as github.com/users; or a secret's name."""
+    found = re.search(rf"(?<![\w.-])/Users/|(?i:file://|{'|'.join(SECRET_WORDS)})", text)
+    return found and found[0]
 
 
 def verify_evidence_file(path: Path) -> None:

@@ -14,7 +14,7 @@ from html.parser import HTMLParser
 from pathlib import Path, PurePosixPath
 from urllib.parse import unquote, urlsplit
 
-from proof_identity import SECRET_WORDS, safe_relative
+from proof_identity import forbidden_text, safe_relative
 
 CSS_STRING = r'"(?:[^"\\\n]|\\.)*"' r"|'(?:[^'\\\n]|\\.)*'"
 # A comment, or whatever names a file, or a string that only looks like either.
@@ -99,12 +99,8 @@ class DeckParser(HTMLParser):
 
 
 def clean_text(text: str, label: str, errors: list[str]) -> None:
-    lowered = text.lower()
-    if "/users/" in lowered or "file://" in lowered:
-        errors.append(f"{label} contains a private filesystem path or file URL")
-    for token in SECRET_WORDS:
-        if token.lower() in lowered:
-            errors.append(f"{label} contains secret-like token {token}")
+    if token := forbidden_text(text):
+        errors.append(f"{label} contains {token}, which looks like a private path or a secret")
 
 
 def local_code(root: Path, base: Path, url: str, errors: list[str]) -> tuple[Path, str] | None:
@@ -278,9 +274,9 @@ def validate_document(path: Path, expect_slides: int | None = None) -> dict[str,
         if kind == "css":
             pending.extend(("css", target.parent, url) for url in css_urls(code, only_imported=True))
 
-    css = re.sub(r"/\*.*?\*/", "", "\n".join(parser.css), flags=re.DOTALL)
+    css = re.sub(rf"{CSS_STRING}|/\*.*?(?:\*/|\Z)", "", "\n".join(parser.css), flags=re.DOTALL)
     fixed_stage = False
-    for selectors, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css):
+    for selectors, body in re.findall(r"([^{};]+)\{(?=([^{}]*))", css):  # rules inside another rule too
         selectors = selectors.split(",")
         if any(re.search(r"\.deck-stage(?:\.[\w-]+|#[\w-]+)*$", selector.strip()) for selector in selectors):
             if re.search(r"\bwidth\s*:\s*1920px\b", body, re.IGNORECASE) and re.search(r"\bheight\s*:\s*1080px\b", body, re.IGNORECASE):

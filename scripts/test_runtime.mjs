@@ -15,7 +15,7 @@ const installed = process.env.DECKS_TEST_SKILL_ROOT;
 if (!installed) throw new Error("Set DECKS_TEST_SKILL_ROOT to an installed Deck Studio package with Chromium");
 const producer = resolve(installed);
 const { launchBrowser } = await import(pathToFileURL(join(producer, "scripts/browser_runtime.mjs")));
-const { createStaticServer, observeErrors, prepareDeck, captureSlide } = await import(pathToFileURL(join(producer, "scripts/capture_runtime.mjs")));
+const { createStaticServer, observeErrors, prepareDeck, captureSlide, safeError } = await import(pathToFileURL(join(producer, "scripts/capture_runtime.mjs")));
 const { identity, sourceCapture } = await import(pathToFileURL(join(producer, "scripts/proof_identity.mjs")));
 const { LIBRARY_DELIVERY, DECK_CSP, presentationType } = await import(pathToFileURL(join(producer, "scripts/delivery_profile.mjs")));
 const { PDFDocument } = createRequire(join(producer, "scripts/export_pdf.mjs"))("pdf-lib");
@@ -292,10 +292,10 @@ test("library capture binds nested modules and lazy slide resources and observes
 
 test("blocked and broken slides name the cause without retaining browser logs or URLs", async t => {
   const cases = [
-    [{ extra: '<script src="/runtime.js"></script>' }, /http_404_script/],
+    [{ extra: '<script src="/runtime.js"></script>' }, /http_404_script: \/runtime\.js is not there/],
     [{ extra: '<img src="https://example.invalid/a.png?private=no-echo">' }, /csp_img-src/],
     [{ extra: '<iframe src="https://example.invalid/private"></iframe>' }, /csp_frame-src/],
-    [{ extra: '<img src="missing.png">' }, /http_404_image/],
+    [{ extra: '<img src="missing.png">' }, /http_404_image: missing\.png is not there/],
     [{ script: 'setTimeout(() => { throw new Error("no-echo"); }, 100)' }, /page_javascript_error/],
     [{ script: 'document.querySelector(".deck-stage").addEventListener("webslides:slidechange", e => {if(e.detail.index===1)fetch("chart.json?private=no-echo").catch(()=>{})})' }, /csp_connect-src/],
     [{ count: 0 }, /no_slides/],
@@ -310,7 +310,7 @@ test("blocked and broken slides name the cause without retaining browser logs or
     await assert.rejects(async () => {
       const count = await prepareDeck(page, url, check);
       await captureSlide(page, 1, "qa", check, count);
-    }, error => cause.test(error.message) && !error.message.includes("no-echo"), String(cause));
+    }, error => cause.test(`${error.message}; ${safeError(error)}`) && !error.message.includes("no-echo"), String(cause));
   }
 });
 
@@ -447,7 +447,7 @@ test("QA's warnings name what covers a text, which letters a font lacks and whic
     '<p style="font:40px Shown,Arial">April → May</p><p style="font:40px Shown">Up ↗</p><p style="font:40px Shown">平</p><p style="font:40px Arial">April → May</p><p style="font:40px sans-serif">June → 七月</p>',
   ], { "face.ttf": font });
   const loans = said.warnings.filter(warning => warning.startsWith("Slide 4: "));
-  assert.match(loans.join("\n"), /^Slide 4: Shown lacks a letter, drawn here in [^:]+: “(?:Up ↗|平)”/);
+  assert.match(loans.join("\n"), /^Slide 4: Letters missing from the font Shown, drawn here in [^:]+: [↗ 平]+ in “(?:Up ↗|平)”/);
   assert.doesNotMatch(loans.join("\n"), /April|June/);
   assert.deepEqual(said.warnings.filter(warning => !loans.includes(warning)), [
     "Slide 2: type under 24 px, the smallest 18 px: “Small”, and 1 more",
