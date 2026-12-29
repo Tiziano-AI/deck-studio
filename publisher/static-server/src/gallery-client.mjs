@@ -73,7 +73,7 @@ async function submit(event) {
   if (form === keyForm ? !['', before, 'out'].includes(now) : now === 'out') {
     // The other windows close what they show even if the way on is lost from here.
     announce();
-    if (form === keyForm) forgetKey();
+    if (key) forgetKey();
     if (!next) { showSession(); return; }
     if (form === keyForm) next.hash = location.hash; // The key opens the slide this address names now.
     // The next page takes this one's place: nobody needs to come back to a form that has done its work. A browser doesn't
@@ -158,7 +158,8 @@ function showSession() {
 }
 const lookAgain = onSessionChange(now => {
   if (asking) return false; // This page may be about to leave.
-  if (!now && key?.value) return; // A session that ran out is nobody's doing.
+  // A session that ran out is nobody's doing: it takes no key somebody is typing and no message they have yet to read.
+  if (!now && (key?.value || document.querySelector('[role="alert"]'))) return false;
   // A key typed here goes too. Nobody may find it after a sign-out, and after a sign-in the page has to say first
   // that another key closes what is open.
   showSession();

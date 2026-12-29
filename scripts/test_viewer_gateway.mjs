@@ -682,6 +682,37 @@ test("the key page follows its address and the other tabs, and says when nothing
   await second.unrouteAll();
   await enter(second, team.secret);
   await second.getByRole("heading", { name: "Team", exact: true }).waitFor();
+  // Neither has anybody who is still typing. Without a key the page shows how things stand.
+  await second.goto(`${f.base}/login`);
+  const typed = second.getByLabel("Your access key", { exact: true });
+  await typed.fill("half a key");
+  await context.clearCookies({ name: "decks_visit" });
+  await second.evaluate(() => { window.same = true; window.dispatchEvent(new Event("focus")); });
+  await second.waitForTimeout(200);
+  assert.deepEqual([await typed.inputValue(), await second.evaluate(() => window.same)], ["half a key", true]);
+  await typed.fill("");
+  await second.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await second.waitForFunction(() => !window.same);
+  await enter(second, team.secret);
+  await second.getByRole("heading", { name: "Team", exact: true }).waitFor();
+  // Nor does it take away what the page has just said about a wrong key or a lost sign-out.
+  for (const [path, words, send] of [["/logout", unsure, () => signOut.click()], ["/login", "That key doesn't work.", () => enter(second, "half a key")]]) {
+    await second.route(`**${path}`, async route => {
+      await context.clearCookies({ name: "decks_visit" });
+      if (path === "/login") await route.continue();
+      else await route.fulfill({ status: 502, body: "" });
+    });
+    await send();
+    await alert(second, words);
+    await second.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await second.waitForTimeout(200);
+    await alert(second, words);
+    await second.unrouteAll();
+    await second.goto(`${f.base}/login`);
+    await enter(second, team.secret);
+    await second.getByRole("heading", { name: "Team", exact: true }).waitFor();
+    await second.goto(`${f.base}/login`);
+  }
 
   // Somebody signs out elsewhere while a key is on its way, and the answer is lost.
   await second.goto(`${f.base}/login`);
@@ -786,10 +817,10 @@ test("the key page follows its address and the other tabs, and says when nothing
   // An address can name something on a slide. And a key somebody made readable isn't left standing on the page behind.
   await first.unrouteAll();
   await first.goto(`${f.base}/decks/talk/r1/#end`);
-  const watch = page => page.evaluate(() => addEventListener("pagehide", () => {
+  const watch = (page, leaving = "pagehide") => page.evaluate(event => addEventListener(event, () => {
     const { type, value } = document.getElementById("access-key");
     sessionStorage.setItem("left", `${type}:${value}`);
-  }));
+  }), leaving);
   await watch(first);
   await field.fill(team.secret);
   await first.getByRole("button", { name: "Show key", exact: true }).click();
@@ -802,6 +833,14 @@ test("the key page follows its address and the other tabs, and says when nothing
   await second.getByRole("button", { name: "Show key", exact: true }).click();
   await second.getByRole("link", { name: "Open Team", exact: true }).click();
   await second.getByRole("heading", { name: "Team", exact: true }).waitFor();
+  assert.equal(await second.evaluate(() => sessionStorage.getItem("left")), "password:");
+  // After a sign-out it is gone before the next page is asked for, which may never come.
+  await second.goto(`${f.base}/login`);
+  await watch(second, "beforeunload");
+  await second.getByLabel("Your access key", { exact: true }).fill(one.secret);
+  await second.getByRole("button", { name: "Show key", exact: true }).click();
+  await signOut.click();
+  await second.waitForURL(`${f.base}/?signed_out`);
   assert.equal(await second.evaluate(() => sessionStorage.getItem("left")), "password:");
   assert.deepEqual(errors, []);
   await context.close();
