@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "deck-studio",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Turn notes, a document or an old deck into a presentation, as HTML, PDF and editable PowerPoint.",
   "author": {
     "name": "Tiziano AI",
