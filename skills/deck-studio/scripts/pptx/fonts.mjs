@@ -154,21 +154,23 @@ export async function embedFont(font, axes, family, { bold, italic, features, la
 // PowerPoint for Mac does not use all GPOS kerning in embedded fonts.
 // Keep GPOS for other readers, and mirror the pairs in the deck in a
 // classic horizontal table. Shape after instancing: glyph IDs may change.
+// PowerPoint kerns the letters as typed, even where it then draws a
+// contextual alternate, so the pairs without those belong there too.
 function classicKerning(bytes, strings, features) {
   const font = hbFont(bytes);
   const style = features?.split(",").flatMap((f) => hb.Feature.fromString(f) ?? []) ?? [];
   const buffer = new hb.Buffer();
-  const shape = (text, kern) => {
+  const shape = (text, kern, context) => {
     buffer.reset();
     buffer.addText(text);
     buffer.guessSegmentProperties();
-    hb.shape(font, buffer, [...style, hb.Feature.fromString(`kern=${kern}`)]);
+    hb.shape(font, buffer, [...style, ...[`kern=${kern}`, `calt=${context}`].map((f) => hb.Feature.fromString(f))]);
     return buffer.getGlyphInfosAndPositions();
   };
   const pairs = new Map();
-  for (const text of strings) {
+  for (const context of [0, 1]) for (const text of strings) {
     if (text.length < 2) continue;
-    const plain = shape(text, 0), fitted = shape(text, 1);
+    const plain = shape(text, 0, context), fitted = shape(text, 1, context);
     if (plain.length !== fitted.length) continue; // a substitution is not a pair adjustment
     for (let i = 0; i + 1 < fitted.length; i++) {
       const left = fitted[i].codepoint, right = fitted[i + 1].codepoint;

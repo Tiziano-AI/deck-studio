@@ -631,6 +631,24 @@ class NativeProducerIntegrationTests(unittest.TestCase):
         self.assertNotEqual(plain, lining)
         self.assertEqual(lining, actual)
 
+    def test_a_letter_drawn_by_its_neighbors_is_kerned_as_typed(self):
+        # Nightstall draws the Y of this word with a second shape. PowerPoint for Mac kerns the Y that was typed.
+        probe = """import {openFont, embedFont} from './scripts/pptx/fonts.mjs';
+          import * as hb from 'harfbuzzjs'; import fs from 'node:fs';
+          const source = await openFont(fs.readFileSync('styles/two-inks/fonts/Nightstall-Regular.ttf'));
+          const eot = await embedFont(source, {}, 'Headline', {strings: ['NOBODY.']});
+          const font = new hb.Font(new hb.Face(new hb.Blob(eot.subarray(-eot.readUInt32LE(4)))));
+          const b = new hb.Buffer(); b.addText('NOBODY.'); b.guessSegmentProperties(); hb.shape(font, b);
+          const [y, dot] = b.getGlyphInfosAndPositions().slice(-2).map(g => g.codepoint);
+          const k = Buffer.from(font.face.referenceTable('kern')), pairs = {};
+          for (let i = 18; i + 6 <= k.length; i += 6) pairs[[k.readUInt16BE(i), k.readUInt16BE(i + 2)]] = k.readInt16BE(i + 4);
+          console.log(JSON.stringify([y !== font.glyph(89), pairs[[y, dot]], pairs[[font.glyph(89), font.glyph(46)]]]));"""
+        other, drawn, typed = json.loads(subprocess.check_output(
+            ["node", "--input-type=module", "-e", probe], cwd=SKILL, timeout=30))
+        self.assertTrue(other)
+        self.assertLess(drawn, 0)
+        self.assertEqual(typed, drawn)
+
     def test_small_pages_use_the_painted_text_and_only_unambiguous_chart_data(self):
         def plot(a, b):
             return f"""<figure data-chart="column" style="width:650px;height:340px">
