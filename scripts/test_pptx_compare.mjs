@@ -56,6 +56,11 @@ before(async () => {
   folder = await mkdtemp(join(tmpdir(), "deck-studio-compare-"));
   const [css, js] = await Promise.all(["deck-stage.css", "deck-stage.js"].map((name) => readFile(join(root, "runtime", name), "utf8")));
   const slides = Object.values(cases).map(([html]) => html);
+  // A number that keeps its own direction between Arabic words, and an arrowhead wider than its gradient line
+  slides.push('<p dir="rtl" lang="ar" style="position:absolute;left:200px;top:300px;font-size:40px">نمو <bdi dir="ltr">+18.5%</bdi></p>');
+  slides.push(`<svg style="position:absolute;left:200px;top:300px" width="600" height="300"><defs><linearGradient id="fade"><stop stop-color="#14213d"/><stop offset="1" stop-color="#e76f51"/></linearGradient>
+    <marker id="head" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 1L10 5L0 9z" fill="#c1121f"/></marker></defs>
+    <path d="M20 40C200 40 200 200 400 200" fill="none" stroke="url(#fade)" stroke-width="6" marker-end="url(#head)"/></svg>`);
   // Two shadows, of which the export says that it keeps one
   slides.push(`<div style="${card};background:#fff;box-shadow:0 0 60px #14213d, 40px 60px 0 #e76f51">Twice shaded</div>`);
   const deck = join(folder, "deck.html");
@@ -74,7 +79,10 @@ after(() => rm(folder, { recursive: true, force: true }));
 test("a faithful export gets no notes, and a loss already admitted is confirmed there", () => {
   assert.equal(report.compared, true);
   const [last, ...others] = report.slides.toReversed();
-  assert.deepEqual(others.flatMap((slide) => slide.notes), []);
+  const [arrow, arabic, ...rest] = others;
+  assert.deepEqual(arrow.notes.map(({ what }) => what), ["patterned stroke"]);
+  assert.deepEqual(arabic.notes.map(({ what }) => what), ["Mixed reading directions"]);
+  assert.deepEqual(rest.flatMap((slide) => slide.notes), []);
   assert.equal(last.notes.length, 1);
   assert.match(last.notes[0].what, /several shadows/);
   assert.match(last.notes[0].seen.join("\n"), /PowerPoint: <div> "Twice shaded" at/);

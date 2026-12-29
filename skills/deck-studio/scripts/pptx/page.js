@@ -1107,12 +1107,11 @@
         const r = box(leaf);
         const s = getComputedStyle(leaf);
         const m = leaf.getScreenCTM();
-        const by =
-          s.stroke === "none"
-            ? 0
-            : (px(s.strokeWidth) / 2) *
-              Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)) *
-              (s.strokeLinejoin === "miter" ? 1.5 : 1);
+        // Neither the stroke nor an arrowhead is part of a line's own box.
+        const pen = s.stroke === "none" ? 0 : (px(s.strokeWidth) / 2) * (s.strokeLinejoin === "miter" ? 1.5 : 1);
+        const heads = ["marker-start", "marker-mid", "marker-end"].map((name) => markerOf(s, name)).filter(Boolean)
+          .map((head) => Math.hypot(head.markerWidth.baseVal.value, head.markerHeight.baseVal.value) * unitOf(head, s));
+        const by = Math.max(pen, ...heads) * Math.sqrt(Math.abs(m.a * m.d - m.b * m.c));
         return { x: r.x - by, y: r.y - by, w: r.w + 2 * by, h: r.h + 2 * by };
       };
       const spread = kept.some((leaf) => leaf.closest("[filter]") || getComputedStyle(leaf).filter !== "none") ? 40 : 1;
@@ -1260,9 +1259,10 @@
   }
 
   // Arrowheads and dots at the ends of a line, traced from the marker's own drawing.
+  const markerOf = (s, name) => document.getElementById(/url\("?#([^")]+)/.exec(s.getPropertyValue(name))?.[1]);
+  const unitOf = (marker, s) => marker.getAttribute("markerUnits") === "userSpaceOnUse" ? 1 : px(s.strokeWidth);
   function markers(el, s, name) {
-    const marker = /url\("?#([^")]+)/.exec(s.getPropertyValue(name))?.[1];
-    const source = marker && document.getElementById(marker);
+    const source = markerOf(s, name);
     if (!source) return [];
     if (name === "marker-mid") return ["complex"];
     const segments = pathOf(el);
@@ -1277,7 +1277,7 @@
       ? (Math.atan2(tip[1] - from[1], tip[0] - from[0]) * 180) / Math.PI +
         (end || orient === "auto-start-reverse" ? 0 : 180)
       : parseFloat(orient);
-    const unit = source.getAttribute("markerUnits") === "userSpaceOnUse" ? 1 : px(s.strokeWidth);
+    const unit = unitOf(source, s);
     const vb = source.viewBox.baseVal;
     const wide = source.markerWidth.baseVal.value;
     const high = source.markerHeight.baseVal.value;

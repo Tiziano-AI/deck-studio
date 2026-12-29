@@ -17,7 +17,7 @@
     cxnLst rect pathLst path moveTo lnTo cubicBezTo arcTo close pt noFill solidFill gradFill gsLst gs lin blipFill blip
     alphaModFix srcRect stretch fillRect srgbClr schemeClr alpha ln lnL lnR lnT lnB prstDash custDash ds round bevel miter
     effectLst outerShdw innerShdw txBody bodyPr lstStyle spAutoFit noAutofit p pPr lnSpc spcBef spcPct spcPts buNone buClr
-    buFont buChar buAutoNum r rPr endParaRPr br t latin ea cs uFill graphic graphicData chart tbl tblPr tblGrid gridCol tr tc
+    buFont buChar buAutoNum r rPr rtl endParaRPr br t latin ea cs uFill graphic graphicData chart tbl tblPr tblGrid gridCol tr tc
     tcPr`.split(/\s+/));
   const SHAPES = ["rect", "roundRect", "ellipse", "line"];
   let theme, media, count, unread, charts;
@@ -224,7 +224,7 @@
           const pitch = 1.2 * size * share;
           const seat = Math.max(0.75 * pitch, share > 1.001 ? 0 : pitch - descent(styles[0]) * size);
           return `<div style="position:relative;top:${seat - pitch / 2}px;font-size:0;line-height:${pitch}px;min-height:${pitch}px;text-indent:${i ? 0 : indent}px">${
-            i ? "" : (bullet ?? "")}${runs.map((run) => `<span lang="${get(run, "rPr").getAttribute("lang")}" style="${runStyle(get(run, "rPr"))}">${esc(ordered(run))}</span>`).join("")}</div>`;
+            i ? "" : (bullet ?? "")}${runs.map((run) => `<span lang="${get(run, "rPr").getAttribute("lang")}"${get(run, "rPr", "rtl") && !num(get(run, "rPr", "rtl"), "val", 1) ? ' dir="ltr"' : ""} style="${runStyle(get(run, "rPr"))}">${esc(ordered(run))}</span>`).join("")}</div>`;
         }).join("")}</div>`;
     }).join("");
     const [l, t, r, b] = box.insets;
