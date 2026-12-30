@@ -7,11 +7,11 @@ item waits for the maintainer's go. Remove an item when it ships or is dropped.
 ## Windows
 
 Neither making decks on Windows nor opening the PowerPoint there has been tried.
-They are two separate questions.
+They are two separate questions, and both wait until somebody needs them.
 
-- **Opening the PowerPoint** comes first, because anybody may receive a file.
-  Open converted decks in PowerPoint for Windows and look at the embedded
-  typefaces, the shadows and the pictures beside the browser. If something
+- **Opening the PowerPoint** is parked by the maintainer (30 December 2026). When
+  it is wanted: open converted decks in PowerPoint for Windows and look at the
+  embedded typefaces, the shadows and the pictures beside the browser. If something
   differs, repair the converter or name it in
   [the PowerPoint guide](skills/deck-studio/references/powerpoint.md).
 - **Making decks** can wait for somebody who needs it. From reading the source,
