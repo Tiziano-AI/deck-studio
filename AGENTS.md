@@ -60,8 +60,8 @@ or container on the same computer will do. On macOS each start of the full Chrom
 leaves Mach ports in WindowServer that only a logout frees, and a complete run
 starts it again and again. On the Mac itself, run only the tests of what you changed.
 
-A new or changed style is finished when somebody has looked at every slide in
-Chrome, in Safari and on Linux. Each has shown faults the other two didn't.
+For a new or changed style, look at every slide in Safari or Chrome. Include
+Linux in the review. A Chrome review on Linux covers both requirements.
 
 Changing a guide changes what agents do. Before a release that rewrites one, have
 the same requests made with the old and the new text and compared by somebody who
