@@ -73,7 +73,9 @@ labels:
 Series run across, categories down, all in one unit. Give each series' heading cell
 the color its series has in the drawing; in a pie or doughnut, which take one
 series, each category's heading cell. Write numbers as the deck's `lang` does, `4.8`
-in English and `4,8` in Italian, with the same unit throughout. In PowerPoint, the
+in English and `4,8` in Italian, with the same unit throughout. `1,125` is 1125 in
+one and 1.125 in the other, so a translated deck needs its table translated too; the
+report says how it read such a number. In PowerPoint, the
 settings of the computer decide between point and comma, so an Italian chart shows
 `4.8` on an English one. Keep negative values out of pies and doughnuts. In the
 drawing, show only the table's names and, in a pie, a doughnut or a plain column or
@@ -97,7 +99,11 @@ name its two ends on the figure, written like the table's numbers:
 <figure data-chart="line" data-min="99" data-max="100">
 ```
 
-The report says where each chart's scale starts and ends.
+Tell readers of the HTML and PDF that range too, for instance in a caption: “The scale
+runs from 99 to 100 %”. The report says where each chart's scale starts and ends.
+
+If somebody will add later months in PowerPoint, give those months rows with empty
+cells now. They only have to fill them in.
 
 ## Look at it
 

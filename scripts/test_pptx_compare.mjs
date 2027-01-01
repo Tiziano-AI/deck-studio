@@ -119,7 +119,7 @@ test("each kind of damage is named with its element and place, and only that", a
     assert.notEqual(damaged, xml, name);
     zip.file(path, damaged);
   }
-  const notes = await compare(views, await zip.generateAsync({ type: "nodebuffer" }));
+  const notes = (await compare(views, await zip.generateAsync({ type: "nodebuffer" }))).map((slide) => slide.notes);
   for (const [i, [name, [, , expected]]] of Object.entries(cases).entries()) await t.test(name, () => {
     const said = notes[i].map(({ what, elements }) => [what, ...elements].join("\n")).join("\n");
     if (!expected) return assert.equal(said, "");

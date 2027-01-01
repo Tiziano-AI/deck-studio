@@ -30,7 +30,7 @@ export async function view(page, frame, paint) {
   return { ...seen, pictures: [frame, bare] };
 }
 
-/** The notes on each slide: how the finished file differs from these views. */
+/** For each slide the notes on how the finished file differs from these views, and the color behind each of its charts. */
 export async function compare(views, bytes) {
   for (const { error } of views) if (error) throw error;
   const zip = await JSZip.loadAsync(bytes);
@@ -62,7 +62,8 @@ export async function compare(views, bytes) {
     await twin.evaluate(() => document.body.classList.add("bare"));
     files.push(await twin.screenshot());
     const [pages, twins] = [pictures, files].map((list) => list.map((picture) => picture.toString("base64")));
-    result.push(told(await twin.evaluate(judge, { pages, files: twins, seen: { pieces, boxes }, file, charts }), boxes, unread));
+    const { found, behind } = await twin.evaluate(judge, { pages, files: twins, seen: { pieces, boxes }, file, charts });
+    result.push({ notes: told(found, boxes, unread), behind });
   }
   return result;
 }
@@ -269,6 +270,13 @@ async function judge({ pages, files, seen, file, charts }) {
   };
   const overlap = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
   const found = [];
+  // What a chart stands on: the middle one of the colors there, by lightness. The file is drawn without its charts.
+  const light = (i) => 0.3 * twinBare[4 * i] + 0.59 * twinBare[4 * i + 1] + 0.11 * twinBare[4 * i + 2];
+  const behind = charts.map(([x, y, w, h]) => {
+    const cells = cellsOf({ x, y, w, h }).sort((i, j) => light(i) - light(j));
+    const at = 4 * cells[cells.length >> 1];
+    return cells.length ? new Uint8Array(twinBare.slice(at, at + 3)).toHex().toUpperCase() : undefined;
+  });
   charts = charts.map(([x, y, w, h]) => ({ x: x - 4, y: y - 4, w: w + 8, h: h + 8 }));
 
   // --- what is drawn: it differs both with and without the words, which are looked at one by one below
@@ -506,5 +514,5 @@ async function judge({ pages, files, seen, file, charts }) {
       if (Math.max(more, less) > 0.12) say(more > less ? "spilled" : "cut", [{ a, b }]);
     }
   }
-  return found;
+  return { found, behind };
 }

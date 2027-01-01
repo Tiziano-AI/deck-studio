@@ -7,6 +7,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { parseArgs, promisify } from "node:util";
 import { captureDeck, DESKTOP, safeError } from "./capture_runtime.mjs";
 import { destination, isSealed, replaceFile, seal, unchanged } from "./proof_identity.mjs";
+import { standOn } from "./pptx/chart.mjs";
 import { compare, record, view } from "./pptx/compare.mjs";
 import { embedFont, officeName, openFont, restyled } from "./pptx/fonts.mjs";
 import { snapshot } from "./pptx/paint.mjs";
@@ -56,15 +57,27 @@ async function run() {
     for (const { items, notes } of deck.slides)
       if (items.some((item) => item.kind === "chart" && fonts.nameOf(item.run.font).embedded))
         notes.find((note) => note.what === "A chart with a data table").how += "; on a Mac, its legend and categories in another typeface";
-    const bytes = seal(await writeDeck({ ...deck, fonts }));
+    const isChart = (item) => item.kind === "chart";
+    // Writing fits the words into their places. A second time starts from the slides as they were measured.
+    const measured = deck.slides.some(({ items }) => items.some(isChart)) && structuredClone(deck.slides);
+    let bytes = seal(await writeDeck({ ...deck, fonts }));
+    const seen = await checkLook(deck, bytes, report);
+    if (measured) {
+      // Only the finished slides show what a chart stands on, so its words get their color last.
+      deck.slides = measured;
+      for (const [i, { items, notes }] of measured.entries())
+        for (const [k, chart] of items.filter(isChart).entries())
+          for (const [what, how] of standOn(chart, seen?.[i].behind[k] ?? chart.paper)) addNote(notes, chart.element, what, how);
+      bytes = seal(await writeDeck({ ...deck, fonts }));
+    }
     Object.assign(report, summary(deck, fonts, bytes));
+    for (const [i, slide] of (seen ?? []).entries()) record(report.slides[i].notes, slide.notes);
     await mkdir(dirname(target), { recursive: true });
     const temp = await mkdtemp(join(dirname(target), ".pptx-"));
     const candidate = join(temp, "candidate.pptx");
     try {
       await writeFile(candidate, bytes, { flag: "wx" });
       await checkWords(candidate, deck.slides, report);
-      await checkLook(deck, bytes, report);
       // What is true of a whole slide needs no list of everything on it.
       for (const { notes } of report.slides) for (const { elements } of notes)
         if (elements.length > 10) elements.splice(8, Infinity, `and ${elements.length - 8} more`);
@@ -111,12 +124,13 @@ async function checkWords(file, slides, report) {
   }
 }
 
-// Name what an audience would see differently, whatever the cause. The file itself is finished by now: if it cannot be
-// drawn again, the report says so and the export stands.
+// Name what an audience would see differently, whatever the cause. If the file cannot be drawn again, the report says so
+// and the export stands.
 async function checkLook({ views }, bytes, report) {
   try {
-    for (const [i, seen] of (await compare(views, bytes)).entries()) record(report.slides[i].notes, seen);
+    const seen = await compare(views, bytes);
     report.compared = true;
+    return seen;
   } catch (error) {
     console.error(`Not compared with the page: ${error.message}`); // in full; a report carries no paths
     Object.assign(report, { compared: false, whyNotCompared: safeError(error) });
@@ -227,7 +241,7 @@ function decodePicture(url) {
 }
 
 // Keep transparency for cut-outs, full-screen JPEG for an opaque background.
-async function takeShot(page, cdp, { id, area, bare, solid, blend, scale, level = "" }) {
+async function takeShot(page, cdp, { id, area, bare, solid, under, blend, scale, level = "" }) {
   const it = `[data-ds-pptx-shot~="${id}"]`;
   const clear =
     "color: transparent !important; -webkit-text-fill-color: transparent !important; text-shadow: none !important";
@@ -257,9 +271,10 @@ async function takeShot(page, cdp, { id, area, bare, solid, blend, scale, level 
   const clip = { x: area.x, y: area.y, width: Math.max(1, area.w), height: Math.max(1, area.h), scale };
   const capture = async (format) => Buffer.from((await cdp.send("Page.captureScreenshot",
     { clip, format, ...(format === "jpeg" ? { quality: 88 } : {}) })).data, "base64");
+  const [r, g, b] = Buffer.from(solid ? under || "FFFFFF" : "000000", "hex");
+  await cdp.send("Emulation.setDefaultBackgroundColorOverride", { color: { r, g, b, a: solid ? 1 : 0 } });
   try {
     if (solid) return await capture("jpeg");
-    await cdp.send("Emulation.setDefaultBackgroundColorOverride", { color: { r: 0, g: 0, b: 0, a: 0 } });
     let data = await capture("png");
     if (blend === "overprint") {
       // A white multiply layer can be opaque on transparency but invisible
@@ -318,7 +333,7 @@ async function takeShot(page, cdp, { id, area, bare, solid, blend, scale, level 
     }
     return data;
   } finally {
-    if (!solid) await cdp.send("Emulation.setDefaultBackgroundColorOverride");
+    await cdp.send("Emulation.setDefaultBackgroundColorOverride");
     await style.evaluate((el) => el.remove());
   }
 }

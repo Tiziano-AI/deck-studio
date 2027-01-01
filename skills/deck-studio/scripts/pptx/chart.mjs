@@ -4,6 +4,33 @@ import { esc, XML, xml } from "./xml.mjs";
 
 const column = (i) => String.fromCharCode(65 + i);
 
+// From 1, the same, to 21, black on white
+const contrast = (...pair) => {
+  const [dark, bright] = pair.map((hex) => [0.2126, 0.7152, 0.0722].reduce((sum, share, i) => {
+    const v = parseInt(hex.slice(2 * i, 2 * i + 2), 16) / 255;
+    return sum + share * (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+  }, 0.05)).sort((a, b) => a - b);
+  return bright / dark;
+};
+
+/** Fits a chart to the color it stands on, and returns what to report. Words that were drawn on dark bars, say, stand beside
+ *  them in PowerPoint: where their color would hardly show, they turn black or white. */
+export function standOn(item, paper) {
+  const notes = [];
+  item.paper = paper;
+  const drawn = item.run.color.hex;
+  if (contrast(drawn, paper) < 2.5) {
+    const dark = contrast("000000", paper) > contrast("FFFFFF", paper);
+    item.run.color.hex = dark ? "000000" : "FFFFFF";
+    notes.push([`The chart's words in ${dark ? "black" : "white"}`, `The #${drawn} of the drawing would hardly show on #${paper}, the color behind the chart`]);
+  }
+  const near = (hex) => [0, 2, 4].every((i) => Math.abs(parseInt(hex.slice(i, i + 2), 16) - parseInt(paper.slice(i, i + 2), 16)) < 24);
+  for (const [name, color] of [...item.categories.map((name, i) => [name, item.tints[i]]), ...item.series.map((one) => [one.name, one.color])])
+    if (color && near(color.hex))
+      notes.push([`“${name}” in the color of the background`, "Nobody sees it in PowerPoint's chart: give its heading cell in the hidden table the color it has in the drawing"]);
+  return notes;
+}
+
 /** The chart part and its workbook. PowerPoint opens the workbook when someone chooses Edit Data. */
 export function chartParts(item, look, nameOf, lang) {
   const { type, stacked, categories, tints, format, axisFormat, ends, series, run, direct, paper } = item;
@@ -17,15 +44,14 @@ export function chartParts(item, look, nameOf, lang) {
   // A monochrome deck may have only two theme accents: ink and paper.
   // Reusing paper makes a whole series disappear, along with its legend key.
   const ground = look.light(paper);
-  const contrast = (hex) => Math.abs(look.light(hex) - ground);
-  const text = run.color?.hex ?? run.color?.stops?.[0]?.hex ?? "000000";
-  const hex = contrast(text) > 90 ? text : ground > 128 ? "000000" : "FFFFFF";
+  const apart = (hex) => Math.abs(look.light(hex) - ground);
+  const { hex } = run.color;
   const theme = Array.from({ length: 6 }, (_, i) => look.scheme.get(`accent${i + 1}`));
   const extra = ground > 128 ? ["238478", "E69636", "3264A8", "AD4563", "8257AD", "658238"]
     : ["5FE0C5", "FFB547", "82BDFF", "FC8794", "D6ABFF", "C5E97C"];
   // No series borrows the color that another one asks for.
   const asked = new Set([...tints, ...series.map((s) => s.color)].map((tint) => tint?.hex));
-  const palette = [...new Set([...theme.filter((c) => contrast(c) > 55), hex, ...extra])].filter((c) => !asked.has(c));
+  const palette = [...new Set([...theme.filter((c) => apart(c) > 55), hex, ...extra])].filter((c) => !asked.has(c));
   const accent = (i) => color(palette[i % palette.length]);
   const strings = (ref, values) =>
     xml`

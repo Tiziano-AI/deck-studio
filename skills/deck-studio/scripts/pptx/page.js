@@ -107,6 +107,14 @@
   };
 
   // A picture of some elements alone, on transparency. `bare` leaves out what an element contains.
+  function seeThrough(img) {
+    const canvas = Object.assign(document.createElement("canvas"), { width: img.naturalWidth, height: img.naturalHeight });
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    ctx.drawImage(img, 0, 0);
+    const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    for (let i = 3; i < pixels.length; i += 4) if (pixels[i] < 255) return true;
+    return false;
+  }
   const vectorImage = (source) => /^data:image\/svg|\.svg(?:[?#]|$)/i.test(source);
   function shot(elements, area, { bare, solid, blend } = {}) {
     const source = elements.length === 1 && elements[0];
@@ -117,7 +125,9 @@
       : Infinity;
     const id = ++shotCount;
     for (const el of elements) el.setAttribute("data-ds-pptx-shot", `${el.getAttribute("data-ds-pptx-shot") ?? ""} ${id}`);
-    shots.push({ id, area: cut(area, SLIDE), bare, solid, blend,
+    // What lets light through to the end of the slide shows the stage. PowerPoint has nothing there.
+    const under = solid && (blend || elements.includes(slide)) && behindOf(slide).hex;
+    shots.push({ id, area: cut(area, SLIDE), bare, solid, under, blend,
       scale: Math.min(scale, solid || blend || (bare && area.w * area.h > 800000) ? 1 : 1.5) });
     const image = { shot: id };
     if (source) sourceOf.set(image, source);
@@ -2151,14 +2161,15 @@
     return [...under, result, ...over, ...caption];
   }
   function behindOf(el, label = false) {
-    for (let up = el.parentElement; up; up = up.parentElement) {
+    let seen = { hex: "FFFFFF", a: 0 };
+    for (let up = el.parentElement; up && seen.a < 1; up = up.parentElement) {
       const style = getComputedStyle(up);
       const tint = color(style.backgroundColor);
       if (label && (style.backgroundImage !== "none" || (tint && tint.a < 1)))
         note(el, "Translucent labels over a layered background", "The editable lettering uses a single background color and may change shade");
-      if (tint?.a === 1) return tint;
+      if (tint) seen = { ...laidOver(seen, tint), ...(tint.a === 1 && { a: 1 }) };
     }
-    return { hex: "FFFFFF", a: 1 };
+    return { ...laidOver(seen, { hex: "FFFFFF", a: 1 }), a: 1 };
   }
 
   // ---------- charts on request ----------
@@ -2187,7 +2198,9 @@
       note(el, why, "Kept the drawing instead of making a chart");
       return null;
     };
-    // One number as `lang` writes it, with what stands before and after it
+    // One number as `lang` writes it, with what stands before and after it. “1,125” is 1125 in one language and 1.125 in
+    // another, and a table that was translated can still hold the other one's: `seen` keeps the first read either way.
+    const seen = {};
     const read = (text) => {
       const match = /^(-?)([^\d+()-]*?)(-?)(\d(?:[\d.,\s’']*\d)?)([^\d+()-]*)$/u.exec(text.trim().replaceAll("−", "-"));
       if (!match || (match[1] && match[3])) return null;
@@ -2201,6 +2214,7 @@
           !groups.slice(1).every((g) => /^\d{3}$/.test(g))) return null;
       const value = Number(`${sign}${minus}${groups.join("")}.${fraction}`);
       if (!Number.isFinite(value) || (whole + fraction).replace(/\D/g, "").length > 15) return null;
+      if (/^[1-9]\d{0,2}[.,]\d{3}$/.test(digits)) seen[fraction ? "decimal" : "grouped"] ??= [digits, groups.join("") + (fraction && `.${fraction}`)].map((number) => (sign || minus) + number);
       return { value, labels: [prefix, suffix], places: fraction.length, grouped: groups.length > 1 };
     };
     const sameUnit = (labels) => unit.every((s, i) => s.trim() === labels[i].trim());
@@ -2214,8 +2228,8 @@
       if (!number) return fallback(`“${says(cell)}” in the hidden table is not one number as “${lang}” writes it`);
       if (number.value < 0 && round) return fallback("Negative slice in a pie or doughnut");
       values.set(cell, number.value);
-      unit ??= number.labels;
-      if (!sameUnit(number.labels)) return fallback(`“${says(cell)}” in the hidden table has another unit than the values before it`);
+      if (unit && !sameUnit(number.labels)) return fallback(`“${says(cell)}” in the hidden table has another unit than the values before it`);
+      unit = number.labels;
       places = Math.max(places, number.places);
       grouped ||= number.grouped;
     }
@@ -2224,33 +2238,32 @@
     const ends = { min: Math.min(...values.values()) < 0 ? undefined : 0 };
     const named = ["min", "max"].filter((end) => el.dataset[end] !== undefined);
     if (round && named.length) return fallback(`data-${named[0]} on a pie or doughnut, which has no scale`);
+    let finest = places;
     for (const end of named) {
       const number = read(el.dataset[end]);
       if (!number || (number.labels.join("").trim() && !sameUnit(number.labels)))
         return fallback(`data-${end}="${el.dataset[end]}" is not a number like those in the hidden table`);
       ends[end] = number.value;
+      finest = Math.max(finest, number.places);
     }
     if (ends.min >= ends.max) return fallback(`A scale from ${ends.min} to ${ends.max}`);
     if (named.length) {
-      // A stack starts at 0 and reaches the sum of its parts.
-      const stacks = rows.slice(1).flatMap((row) => [1, -1].map((side) =>
-        Number(row.slice(1).reduce((sum, cell) => sum + side * Math.max(0, side * (values.get(cell) ?? 0)), 0).toPrecision(12))));
-      const reached = kind[1] ? stacks : [...values.values()];
+      // A stack starts at 0 and reaches the sum of its parts. Counted in the last decimal, 0.1 + 0.2 is no more than 0.3.
+      const by = 10 ** finest;
+      const count = (value) => Math.round(value * by);
+      const reached = !kind[1] ? [...values.values()].map(count) : rows.slice(1).flatMap((row) => [1, -1].map((side) =>
+        row.slice(1).reduce((sum, cell) => sum + side * Math.max(0, side * count(values.get(cell) ?? 0)), 0)));
       const [low, high] = [Math.min(...reached), Math.max(...reached)];
-      if (low < ends.min || high > ends.max)
-        return fallback(`${kind[1] ? "Stacks" : "Values"} from ${low} to ${high}, which the scale of data-min and data-max would cut off`);
+      if (low < count(ends.min) || high > count(ends.max))
+        return fallback(`${kind[1] ? "Stacks" : "Values"} from ${low / by} to ${high / by}, which the scale of data-min and data-max would cut off`);
     }
     const quote = (s) => s ? `"${s.replaceAll('"', '""')}"` : "";
     const format = quote(unit[0]) + (grouped ? "#,##0" : "0") + (places ? `.${"0".repeat(places)}` : "") + quote(unit[1]);
     // A cell asks for a color by naming one itself or by differing from its part of the table.
-    const paper = behindOf(data).hex;
     const tint = (cell) => {
       const hue = getComputedStyle(cell).color;
       if (!cell.style.color && hue === getComputedStyle(cell.closest("thead,tbody,tfoot")).color) return null;
-      const asked = color(hue);
-      if (asked && [0, 2, 4].every((i) => Math.abs(parseInt(asked.hex.slice(i, i + 2), 16) - parseInt(paper.slice(i, i + 2), 16)) < 24))
-        note(el, `“${says(cell)}” in the color of the background`, "Nobody sees it in PowerPoint's chart: give its heading cell in the hidden table the color it has in the drawing");
-      return asked;
+      return color(hue);
     };
     const caption = el.querySelector(":scope > figcaption");
     const es = getComputedStyle(el);
@@ -2279,7 +2292,7 @@
     const label = most?.[1][0] ?? caption ?? el;
     const matrix = label.ownerSVGElement && label.getScreenCTM();
     const scale = matrix ? Math.hypot(matrix.a, matrix.b) : 1;
-    const run = runOf(label, scale).run;
+    const run = { ...runOf(label, scale).run };
     ink.font = getComputedStyle(label).font;
     let widest = 0;
     for (const cell of values.keys()) widest = Math.max(widest, ink.measureText(says(cell)).width * scale);
@@ -2304,9 +2317,12 @@
         return fallback(`“${text}”, which the chart would not show${!direct && [...values.keys()].some((cell) => says(cell) === text) ? ": it has a scale instead of these numbers" : ""}`);
     }
     exceptions.add(el);
+    run.color = { hex: run.color?.hex ?? run.color?.stops?.[0]?.hex ?? "000000", a: 1 };
+    if (seen.decimal) note(el, `“${seen.decimal[0]}” for the chart, read as ${seen.decimal[1]}`,
+      `The page's language, “${lang}”, writes decimals so. If a thousand times as much is meant, write ${seen.decimal[1].replace(".", "")} here and in every number like it`);
     const [from, to] = [ends.min, ends.max].map((end) => end === undefined ? "where PowerPoint puts it" : `at ${end}`);
     const scaled = round ? "" : `, on a scale that starts ${from} and ends ${to}${named.length === 2 ? "" : ": if the drawing's differs, name its ends in data-min and data-max"}`;
-    note(el, "A chart with a data table", `PowerPoint redraws the chart and its labels from the hidden table${scaled}${places || grouped ? "; its numbers take the decimal and thousands signs of the computer that shows them" : ""}`);
+    note(el, "A chart with a data table", `PowerPoint redraws the chart and its labels from the hidden table${scaled}${seen.grouped ? `; “${seen.grouped[0]}” is read as ${seen.grouped[1]}, as “${lang}” writes it` : ""}${places || grouped ? "; its numbers take the decimal and thousands signs of the computer that shows them" : ""}`);
     return [
       {
         kind: "chart",
@@ -2323,7 +2339,7 @@
         alt: altOf(el),
         run,
         direct,
-        paper,
+        paper: behindOf(data).hex, // as far as the page tells; the finished slide shows it
         series: rows[0].slice(1).map((head, i) => ({
           name: says(head),
           color: tint(head),
@@ -2500,7 +2516,15 @@
     if (el.matches("figure[data-chart]")) {
       const native = chart(el, ctx);
       // The cards around the drawing stay; only the drawing makes room for the chart.
-      if (native) return [el, ...el.querySelectorAll(":has(svg)")].flatMap((card) => skin(card, getComputedStyle(card), box(card), ctx.alpha)).concat(native);
+      if (native) {
+        for (const part of el.querySelectorAll(":scope > [data-ds-pptx-pseudo], :has(svg) > [data-ds-pptx-pseudo], svg"))
+          if (part.checkVisibility() && skinned(getComputedStyle(part)))
+            note(part, "A background that is part of a chart's drawing", "Left out with the drawing. To keep it, give it to the figure or to an element around the drawing");
+        return [el, ...el.querySelectorAll(":has(svg)")].flatMap((card) => {
+          const cs = getComputedStyle(card);
+          return cs.visibility === "visible" ? skin(card, cs, box(card), opacityOf(card)) : [];
+        }).concat(native);
+      }
     }
     if (el.localName === "svg") {
       const card = within(skin(el, s, box(el), ctx.alpha, ctx.clip && cut(ctx.clip, SLIDE)), el, ctx.clip);
@@ -3155,8 +3179,11 @@
     if (viewport && !inside(r, box(viewport)) && getComputedStyle(viewport).overflow !== "visible")
       note(viewport, "The browser viewport cuts off the slide", "PowerPoint shows the full slide; check styles on the deck wrapper");
     const ctx = { alpha: 1, title: heading };
-    let background = fillOf(slide, s, r, 1) ??
-      color(getComputedStyle(slide.parentElement).backgroundColor) ?? { hex: "FFFFFF", a: 1 };
+    const stage = behindOf(slide);
+    let background = fillOf(slide, s, r, 1) ?? stage;
+    // PowerPoint has nothing behind a slide that lets light through.
+    if (background.stops) background = { ...background, stops: background.stops.map((stop) => ({ ...stop, ...laidOver(stop, stage) })) };
+    else if (background.hex) background = laidOver(background, stage);
     const frame = skin(slide, { ...plainStyle(s), backgroundImage: "none", backgroundColor: "rgba(0, 0, 0, 0)" }, r, 1);
     let items = joinText(children(slide, s, ctx));
     // Canvas fields are already pixels. Where they sit directly on the
@@ -3186,7 +3213,8 @@
         first.parts?.every((el) => el.ownerSVGElement))
       first.image = shot([slide, ...first.parts], r, { bare: true, solid: true });
     if (first && inside(r, first, 0.5) && !first.alt && !first.text && !first.turn) {
-      if (first.parts && (!first.image?.url || (inside(first, r, 0.5) && !first.crop && first.alpha === 1))) {
+      // One that leaves some of the slide's own color to see stays a picture on top of it.
+      if (first.parts && (!first.image?.url || (inside(first, r, 0.5) && !first.crop && first.alpha === 1 && first.preset === "rect" && !seeThrough(sourceOf.get(first.image))))) {
         background =
           first.image?.url && !first.crop && first.alpha === 1
             ? first.image

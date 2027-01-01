@@ -226,7 +226,8 @@ def colors_in(deck):
     """Reads the colors under a node, whether written there or named after the theme."""
     theme = ET.fromstring(deck.read("ppt/theme/theme1.xml"))
     scheme = {n.tag.split("}")[-1]: n[0].get("val") for n in theme.find(".//a:clrScheme", inspection.NS)}
-    scheme.update(tx1=scheme["dk1"], bg1=scheme["lt1"], tx2=scheme["dk2"], bg2=scheme["lt2"])
+    names = ET.fromstring(deck.read("ppt/slideMasters/slideMaster1.xml")).find("p:clrMap", inspection.NS)
+    scheme.update({name: scheme[slot] for name, slot in names.items()})  # a dark deck swaps text and background
     return lambda node: [scheme.get(c.get("val"), c.get("val")) for c in node.iter() if c.tag.endswith(("}srgbClr", "}schemeClr"))]
 
 
@@ -1310,6 +1311,7 @@ class NativeProducerIntegrationTests(unittest.TestCase):
         below = rows.replace("99.1%", "-3%")
         stacks = """<tr><th>Month</th><th>A</th><th>B</th></tr><tr><th>May</th><td>0.1</td><td>0.2</td></tr>
                 <tr><th>June</th><td>0.1</td><td>-0.1</td></tr>"""
+        whole = stacks.replace("<td>0.1</td>", "<td>1000000000000</td>").replace("0.2", "1").replace("-0.1", "6")
         italian = '<tr><th>Mese</th><th>A</th></tr><tr><th>Maggio</th><td>1.200,5 kg</td></tr>'
         # The scale that the chart gets, or why the drawing stays
         cases = [
@@ -1320,6 +1322,8 @@ class NativeProducerIntegrationTests(unittest.TestCase):
             ("line", "", below, (None, None)),
             ("bar", 'data-min="−5" data-max="100%"', below, ("-5", "100")),
             ("stacked-column", 'data-min="-0.1" data-max="0.3"', stacks, ("-0.1", "0.3")),
+            ("stacked-bar", 'data-max="1000000000006"', whole, ("0", "1000000000006")),
+            ("stacked-bar", 'data-max="1000000000005"', whole, "Stacks from 0 to 1000000000006"),
             ("line", 'lang="it" data-min="1.000,5 kg" data-max="1.300 kg"', italian, ("1000.5", "1300")),
             ("line", 'data-min="99.2" data-max="100"', rows, "Values from 99.1 to 99.4"),
             ("stacked-area", 'data-min="-1" data-max="0.25"', stacks, "Stacks from -0.1 to 0.3"),
@@ -1339,6 +1343,8 @@ class NativeProducerIntegrationTests(unittest.TestCase):
                 with self.subTest(chart=f"{kind} {ends}"):
                     if isinstance(expected, str):
                         self.assertTrue(any(expected in note["what"] and "Kept the drawing" in note["how"] for note in slide["notes"]), slide["notes"])
+                        self.assertNotIn("chart", slide["objects"])
+                        self.assertTrue(slide["objects"], "the drawing is gone too")
                         continue
                     charts += 1
                     scaling = ET.fromstring(deck.read(f"ppt/charts/chart{charts}.xml")).find(".//c:valAx/c:scaling", ns)
@@ -1348,7 +1354,156 @@ class NativeProducerIntegrationTests(unittest.TestCase):
                     starts, stops = (f"at {end}" if end else "where PowerPoint puts it" for end in expected)
                     self.assertIn(f"on a scale that starts {starts} and ends {stops}", how)
                     self.assertEqual("name its ends in data-min and data-max" in how, ends.count("data-") < 2)
-        self.assertEqual(charts, 8)
+        self.assertEqual(charts, 9)
+
+    def test_the_words_of_a_chart_show_on_what_is_painted_behind_it(self):
+        card = "position:absolute;inset:30px;"
+        # The slide, what lies between it and the figure, the color of the drawing's words, the one they get in the chart
+        cases = {
+            "a card beside the figure": ("background:#2343A0", f'<div style="{card}background:#F5CBB6"></div>', "2343A0", "2343A0"),
+            "a drawn card": ("background:#2343A0", f'<svg style="{card}" width="1860" height="1020"><rect width="1860" height="1020" fill="#F5CBB6"/></svg>', "2343A0", "2343A0"),
+            "a card that lets much through": ("background:white", f'<div style="{card}background:black;opacity:.06"></div>', "101820", "101820"),
+            "a drawn one that does": ("background:white", f'<svg style="{card}" width="1860" height="1020"><rect width="1860" height="1020" fill-opacity=".07"/></svg>', "101820", "101820"),
+            "a card for no mouse": ("background:#2343A0", f'<div style="{card}background:#F5CBB6;pointer-events:none"></div>', "2343A0", "2343A0"),
+            "a card that lets little through": ("background:#101820", f'<div style="{card}background:rgb(255 255 255/.9)"></div>', "101820", "101820"),
+            "a gradient": ("background:linear-gradient(#101820,#203040)", "", "F0F0F0", "F0F0F0"),
+            "a gradient over a color": ("background:linear-gradient(#101820,#203040) white", "", "F0F0F0", "F0F0F0"),
+            "nothing but the slide": ("background:#101820", "", "F0F0F0", "F0F0F0"),
+            "a card that is no element": ("background:#2343A0", f'<style>.card::before{{content:"";{card}background:#F5CBB6}}</style>', "2343A0", "2343A0"),
+            # PowerPoint writes them beside the bars
+            "words on dark bars": ("background:white", "", "FFFFFF", "000000"),
+            "words on dark bars over a gradient": ("background:linear-gradient(#fff,#fdfdfd) white", "", "FFFFFF", "000000"),
+            # The drawing stays, and so do the colors of its words
+            "a word that no chart has": ("background:white", "", "FFFFFF", None),
+        }
+        target, report = self.convert("papers", "".join(
+            f"""<section class="slide{' card' if '::before' in under else ''}" style="{paper}">{under}<figure data-chart="column" style="position:absolute;left:100px;top:100px;margin:0;width:900px;height:500px">
+                <svg width="900" height="400" aria-label="Plot"><path d="M100 50H400V350H100ZM500 150H800V350H500Z" fill="#107050"/>
+                <text x="200" y="300" font-size="30" fill="#{words}">May</text>{'' if expected else '<text x="200" y="250" font-size="30" fill="#FFFFFF">Best</text>'}<text x="600" y="300" font-size="30" fill="#{words}">June</text></svg>
+                <table hidden><tr><th>Month</th><th>Sold</th></tr><tr><th>May</th><td>30</td></tr><tr><th>June</th><td>20</td></tr></table></figure></section>"""
+            for paper, under, words, expected in cases.values()))
+        ns = inspection.NS
+        with zipfile.ZipFile(target) as deck:
+            colors = colors_in(deck)
+            for i, (name, (*_, words, expected)) in enumerate(cases.items(), 1):
+                with self.subTest(behind=name):
+                    notes = [note for note in report["slides"][i - 1]["notes"] if note["what"].startswith("The chart's words in")]
+                    self.assertEqual(len(notes), int(expected not in (words, None)), notes)
+                    if not expected:
+                        drawing = ET.fromstring(deck.read(f"ppt/slides/slide{i}.xml"))
+                        inks = {r.findtext("a:t", namespaces=ns): colors(r) for r in drawing.iterfind(".//a:r", ns)}
+                        self.assertEqual([inks[word] for word in ("May", "June", "Best")], [["FFFFFF"]] * 3)
+                        continue
+                    chart = ET.fromstring(deck.read(f"ppt/charts/chart{i}.xml"))
+                    self.assertEqual(colors(chart.find("c:txPr//a:defRPr", ns)), [expected])
+
+    def test_the_words_of_a_chart_show_on_what_the_file_has_behind_it(self):
+        navy, place = "background:#0B1F3A", "position:absolute;left:0;top:0;width:100%;height:100%"
+
+        def figure(style, plot="", ink="white", word="", caption="", under="", slide="background:white", name=""):
+            return f"""<section class="slide {name}" style="{slide}"><figure class="it" data-chart="column" style="position:absolute;left:100px;top:100px;margin:0;width:480px;{style}">{under}
+                <div style="position:relative;height:200px;{plot}"><svg width="480" height="200" aria-label="Plot"><path d="M40 60H200V180H40ZM280 100H440V180H280Z" fill="#107050"/>
+                <text x="90" y="170" font-size="24" fill="{ink}">May</text><text x="330" y="170" font-size="24" fill="{ink}">June</text>{word and f'<text x="200" y="30" font-size="24" fill="{ink}">{word}</text>'}</svg></div>
+                <table hidden><tr><th>Month</th><th>Sold</th></tr><tr><th>May</th><td>30</td></tr><tr><th>June</th><td>20</td></tr></table>
+                {caption and f'<figcaption style="height:90px;font-size:24px;color:#777">{caption}</figcaption>'}</figure></section>"""
+        grid = f'<div style="{place};background:white;{{}}"><svg width="480" height="200"><path d="M0 100H480" stroke="white"/></svg></div>'
+        # The slide, and the color that its chart's words get
+        cases = {
+            "most of the figure is white": (figure("padding:40px;background:white", navy, caption="Below"), "FFFFFF"),
+            "a background that goes with the drawing": (figure("", name="lit"), "000000"),
+            "an effect that is left out": (figure("background:white;filter:invert(1)", ink="black"), "000000"),
+            "a grid that lets much through": (figure(navy, under=grid.format("opacity:.08")), "FFFFFF"),
+            "a grid without opacity": (figure(navy, under=grid.format("opacity:0")), "FFFFFF"),
+            "a hidden grid": (figure(navy, under=grid.format("visibility:hidden")), "FFFFFF"),
+            "a slide that lets the stage through": (figure("", slide="background:rgb(255 255 255/.04)"), "FFFFFF"),
+            "a gradient that does": (figure("", slide="background:linear-gradient(rgb(255 255 255/.03),rgb(255 255 255/.1))"), "FFFFFF"),
+            "a picture that does": (figure("", slide="background:radial-gradient(rgb(255 255 255/.05),transparent)"), "FFFFFF"),
+            "ink printed on such a slide": (figure("", slide="background:rgb(255 255 255/.04)")
+                .replace("<figure", f'<div style="{place};background:rgb(255 215 0/.1);mix-blend-mode:multiply"></div><figure', 1), "FFFFFF"),
+            "bright words on dark bars": (figure("", ink="#00ED86"), "000000"),
+            "a page with transitions": (figure("", navy, caption="Stays", name="slow"), "FFFFFF"),
+            "one whose drawing stays": (figure("", navy, word="Best", caption="Stays", name="slow"), None),
+        }
+        target, report = self.convert("places", f"""<style>.deck-stage {{ {navy} }} .slow, .slow * {{ transition: all .4s }}
+            .lit .it::before {{ content: ""; {place}; {navy} }}</style>""" + "".join(slide for slide, _ in cases.values()))
+        ns, charts, slides = inspection.NS, 0, {}
+        with zipfile.ZipFile(target) as deck:
+            colors = colors_in(deck)
+            for i, (name, (_, expected)) in enumerate(cases.items(), 1):
+                slides[name] = ET.fromstring(deck.read(f"ppt/slides/slide{i}.xml"))
+                charts += bool(expected)
+                with self.subTest(behind=name):
+                    if expected:
+                        self.assertEqual(colors(ET.fromstring(deck.read(f"ppt/charts/chart{charts}.xml")).find("c:txPr//a:defRPr", ns)), [expected])
+                    self.assertEqual("part of a chart's drawing" in json.dumps(report["slides"][i - 1]["notes"]), "goes with the drawing" in name)
+            wash, gradient = [colors(slides[name].find(".//p:bg", ns)) for name in ("a slide that lets the stage through", "a gradient that does")]
+        self.assertEqual([wash, gradient[0], gradient[-1]], [["152842"], "122640", "23354E"])
+        alphas = [[a.get("val") for a in slides[name].iterfind(".//p:sp/p:spPr/a:solidFill//a:alpha", ns)] for name in ("a grid that lets much through", "a grid without opacity")]
+        self.assertEqual(alphas, [["8000"], []])
+        words = [{t.text for t in slides[name].iterfind(".//a:t", ns)} for name in ("a page with transitions", "one whose drawing stays")]
+        self.assertLessEqual({"Stays"}, words[0])
+        self.assertLessEqual({"Best", "May", "June", "Stays"}, words[1])
+
+    def test_a_slide_keeps_the_color_behind_what_lets_light_through(self):
+        # Every color between the slide and the page counts, and a picture that is almost clear, or cut, doesn't replace them.
+        veil = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4//8/BwAJBAMGlR3s1AAAAABJRU5ErkJggg=="
+        pale = "R0lGODlhAQABAIAAAP/+6AAAACwAAAAAAQABAAACAkQBADs="
+        title = '<h1 style="position:absolute;left:100px;top:100px;color:white;font-size:90px">Harvest</h1>'
+        target, report = self.convert("light", f"""<style>.deck-viewport {{ background:white }} .deck-stage {{ background:rgb(11 31 58/.94) }}</style>
+            <section class="slide" style="background:none">{title}</section>
+            <section class="slide" style="background:radial-gradient(rgb(255 255 255/.05),transparent)">{title}</section>
+            <section class="slide" style="background:#0B1F3A"><img alt="" src="data:image/png;base64,{veil}" style="position:absolute;inset:0;width:1920px;height:1080px">{title}</section>""" + "".join(f"""
+            <section class="slide" style="background:#0B1F3A"><img alt="" src="data:image/gif;base64,{pale}" style="position:absolute;inset:0;width:1920px;height:1080px;{cut}">{title}</section>"""
+            for cut in ("clip-path:polygon(75% 0,100% 0,100% 100%,0 100%)", "border-radius:50%", "")))
+        with zipfile.ZipFile(target) as deck:
+            colors, slides = colors_in(deck), [ET.fromstring(deck.read(f"ppt/slides/slide{i}.xml")) for i in range(1, 7)]
+        self.assertEqual([colors(slide.find(".//p:bg", inspection.NS)) for slide in slides], [["1A2C46"], [], ["0B1F3A"], ["0B1F3A"], ["0B1F3A"], []])
+        self.assertEqual([slide["slide"] for slide in report["slides"] if "in the PowerPoint" in json.dumps(slide["notes"])], [])
+        self.assertTrue(report["compared"])
+
+    def test_a_chart_elsewhere_changes_nothing_on_a_slide(self):
+        # A deck with a chart is written twice, and the second time must fit the words as the first did.
+        table = """<section class="slide" style="background:white"><table style="position:absolute;left:100px;top:100px;border-collapse:collapse;font-size:40px;white-space:nowrap">
+            <tr><th style="padding:0">Month</th><th style="padding:0">Revenue</th></tr><tr><td style="padding:0">December</td><td style="padding:0;text-align:right">1,100,000</td></tr></table></section>"""
+        chart = """<section class="slide" style="background:white"><figure data-chart="column" style="margin:0;width:900px;height:500px">
+            <svg width="900" height="400" aria-label="Plot"><path d="M100 50H400V350H100ZM500 150H800V350H500Z" fill="#107050"/></svg>
+            <table hidden><tr><th>Month</th><th>Sold</th></tr><tr><th>May</th><td>30</td></tr><tr><th>June</th><td>20</td></tr></table></figure></section>"""
+        slides = []
+        for name, html in (("table", table), ("table-and-chart", table + chart)):
+            with zipfile.ZipFile(self.convert(name, html)[0]) as deck:
+                slides.append(deck.read("ppt/slides/slide1.xml").decode())
+        self.assertRegex(slides[0], r' spc="-\d+"')
+        self.assertEqual(*slides)
+
+    def test_a_number_that_two_languages_read_differently_is_reported(self):
+        # What the report says, and the values that the chart carries
+        cases = [
+            ("it", ("1,125", "1,250"), ("1.125", "1.25"), "“1,125” for the chart, read as 1.125", "write 1125 here"),
+            ("en", ("980", "1.250 kg"), None, None, None),
+            ("en", ("1.125", "1.250"), ("1.125", "1.25"), "“1.125” for the chart, read as 1.125", "write 1125 here"),
+            ("it", ("−1,125 kg", "1,250 kg"), ("-1.125", "1.25"), "“-1,125” for the chart, read as -1.125", "write -1125 here"),
+            ("en", ("1,125", "1,250"), ("1125", "1250"), "A chart with a data table", "“1,125” is read as 1125, as “en” writes it"),
+            ("it", ("1.125", "1.250"), ("1125", "1250"), "A chart with a data table", "“1.125” is read as 1125, as “it” writes it"),
+            ("it", ("0,125", "12,5"), ("0.125", "12.5"), None, None),
+            ("it", ("1.200.000", "900000"), ("1200000", "900000"), None, None),
+        ]
+        target, report = self.convert("languages", "".join(
+            f"""<section class="slide" lang="{lang}" style="background:white"><figure data-chart="line" style="margin:0;width:900px;height:500px">
+                <svg width="900" height="400" aria-label="Plot"><path d="M0 300L900 20" stroke="#225577" stroke-width="8"/></svg><table hidden>
+                <tr><th>Month</th><th>Sold</th></tr><tr><th>May</th><td>{a}</td></tr><tr><th>June</th><td>{b}</td></tr></table></figure></section>"""
+            for lang, (a, b), *_ in cases))
+        ns, charts = inspection.NS, 0
+        with zipfile.ZipFile(target) as deck:
+            for (lang, numbers, values, what, how), slide in zip(cases, report["slides"]):
+                with self.subTest(lang=lang, numbers=numbers):
+                    if values is None:
+                        self.assertIn("another unit", json.dumps(slide["notes"]))
+                        continue
+                    charts += 1
+                    chart = ET.fromstring(deck.read(f"ppt/charts/chart{charts}.xml"))
+                    self.assertEqual(tuple(v.text for v in chart.iterfind(".//c:val//c:v", ns)), values)
+                    notes = [note for note in slide["notes"] if "read as" in note["what"] + note["how"]]
+                    self.assertEqual([(note["what"], how in note["how"]) for note in notes], [(what, True)] if what else [])
 
     def test_lost_and_glued_words_in_the_written_file_block_promotion(self):
         # Inject a faulty ZIP writer, not a fake inspector. The command must catch

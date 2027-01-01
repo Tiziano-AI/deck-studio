@@ -25,7 +25,8 @@ others depend on:
 - `export_pptx.mjs` with `pptx/`: the editable PowerPoint, measured from the deck
   as the browser draws it. In there, `compare.mjs` and `redraw.js` draw the
   finished file again and hold it beside the deck. They share no code with the
-  converter, or they would repeat its mistakes and agree with them;
+  converter, or they would repeat its mistakes and agree with them. Only their
+  drawing shows what a chart stands on, so its words get their color from there;
 - `release_admission.py`: whether a deck may be stored or shown;
 - `release_store.py`: the only way into a library.
 
