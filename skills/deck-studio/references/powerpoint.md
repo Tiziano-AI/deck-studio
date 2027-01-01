@@ -89,6 +89,16 @@ typeface of its own if the deck's travels in the file.
 The types are `column`, `bar`, `line`, `area`,
 `pie`, `doughnut`, `stacked-column`, `stacked-bar` and `stacked-area`.
 
+PowerPoint's scale starts at 0 unless a value is negative, so a line that climbs
+from 99.1 to 99.4 % on the slide lies flat there. If the drawing shows another range,
+name its two ends on the figure, written like the table's numbers:
+
+```html
+<figure data-chart="line" data-min="99" data-max="100">
+```
+
+The report says where each chart's scale starts and ends.
+
 ## Look at it
 
 ```bash
@@ -99,12 +109,12 @@ Use the deck's real number of slides. This needs LibreOffice and Poppler, which
 turn the file into one picture per slide.
 
 Compare every slide with its browser twin: moved or missing things, a substituted
-typeface, a table or label that broke, something in front that belongs behind. A
-word can move to the next line, because PowerPoint spaces letters a little
-differently; that matters only where the slide suffers from it. A good picture
-doesn't prove the file is editable, so also check that text is text and tables are
-tables: `objects` under each slide of the export's report counts both. Repair the HTML,
-not the PowerPoint, so the three files keep saying the same thing.
+typeface, a table or label that broke, a chart on another scale, something in front
+that belongs behind. A word can move to the next line, because PowerPoint spaces
+letters a little differently; that matters only where the slide suffers from it. A
+good picture doesn't prove the file is editable, so also check that text is text and
+tables are tables: `objects` under each slide of the export's report counts both.
+Repair the HTML, not the PowerPoint, so the three files keep saying the same thing.
 
 LibreOffice is only a stand-in, and it draws some things worse than PowerPoint
 does. If you can open the file in PowerPoint, look at every slide there too. If the
@@ -117,6 +127,10 @@ Some things behave differently from slides made by hand; tell whoever will edit 
   their own: they stay where they are when the words around them change.
 - Words that only just fitted keep their line breaks, so a longer sentence there runs on
   until somebody makes the box wider and turns on wrapping.
+- A chart's data sheet holds its numbers without the unit: for 1.4 % type `1.4`. With
+  the sign it becomes 0.014. A scale whose ends you named doesn't grow with new numbers.
+- A cropped picture is whole in the file, as it is in the HTML, and anybody can uncover
+  the rest. If that must stay private, put in a picture that ends where the crop does.
 - A date, logo or page number that repeats is an object of its own on every slide, not
   part of a master, so it is changed on each.
 - The box, words and icons of a card can be separate objects: select them all before

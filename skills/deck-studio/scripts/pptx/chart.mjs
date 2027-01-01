@@ -6,7 +6,7 @@ const column = (i) => String.fromCharCode(65 + i);
 
 /** The chart part and its workbook. PowerPoint opens the workbook when someone chooses Edit Data. */
 export function chartParts(item, look, nameOf, lang) {
-  const { type, stacked, categories, tints, format, axisFormat, series, run, direct, paper } = item;
+  const { type, stacked, categories, tints, format, axisFormat, ends, series, run, direct, paper } = item;
   const last = categories.length + 1;
   const round = type === "pie" || type === "doughnut";
   const many = series.length > 1;
@@ -94,7 +94,7 @@ export function chartParts(item, look, nameOf, lang) {
       <c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="low"/>${axis}
       <c:crossAx val="2"/><c:crosses val="autoZero"/></c:catAx><c:valAx><c:axId val="2"/><c:scaling>
       <c:orientation val="minMax"/>
-      ${series.every((s) => s.values.every((v) => v === null || v >= 0)) ? '<c:min val="0"/>' : ""}</c:scaling>
+      ${["max", "min"].map((end) => (ends[end] === undefined ? "" : `<c:${end} val="${ends[end]}"/>`)).join("")}</c:scaling>
       <c:delete val="${direct ? 1 : 0}"/><c:axPos val="${across ? "b" : "l"}"/>${direct ? "" : grid}
       <c:numFmt formatCode="${esc(axisFormat)}" sourceLinked="0"/>
       <c:majorTickMark val="out"/><c:minorTickMark val="none"/><c:tickLblPos val="${across ? "high" : "low"}"/>${axis}

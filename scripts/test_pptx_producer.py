@@ -1305,6 +1305,51 @@ class NativeProducerIntegrationTests(unittest.TestCase):
                     self.assertIn("kg", axis.find("c:numFmt", ns).get("formatCode"))
                     self.assertNotEqual(labels.find("c:showVal", ns).get("val"), "1")
 
+    def test_a_chart_keeps_the_scale_that_its_figure_names(self):
+        rows = "<tr><th>Month</th><th>A</th></tr><tr><th>May</th><td>99.1%</td></tr><tr><th>June</th><td>99.4%</td></tr>"
+        below = rows.replace("99.1%", "-3%")
+        stacks = """<tr><th>Month</th><th>A</th><th>B</th></tr><tr><th>May</th><td>0.1</td><td>0.2</td></tr>
+                <tr><th>June</th><td>0.1</td><td>-0.1</td></tr>"""
+        italian = '<tr><th>Mese</th><th>A</th></tr><tr><th>Maggio</th><td>1.200,5 kg</td></tr>'
+        # The scale that the chart gets, or why the drawing stays
+        cases = [
+            ("line", 'data-min="99" data-max="100"', rows, ("99", "100")),
+            ("column", 'data-min="99 %"', rows, ("99", None)),
+            ("area", 'data-max="100"', rows, ("0", "100")),
+            ("line", "", rows, ("0", None)),
+            ("line", "", below, (None, None)),
+            ("bar", 'data-min="−5" data-max="100%"', below, ("-5", "100")),
+            ("stacked-column", 'data-min="-0.1" data-max="0.3"', stacks, ("-0.1", "0.3")),
+            ("line", 'lang="it" data-min="1.000,5 kg" data-max="1.300 kg"', italian, ("1000.5", "1300")),
+            ("line", 'data-min="99.2" data-max="100"', rows, "Values from 99.1 to 99.4"),
+            ("stacked-area", 'data-min="-1" data-max="0.25"', stacks, "Stacks from -0.1 to 0.3"),
+            ("stacked-bar", 'data-min="0.1" data-max="1"', stacks.replace("-0.1", "0.1"), "Stacks from 0 to 0.3"),
+            ("line", 'data-min="99 kg"', rows, "is not a number like those"),
+            ("line", 'data-min="low"', rows, "is not a number like those"),
+            ("line", 'data-min="100" data-max="99"', rows, "A scale from 100 to 99"),
+            ("pie", 'data-max="100"', rows, "has no scale"),
+        ]
+        target, report = self.convert("ends", "".join(
+            f"""<section class="slide" style="background:white"><figure data-chart="{kind}" {ends} style="margin:0;width:900px;height:500px">
+                <svg width="900" height="400" aria-label="Plot"><path d="M0 300L900 20" stroke="#225577" stroke-width="8"/></svg>
+                <table hidden>{table}</table></figure></section>""" for kind, ends, table, _ in cases))
+        ns, charts = inspection.NS, 0
+        with zipfile.ZipFile(target) as deck:
+            for (kind, ends, _, expected), slide in zip(cases, report["slides"]):
+                with self.subTest(chart=f"{kind} {ends}"):
+                    if isinstance(expected, str):
+                        self.assertTrue(any(expected in note["what"] and "Kept the drawing" in note["how"] for note in slide["notes"]), slide["notes"])
+                        continue
+                    charts += 1
+                    scaling = ET.fromstring(deck.read(f"ppt/charts/chart{charts}.xml")).find(".//c:valAx/c:scaling", ns)
+                    self.assertEqual([node.tag.split("}")[-1] for node in scaling], ["orientation"] + [name for name, end in (("max", expected[1]), ("min", expected[0])) if end])
+                    self.assertEqual(tuple(None if (node := scaling.find(f"c:{name}", ns)) is None else node.get("val") for name in ("min", "max")), expected)
+                    how = next(note["how"] for note in slide["notes"] if note["what"] == "A chart with a data table")
+                    starts, stops = (f"at {end}" if end else "where PowerPoint puts it" for end in expected)
+                    self.assertIn(f"on a scale that starts {starts} and ends {stops}", how)
+                    self.assertEqual("name its ends in data-min and data-max" in how, ends.count("data-") < 2)
+        self.assertEqual(charts, 8)
+
     def test_lost_and_glued_words_in_the_written_file_block_promotion(self):
         # Inject a faulty ZIP writer, not a fake inspector. The command must catch
         # both a lost repeat and a missing separator in the artifact it would ship.

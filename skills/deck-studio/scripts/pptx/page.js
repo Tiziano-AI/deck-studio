@@ -2187,34 +2187,59 @@
       note(el, why, "Kept the drawing instead of making a chart");
       return null;
     };
-    if (data.querySelector("[data-value]")) return fallback("The hidden table has separate data-value overrides");
-    if (rows.slice(1).some(([label]) => !says(label)) ||
-        rows[0].slice(1).some((cell) => !says(cell))) return fallback("A row or column of the hidden table has no name");
-    for (const cell of rows.slice(1).flatMap((row) => row.slice(1))) {
-      const raw = says(cell).replaceAll("−", "-");
-      if (!raw) continue;
-      const unread = `“${says(cell)}” in the hidden table is not one number as “${lang}” writes it`;
-      const match = /^(-?)([^\d+()-]*?)(-?)(\d(?:[\d.,\s’']*\d)?)([^\d+()-]*)$/u.exec(raw);
-      if (!match || (match[1] && match[3])) return fallback(unread);
+    // One number as `lang` writes it, with what stands before and after it
+    const read = (text) => {
+      const match = /^(-?)([^\d+()-]*?)(-?)(\d(?:[\d.,\s’']*\d)?)([^\d+()-]*)$/u.exec(text.trim().replaceAll("−", "-"));
+      if (!match || (match[1] && match[3])) return null;
       const [, sign, prefix, minus, digits, suffix] = match;
       if (/[.,]$/.test(prefix) || /^[.,]/.test(suffix) ||
-          !/^\s*\p{Sc}?\s*$/u.test(prefix) || !/^\s*[\p{L}\p{Sc}%‰°/²³]*$/u.test(suffix)) return fallback(unread);
+          !/^\s*\p{Sc}?\s*$/u.test(prefix) || !/^\s*[\p{L}\p{Sc}%‰°/²³]*$/u.test(suffix)) return null;
       const [whole, fraction = "", more] = digits.split(mark);
       const groups = separator ? whole.split(separator) : [whole];
       if (more !== undefined || !/^\d*$/.test(fraction) || !/^\d+$/.test(groups[0]) ||
           (groups.length > 1 && (groups[0].length > 3 || groups[0][0] === "0")) ||
-          !groups.slice(1).every((g) => /^\d{3}$/.test(g))) return fallback(unread);
+          !groups.slice(1).every((g) => /^\d{3}$/.test(g))) return null;
       const value = Number(`${sign}${minus}${groups.join("")}.${fraction}`);
-      if (!Number.isFinite(value) || (whole + fraction).replace(/\D/g, "").length > 15) return fallback(unread);
-      if (value < 0 && ["pie", "doughnut"].includes(kind[2])) return fallback("Negative slice in a pie or doughnut");
-      values.set(cell, value);
-      const labels = [prefix, suffix];
-      if (unit?.some((s, i) => s.trim() !== labels[i].trim())) return fallback(`“${says(cell)}” in the hidden table has another unit than the values before it`);
-      unit = labels;
-      places = Math.max(places, fraction.length);
-      grouped ||= groups.length > 1;
+      if (!Number.isFinite(value) || (whole + fraction).replace(/\D/g, "").length > 15) return null;
+      return { value, labels: [prefix, suffix], places: fraction.length, grouped: groups.length > 1 };
+    };
+    const sameUnit = (labels) => unit.every((s, i) => s.trim() === labels[i].trim());
+    if (data.querySelector("[data-value]")) return fallback("The hidden table has separate data-value overrides");
+    if (rows.slice(1).some(([label]) => !says(label)) ||
+        rows[0].slice(1).some((cell) => !says(cell))) return fallback("A row or column of the hidden table has no name");
+    const round = ["pie", "doughnut"].includes(kind[2]);
+    for (const cell of rows.slice(1).flatMap((row) => row.slice(1))) {
+      if (!says(cell)) continue;
+      const number = read(says(cell));
+      if (!number) return fallback(`“${says(cell)}” in the hidden table is not one number as “${lang}” writes it`);
+      if (number.value < 0 && round) return fallback("Negative slice in a pie or doughnut");
+      values.set(cell, number.value);
+      unit ??= number.labels;
+      if (!sameUnit(number.labels)) return fallback(`“${says(cell)}” in the hidden table has another unit than the values before it`);
+      places = Math.max(places, number.places);
+      grouped ||= number.grouped;
     }
     if (!unit || places > 15) return fallback("The hidden table has no values");
+    // PowerPoint's scale has the ends that the figure names. Otherwise it starts at 0, unless a value lies below.
+    const ends = { min: Math.min(...values.values()) < 0 ? undefined : 0 };
+    const named = ["min", "max"].filter((end) => el.dataset[end] !== undefined);
+    if (round && named.length) return fallback(`data-${named[0]} on a pie or doughnut, which has no scale`);
+    for (const end of named) {
+      const number = read(el.dataset[end]);
+      if (!number || (number.labels.join("").trim() && !sameUnit(number.labels)))
+        return fallback(`data-${end}="${el.dataset[end]}" is not a number like those in the hidden table`);
+      ends[end] = number.value;
+    }
+    if (ends.min >= ends.max) return fallback(`A scale from ${ends.min} to ${ends.max}`);
+    if (named.length) {
+      // A stack starts at 0 and reaches the sum of its parts.
+      const stacks = rows.slice(1).flatMap((row) => [1, -1].map((side) =>
+        Number(row.slice(1).reduce((sum, cell) => sum + side * Math.max(0, side * (values.get(cell) ?? 0)), 0).toPrecision(12))));
+      const reached = kind[1] ? stacks : [...values.values()];
+      const [low, high] = [Math.min(...reached), Math.max(...reached)];
+      if (low < ends.min || high > ends.max)
+        return fallback(`${kind[1] ? "Stacks" : "Values"} from ${low} to ${high}, which the scale of data-min and data-max would cut off`);
+    }
     const quote = (s) => s ? `"${s.replaceAll('"', '""')}"` : "";
     const format = quote(unit[0]) + (grouped ? "#,##0" : "0") + (places ? `.${"0".repeat(places)}` : "") + quote(unit[1]);
     // A cell asks for a color by naming one itself or by differing from its part of the table.
@@ -2264,7 +2289,7 @@
     const across = kind[2] === "bar";
     const slot = (across ? rect.h : rect.w) / (rows.length - 1);
     const fits = across ? slot >= 2 * run.size : kind[2] === "column" && slot >= Math.max(4 * run.size, widest + run.size);
-    const direct = ["pie", "doughnut"].includes(kind[2]) || (!many && !kind[1] && fits);
+    const direct = round || (!many && !kind[1] && fits);
     const categories = rows.slice(1).map((row) => says(row[0]));
     const labels = Map.groupBy([...categories, ...(many ? rows[0].slice(1).map(says) : []),
       ...(direct ? [...values.keys()].map(says) : [])], (word) => word);
@@ -2279,7 +2304,9 @@
         return fallback(`“${text}”, which the chart would not show${!direct && [...values.keys()].some((cell) => says(cell) === text) ? ": it has a scale instead of these numbers" : ""}`);
     }
     exceptions.add(el);
-    note(el, "A chart with a data table", `PowerPoint redraws the chart and its labels from the hidden table${places || grouped ? "; its numbers take the decimal and thousands signs of the computer that shows them" : ""}`);
+    const [from, to] = [ends.min, ends.max].map((end) => end === undefined ? "where PowerPoint puts it" : `at ${end}`);
+    const scaled = round ? "" : `, on a scale that starts ${from} and ends ${to}${named.length === 2 ? "" : ": if the drawing's differs, name its ends in data-min and data-max"}`;
+    note(el, "A chart with a data table", `PowerPoint redraws the chart and its labels from the hidden table${scaled}${places || grouped ? "; its numbers take the decimal and thousands signs of the computer that shows them" : ""}`);
     return [
       {
         kind: "chart",
@@ -2290,6 +2317,7 @@
         format,
         // Tick intervals can be fractional even when every observation is an integer.
         axisFormat: `${quote(unit[0])}General${quote(unit[1])}`,
+        ends,
         categories,
         tints: rows.slice(1).map((row) => tint(row[0])),
         alt: altOf(el),
