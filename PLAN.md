@@ -20,15 +20,6 @@ They are two separate questions, and both wait until somebody needs them.
   which Chrome for Windows doesn't print; and the check calls Python as
   `python3`. Repair these, then run every test in [AGENTS.md](AGENTS.md) there.
 
-## A key page left open overnight
-
-Somebody signs out, leaves a gallery page open for more than 12 hours and comes
-back to it. The page then loads itself again although nothing changed. On a slow
-connection that empties a key pasted in the meantime, and offline Chrome shows its
-own error page. Let a page that was made after a sign-out stay when that cookie
-expires (`showSession` in `gallery-client.mjs`). It touches the sign-in, so
-somebody who didn't write it reads it before it goes online.
-
 ## The gallery's base
 
 The gallery runs on Node 26 only.

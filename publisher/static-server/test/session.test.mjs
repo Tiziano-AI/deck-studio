@@ -52,6 +52,15 @@ test('a page that comes back after a sign-out is told once, and not while Safari
   comeBack();
   await pause(5);
   assert.equal(told.at(-1), 'blocked out', 'a change while it is open still counts');
+  // A page made after a sign-out stays when that cookie runs out. A later sign-in or sign-out counts all the same.
+  document.documentElement.dataset.visit = 'out';
+  onSessionChange(visit => { told.push(`after ${visit}`); });
+  for (const cookie of ['decks_visit=out', '', 'decks_visit=out', '', 'decks_visit=another', '']) {
+    document.cookie = cookie;
+    comeBack();
+    await pause(5);
+  }
+  assert.deepEqual(told.filter(said => said.startsWith('after')), ['after out', 'after another']);
   // The answer to a form names no visit: loading it again would send the form again.
   delete document.documentElement.dataset.visit;
   onSessionChange(() => { told.push('fifth'); });

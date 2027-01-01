@@ -692,6 +692,21 @@ test("the key page follows its address and the other tabs, and says when nothing
   await second.waitForFunction(() => !window.same);
   await enter(second, team.secret);
   await second.getByRole("heading", { name: "Team", exact: true }).waitFor();
+  // A key page made after a sign-out stays as it is, with a key or without, for as long as nobody signs in or out.
+  await signOut.click();
+  await second.getByRole("status").getByText("You’re signed out").waitFor();
+  await second.goto(`${f.base}/login`);
+  await context.clearCookies({ name: "decks_visit" });
+  await second.evaluate(() => { window.same = true; window.dispatchEvent(new Event("focus")); });
+  await second.waitForTimeout(200);
+  assert.equal(await second.evaluate(() => window.same), true, "nobody signed in or out");
+  await typed.fill("half a key");
+  await first.evaluate(() => fetch("/logout", { method: "POST", headers: { accept: "application/json" } }));
+  await second.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await second.waitForFunction(() => !window.same);
+  assert.equal(await typed.inputValue(), "", "a sign-out takes a typed key with it");
+  await enter(second, team.secret);
+  await second.getByRole("heading", { name: "Team", exact: true }).waitFor();
   // Nor does it take away what the page has just said about a wrong key or a lost sign-out.
   for (const [path, words, send] of [["/logout", unsure, () => signOut.click()], ["/login", "That key doesn't work.", () => enter(second, "half a key")]]) {
     await second.route(`**${path}`, async route => {

@@ -26,6 +26,8 @@ export function onSessionChange(act) {
     if (now === seen) return;
     const before = seen;
     seen = now;
+    // A page made after a sign-out shows nobody signed in. That stays true when the cookie runs out.
+    if (!now && made === 'out') return;
     if (await act(now) === false && seen === now) seen = before;
   });
   for (const type of ['focus', 'pageshow', 'storage']) window.addEventListener(type, check);
