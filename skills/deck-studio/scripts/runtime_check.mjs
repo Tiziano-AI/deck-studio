@@ -230,12 +230,13 @@ export async function checkRuntime({ prepared = false } = {}) {
   return result;
 }
 
+/** What the number in the maker's file shows. It can have gone to another program, and the maker can be on another computer. */
 function makerState() {
-  let maker;
+  let maker, here = "a process";
   try { maker = Number(readFileSync(makerFile, "utf8")); } catch { /* not written yet, or closed to this user */ }
   if (!maker) return "its process is not known";
-  try { process.kill(maker, 0); } catch (error) { if (error.code === "ESRCH") return `process ${maker} is gone`; }
-  return `process ${maker} is still running`;
+  try { process.kill(maker, 0); } catch (error) { if (error.code === "ESRCH") here = "no process"; }
+  return `made by process ${maker}; ${here} with that number runs on this computer now`;
 }
 
 /**
@@ -247,6 +248,6 @@ function makerState() {
 export function leftover({ reason } = {}) {
   return {
     state: `A setup is running in this package, or one was cut off: ${workDirectory} (${makerState()}).`,
-    steps: `If one is running, let it finish. If none is running, run setup_runtime.mjs --check. If that says ready, delete ${workDirectory}. If not: if ${previousRuntime} exists, delete ${live}, if it is there, and move ${previousRuntime} to ${live}; then delete ${workDirectory}${reason === "sandbox_refused" ? "" : " and run setup again"}.`,
+    steps: `If one is running, here or on another computer that uses this folder, let it finish: only a check after its end counts, because it can still replace this runtime. If none is running, run setup_runtime.mjs --check. If that says ready, delete ${workDirectory}. If not: if ${previousRuntime} exists, delete ${live}, if it is there, and move ${previousRuntime} to ${live}; then delete ${workDirectory}${reason === "sandbox_refused" ? "" : " and run setup again"}.`,
   };
 }

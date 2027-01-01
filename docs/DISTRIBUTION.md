@@ -87,12 +87,15 @@ operating system refuses.
 ## When a setup was cut off
 
 One setup runs in a package at a time, in the folder `.runtime-setup`. Stopping it
-puts everything back. If it is killed, or the power goes, that folder stays: a
-working runtime can still be used, but no new setup starts. Nothing repairs itself,
-because no program can be sure that the other setup is dead. You can:
+puts everything back. If it is killed, its downloads end with it, but that folder
+stays, as it does when the power goes: a working runtime can still be used, but no
+new setup starts. Nothing repairs itself, because no program can be sure that the
+other setup is dead. You can:
 
 1. If a setup is running, on this computer or another one that shares the folder,
-   let it finish.
+   let it finish. Until then it can still put the earlier runtime back, so a
+   `"ready": true` from before its end doesn't count. The process number in the
+   message is a hint, not proof: another program can have it by now.
 2. Otherwise run `--check`. If it says ready, delete `.runtime-setup`.
 3. If not, look for `.runtime-setup/previous_node_modules`. If it exists, delete
    `node_modules`, if that is there, and move `previous_node_modules` to its place.

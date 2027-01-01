@@ -34,13 +34,17 @@ export function npmEntry(execPath = process.execPath, searchPath = process.env.P
   throw new Error(`Cannot find npm's JavaScript entry beside ${execPath} or on PATH`);
 }
 
+// Runs first in every step. A setup that is killed outright can't stop its step any more. The step notices, because
+// the channel between them closes, and ends with its whole group: nobody writes into the work directory after that.
+const endWithSetup = `data:text/javascript,${encodeURIComponent('process.once("disconnect", () => process.kill(-process.pid, "SIGKILL")); process.channel.unref();')}`;
+
 /**
  * Runs one Node.js step in a process group of its own, to its end. A stop signal is passed to the
  * whole group, and SIGKILL 5 s later. Whatever the step leaves in its group ends with it.
  */
 async function runNode(args, cwd, stop, stdout) {
   stop.throwIfAborted();
-  const child = spawn(process.execPath, args, { cwd, detached: true, stdio: ["ignore", stdout, "inherit"] });
+  const child = spawn(process.execPath, ["--import", endWithSetup, ...args], { cwd, detached: true, stdio: ["ignore", stdout, "inherit", "ipc"] });
   const signalGroup = (signal) => { try { process.kill(-child.pid, signal); } catch { /* already gone */ } };
   let timer;
   const pass = () => { signalGroup(stop.reason.signal); timer = setTimeout(signalGroup, 5000, "SIGKILL"); };

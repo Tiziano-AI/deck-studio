@@ -320,7 +320,7 @@ describe("--check", { concurrency: 4 }, () => {
       writeFiles(value.root, { ".runtime-setup/pid": "" });
       const result = await check(value);
       assert.equal(result.reason, reason, result.error);
-      assert.match(result.note, /or one was cut off: \S+\.runtime-setup \(its process is not known\)\. If one is running, let it finish\./);
+      assert.match(result.note, /or one was cut off: \S+\.runtime-setup \(its process is not known\)\. If one is running, here or on another computer that uses this folder, let it finish: /);
       assert.match(result.note, end);
       assert.match(String(result.next), next);
     }
@@ -487,8 +487,8 @@ describe("--install and --rebuild", { concurrency: 4 }, () => {
     for (const mode of ["--install", "--rebuild"]) {
       const { code, result } = await startSetup(value, mode).done;
       assert.deepEqual([code, result.reason], [1, "setup_running"], result.error);
-      assert.ok(result.error.includes(`${join(value.root, ".runtime-setup")} (process ${value.holder.child.pid} is still running)`), result.error);
-      assert.match(result.next, /^If one is running, let it finish\. If none is running, run setup_runtime\.mjs --check\. /);
+      assert.ok(result.error.includes(`${join(value.root, ".runtime-setup")} (made by process ${value.holder.child.pid}; a process with that number runs on this computer now)`), result.error);
+      assert.match(result.next, /^If one is running, .* let it finish: .* If none is running, run setup_runtime\.mjs --check\. /);
       assert.equal((await check(value)).note, `${result.error} ${result.next}`, "one text everywhere");
     }
     assert.equal(value.npmRuns().length, 1);
@@ -496,6 +496,15 @@ describe("--install and --rebuild", { concurrency: 4 }, () => {
     const { result } = await value.holder.done;
     assert.deepEqual([result.ready, result.reinstalled, result.note], [true, true, undefined], result.error ?? result.note);
     assert.deepEqual(value.leftovers(), []);
+  });
+
+  test("an install that finds a runtime ready beside a setup says that only a later check counts", async (t) => {
+    const value = fixture(t);
+    writeFiles(value.root, { ".runtime-setup/pid": `${process.pid}`, [`${aside}/marker`]: "" });
+    const { code, result } = await startSetup(value, "--install").done;
+    assert.deepEqual([code, result.ready, result.reinstalled], [0, true, false], result.error);
+    assert.match(result.note, /only a check after its end counts, because it can still replace this runtime\./);
+    assert.deepEqual(value.npmRuns(), []);
   });
 
   test("of two setups that both saw no runtime, the later one finds the other's and keeps it", async (t) => {
@@ -749,13 +758,14 @@ if (existsSync(join(workDirectory, "scripts")) && existsSync(live) && !existsSyn
     });
   }
 
-  test("a kill while npm runs has a way out", async (t) => {
-    const value = await heldInstall(t, { mode: "--rebuild" });
+  test("a kill while npm runs ends npm too, which writes nothing into the next setup, and has a way out", async (t) => {
+    // It ignores stop signals and waits for the file "go", so nothing else ends it here.
+    const value = await heldInstall(t, { mode: "--rebuild", npm: { stubborn: true } });
     value.holder.child.kill("SIGKILL");
-    assert.equal(running(value.npm), true);
-    value.go();
-    await until(() => !running(value.npm), "npm to end");
-    assert.match((await check(value)).note, new RegExp(`process ${value.holder.child.pid} is gone`));
+    await until(() => !running(value.npm) && !running(value.npmChild), "npm and its child to end");
+    assert.equal(existsSync(join(value.root, ".runtime-setup/node_modules")), false, "npm wrote after the kill");
+    const { pid } = value.holder.child;
+    assert.ok((await check(value)).note.includes(`(made by process ${pid}; no process with that number runs on this computer now)`));
     await assertWayOut(value);
   });
 
