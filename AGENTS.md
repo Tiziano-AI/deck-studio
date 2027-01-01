@@ -15,7 +15,8 @@ it ships or is dropped.
 - Steps 1–5 of the skill, and the paragraphs of `composition.md` on figures,
   sparse slides and lettering, won blind comparisons in this wording. Change them
   only with a new comparison. Adding conditions about what a deck should say was
-  tried twice and crowded the slides.
+  tried twice and crowded the slides. A final check for things the audience hasn't
+  been given was tried once: readers met fewer gaps, but the decks weren't better.
 - The tools start only the package's own browser, through `browser_runtime.mjs`,
   with its sandbox on. Don't add another route or a way around a refusal.
 - `delivery_profile.mjs` is part of every stored proof, byte for byte
