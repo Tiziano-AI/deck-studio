@@ -219,9 +219,11 @@ export async function checkRuntime({ prepared = false } = {}) {
     if (!begun) throw failure("runtime_missing", "node_modules is absent");
     result = { [prepared ? "prepared" : "ready"]: true, ...await inspectRuntime(configuration, prepared) };
   } catch (error) { result = asResult(error); }
+  // Before the last look at the runtime: a setup that puts the earlier one back after this shows in that look.
+  const setup = existsSync(workDirectory);
   // Only a refused sandbox outlasts a replacement: it is the host's.
   if (begun && standing() !== begun && result.reason !== "sandbox_refused") result = asResult({ reason: "runtime_missing", message: "node_modules was replaced during the check" });
-  if (existsSync(workDirectory)) {
+  if (setup) {
     const { state, steps } = leftover(result);
     result.note = `${state} ${steps}`;
     // The runtime in place may be the unproved one that a cut-off setup left: first its way out, then diagnosis.
@@ -248,6 +250,6 @@ function makerState() {
 export function leftover({ reason } = {}) {
   return {
     state: `A setup is running in this package, or one was cut off: ${workDirectory} (${makerState()}).`,
-    steps: `If one is running, here or on another computer that uses this folder, let it finish: only a check after its end counts, because it can still replace this runtime. If none is running, run setup_runtime.mjs --check. If that says ready, delete ${workDirectory}. If not: if ${previousRuntime} exists, delete ${live}, if it is there, and move ${previousRuntime} to ${live}; then delete ${workDirectory}${reason === "sandbox_refused" ? "" : " and run setup again"}.`,
+    steps: `If one is running, here or on another computer that uses this folder, let it finish: only a check after its end counts, because it can still replace this runtime. If none is running, run setup_runtime.mjs --check. If that says ready, delete ${workDirectory}. If it names something that this computer lacks, such as a system library or a supported Node.js, repeat the check once that is there, or on a computer that has it. Otherwise: if ${previousRuntime} exists, delete ${live}, if it is there, and move ${previousRuntime} to ${live}; then delete ${workDirectory}${reason === "sandbox_refused" ? "" : " and run setup again"}.`,
   };
 }

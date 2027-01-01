@@ -11,7 +11,7 @@ import {
   realpathSync, renameSync, rmSync, symlinkSync, writeFileSync,
 } from "node:fs";
 import { constants, tmpdir } from "node:os";
-import { delimiter, dirname, join, resolve } from "node:path";
+import { delimiter, dirname, join, relative, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { browserVersion, qualifiedBrowserVersion, verifyBrowserMetadata } from "../skills/deck-studio/scripts/browser_contract.mjs";
@@ -24,6 +24,7 @@ const nested = "node_modules/cliui/node_modules/string-width"; // a real transit
 const extraSkill = "node_modules/playwright-core/lib/SKILL.md";
 const pdfLibrary = "node_modules/pdf-lib/cjs/api.js";
 const aside = ".runtime-setup/previous_node_modules";
+const toBuilt = String.raw`/\.runtime-setup\/[^/]+\/node_modules$/.test(to)`; // where a setup builds has a name of its own
 const limit = 60000; // for one command and for one test: a fault must fail, not hang
 const test = (name, ...rest) => nodeTest(name, { timeout: limit, ...rest.at(-2) }, rest.at(-1));
 
@@ -136,7 +137,8 @@ function fixture(t, { runtime = true, stray = false, chrome, download = chrome ?
     signals: () => lines(join(parent, "signals.log")),
     /**
      * `changed`: other contents, or undefined for a file left out; `linked`: node_modules is a link to a directory elsewhere;
-     * `hold`: wait for the file "go" before writing; `stubborn`: also ignore stop signals, as its child always does.
+     * `hold`: wait for the file "go" before writing; `stubborn`: also ignore stop signals, as its child always does;
+     * `stalled`: wait for it in one piece of work, and notice nothing before all is written.
      */
     setNpm: ({ changed, ...options }) => writeFileSync(join(parent, "npm.json"), JSON.stringify({ files: { ...runtimeFiles(lock), [extraSkill]: "a dependency's skill", ...changed }, exitCode: 0, ...options })),
     setDownload: (options) => writeFileSync(join(parent, "download.json"), JSON.stringify({ script: options && chromeScript(options) })),
@@ -159,7 +161,18 @@ const cwd = process.cwd();
 const config = JSON.parse(fs.readFileSync(join(__dirname, "npm.json"), "utf8"));
 const child = config.hold && spawn(process.execPath, ["-e", 'process.on("SIGTERM", () => {}); process.on("SIGHUP", () => {}); process.on("SIGINT", () => {}); console.log("up"); setInterval(() => {}, 1000)'], { stdio: ["ignore", "pipe", "ignore"] });
 if (config.stubborn) for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(signal, () => fs.appendFileSync(join(__dirname, "signals.log"), signal + "\\n"));
-const log = () => fs.appendFileSync(join(__dirname, "npm.log"), JSON.stringify({ argv: process.argv.slice(2), cwd, pid: process.pid, child: child ? child.pid : null }) + "\\n");
+const going = () => fs.existsSync(join(__dirname, "go"));
+function log() {
+  fs.appendFileSync(join(__dirname, "npm.log"), JSON.stringify({ argv: process.argv.slice(2), cwd, pid: process.pid, child: child ? child.pid : null }) + "\\n");
+  if (!config.stalled) return;
+  while (!going()) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25);
+  finish();
+}
+function finish() {
+  if (child) child.kill("SIGKILL");
+  write();
+  process.exit(config.exitCode);
+}
 function write() {
   let root = process.argv[process.argv.indexOf("--prefix") + 1];
   if (config.linked) {
@@ -173,11 +186,9 @@ function write() {
 }
 if (child) child.stdout.once("data", log); else log();
 const timer = setInterval(() => {
-  if (config.hold && !fs.existsSync(join(__dirname, "go"))) return;
+  if (config.hold && !going()) return;
   clearInterval(timer);
-  if (child) child.kill("SIGKILL");
-  write();
-  process.exit(config.exitCode);
+  finish();
 }, 25);
 `;
 
@@ -219,10 +230,13 @@ async function assertOldRuntime(value) {
   assert.equal((await check(value)).ready, true);
   assert.deepEqual(value.leftovers(), []);
 }
-/** Does to the letter what a result says about the work directory, for a reader who knows that no setup is running. */
-async function follow(text, value) {
-  const [, proved, previous, old, from, to, directory] = /If none is running, run setup_runtime\.mjs --check\. If that says ready, delete (\S+)\. If not: if (\S+) exists, delete (\S+), if it is there, and move (\S+) to (\S+); then delete (\S+?)(?: and run setup again)?\.$/.exec(text);
-  if ((await check(value)).ready) return rmSync(proved, { recursive: true });
+/** Does to the letter what a result says about the work directory, for a reader who knows that no setup is running.
+ *  `supply` gives the computer what the check says it lacks. */
+async function follow(text, value, supply) {
+  const [, proved, previous, old, from, to, directory] = /If none is running, run setup_runtime\.mjs --check\. If that says ready, delete (\S+)\. If it names something that this computer lacks, such as a system library or a supported Node\.js, repeat the check once that is there, or on a computer that has it\. Otherwise: if (\S+) exists, delete (\S+), if it is there, and move (\S+) to (\S+); then delete (\S+?)(?: and run setup again)?\.$/.exec(text);
+  let { ready } = await check(value);
+  if (!ready && supply) { supply(); ({ ready } = await check(value)); }
+  if (ready) return rmSync(proved, { recursive: true });
   if (existsSync(previous)) {
     if (existsSync(old)) rmSync(old, { recursive: true });
     renameSync(from, to);
@@ -507,6 +521,22 @@ describe("--install and --rebuild", { concurrency: 4 }, () => {
     assert.deepEqual(value.npmRuns(), []);
   });
 
+  test("a check doesn't call a runtime ready that another setup takes back during it", async (t) => {
+    // The setup puts the earlier runtime back at the worst moment: whenever the check looks for the setup's directory.
+    const value = fixture(t);
+    writeFiles(value.root, { ".runtime-setup/pid": `${process.pid}`, [`${aside}/marker`]: "" });
+    const [work, live, previous] = [".runtime-setup", "node_modules", aside].map((name) => JSON.stringify(join(value.root, name)));
+    const result = await run(value, "--check", before("existsSync", `(path) => {
+      if (path !== ${work} || globalThis.done) return;
+      globalThis.done = true;
+      fs.rmSync(${live}, { recursive: true });
+      fs.renameSync(${previous}, ${live});
+      fs.rmSync(${work}, { recursive: true });
+    }`));
+    assert.deepEqual([result.ready, result.reason], [false, "runtime_missing"], result.error);
+    assert.match(result.error, /was replaced during the check/);
+  });
+
   test("of two setups that both saw no runtime, the later one finds the other's and keeps it", async (t) => {
     const value = fixture(t, { runtime: false });
     const saw = join(value.parent, "saw");
@@ -584,8 +614,8 @@ describe("--install and --rebuild", { concurrency: 4 }, () => {
   }
 
   for (const [label, when, newOne] of [
-    ["the new runtime cannot be moved out of its place", `to.endsWith("/.runtime-setup/node_modules")`, "node_modules"],
-    ["the old runtime cannot be moved into its place", `from.endsWith("${aside}")`, ".runtime-setup/node_modules"],
+    ["the new runtime cannot be moved out of its place", toBuilt, /^node_modules$/],
+    ["the old runtime cannot be moved into its place", `from.endsWith("${aside}")`, /^\.runtime-setup\/[^/]+\/node_modules$/],
   ]) {
     for (const download of [broken, refused]) {
       test(`where ${label}, the result names both and how to restore the old one${download === refused ? ", and stays a refusal" : ""}`, async (t) => {
@@ -593,7 +623,10 @@ describe("--install and --rebuild", { concurrency: 4 }, () => {
         const result = await rebuild(value, before("renameSync", `(from, to) => { if (${when}) throw new Error("no move"); }`));
         assert.equal(result.reason, download === refused ? "sandbox_refused" : "install_failed");
         assert.ok(result.error.includes(download.launchError), result.error);
-        assert.ok(result.error.endsWith(`could not be moved back (no move). It lies in ${join(value.root, aside)}, and the new one in ${join(value.root, newOne)}.`), result.error);
+        const [, old, built] = /could not be moved back \(no move\)\. It lies in (\S+), and the new one in (\S+)\.$/.exec(result.error) ?? assert.fail(result.error);
+        assert.equal(old, join(value.root, aside));
+        assert.match(relative(value.root, built), newOne);
+        assert.equal(existsSync(built), true, "the new runtime lies elsewhere");
         assert.equal(existsSync(join(value.root, aside, "cliui/old.js")), true, "the old runtime is lost");
         if (download === refused) assertNoSetupAgain(result);
         await follow(result.note ?? result.next, value);
@@ -631,7 +664,7 @@ describe("--install and --rebuild", { concurrency: 4 }, () => {
       // The process of the check in place goes on after it has printed its result.
       const printed = join(value.parent, "printed");
       writeFileSync(join(value.root, "scripts/runtime_check.mjs"), `
-if (existsSync(join(workDirectory, "scripts")) && existsSync(live) && !existsSync(join(workDirectory, "node_modules"))) {
+if (existsSync(previousRuntime) === ${runtime} && existsSync(workDirectory) && existsSync(live)) {
   const print = console.log;
   console.log = (text) => { print(text); process.getBuiltinModule("node:fs").writeFileSync(${JSON.stringify(printed)}, ""); setInterval(() => {}, 1000); };
 }\n`, { flag: "a" });
@@ -739,7 +772,7 @@ if (existsSync(join(workDirectory, "scripts")) && existsSync(live) && !existsSyn
     ["before the directory names its process", {}, "writeFileSync", `(path) => path.endsWith("/.runtime-setup/pid")`],
     ["before the old runtime is moved aside", {}, "renameSync", `(from) => from.endsWith("${place}")`],
     ["between the two moves", {}, "renameSync", `(from, to) => to.endsWith("${place}")`],
-    ["before the new runtime, which failed, is moved out", broken, "renameSync", `(from, to) => to.endsWith("/.runtime-setup/node_modules")`],
+    ["before the new runtime, which failed, is moved out", broken, "renameSync", `(from, to) => ${toBuilt}`],
     ["before the old runtime goes back", broken, "renameSync", `(from, to) => from.endsWith("${aside}") && to.endsWith("${place}")`],
     ["after the old runtime went back", broken, "rmSync", '(path) => path.endsWith("/.runtime-setup")'],
     ["after the new runtime proved itself", {}, "renameSync", `(from, to) => from.endsWith("${aside}") && !to.endsWith("${place}")`, false],
@@ -758,15 +791,44 @@ if (existsSync(join(workDirectory, "scripts")) && existsSync(live) && !existsSyn
     });
   }
 
+  test("a new runtime that works stays when the computer lacked a library after the kill", async (t) => {
+    const value = fixture(t);
+    await startSetup(value, "--rebuild", before("renameSync", `(from, to) => { if (from.endsWith("${aside}") && !to.endsWith("${place}")) process.kill(process.pid, "SIGKILL"); }`)).done;
+    const chrome = (options) => writeFileSync(chromePath(value.root), chromeScript(options));
+    chrome(broken);
+    const { reason, next } = await check(value);
+    assert.equal(reason, "launch_failed");
+    await follow(next, value, () => chrome({}));
+    assert.equal((await check(value)).ready, true);
+    assert.equal(existsSync(join(value.root, oldFile)), false, "the old runtime is back");
+  });
+
   test("a kill while npm runs ends npm too, which writes nothing into the next setup, and has a way out", async (t) => {
     // It ignores stop signals and waits for the file "go", so nothing else ends it here.
     const value = await heldInstall(t, { mode: "--rebuild", npm: { stubborn: true } });
     value.holder.child.kill("SIGKILL");
     await until(() => !running(value.npm) && !running(value.npmChild), "npm and its child to end");
-    assert.equal(existsSync(join(value.root, ".runtime-setup/node_modules")), false, "npm wrote after the kill");
+    assert.equal(readdirSync(join(value.root, ".runtime-setup"), { recursive: true }).some((path) => path.endsWith("node_modules")), false, "npm wrote after the kill");
     const { pid } = value.holder.child;
     assert.ok((await check(value)).note.includes(`(made by process ${pid}; no process with that number runs on this computer now)`));
     await assertWayOut(value);
+  });
+
+  test("an npm that hangs when its setup is killed writes nothing into the next setup's runtime", async (t) => {
+    const late = "node_modules/cliui/late.js";
+    const value = await heldInstall(t, { mode: "--rebuild", npm: { stalled: true, changed: { [late]: "" } } });
+    value.holder.child.kill("SIGKILL");
+    await until(() => value.holder.child.signalCode, "the setup to end");
+    rmSync(join(value.root, ".runtime-setup"), { recursive: true });
+    value.setNpm({ hold: true });
+    const next = startSetup(value, "--rebuild");
+    await until(() => value.npmRuns().length === 2, "the next npm to start");
+    assert.equal(running(value.npm), true, "nothing is left to write");
+    value.go();
+    await until(() => !running(value.npm), "the first npm to end");
+    const { result } = await next.done;
+    assert.deepEqual([result.ready, result.reinstalled, value.leftovers()], [true, true, []], result.error ?? result.note);
+    assert.equal(existsSync(join(value.root, late)), false, "the runtime holds a file of the killed setup");
   });
 
   for (const [label, download, reason] of [["does not start", broken, "launch_failed"], ["works", {}, undefined]]) {

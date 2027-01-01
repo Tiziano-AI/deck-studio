@@ -61,8 +61,9 @@ node "/absolute/installed/package/skills/deck-studio/scripts/setup_runtime.mjs" 
 ```
 
 It changes nothing. It verifies the packages, starts the browser and makes a
-small test file of each kind in memory. `"ready": true` is all you need;
-otherwise `reason` says what is wrong and `next` what to do.
+small test file of each kind in memory. `"ready": true` without a `note` is all you
+need; otherwise `reason` says what is wrong and `next` what to do. The note tells of
+a setup that is running or [was cut off](#when-a-setup-was-cut-off).
 
 | `reason` | Meaning | Do |
 | --- | --- | --- |
@@ -96,10 +97,13 @@ other setup is dead. You can:
    let it finish. Until then it can still put the earlier runtime back, so a
    `"ready": true` from before its end doesn't count. The process number in the
    message is a hint, not proof: another program can have it by now.
-2. Otherwise run `--check`. If it says ready, delete `.runtime-setup`.
-3. If not, look for `.runtime-setup/previous_node_modules`. If it exists, delete
-   `node_modules`, if that is there, and move `previous_node_modules` to its place.
-   Then delete `.runtime-setup` and run setup again.
+2. Otherwise run `--check`. If it says ready, delete `.runtime-setup`. If it names
+   something that this computer lacks, such as a system library or a supported
+   Node.js, repeat the check once that is there, or on a computer that has it: the
+   runtime may be good.
+3. If it isn't ready, look for `.runtime-setup/previous_node_modules`. If it
+   exists, delete `node_modules`, if that is there, and move `previous_node_modules`
+   to its place. Then delete `.runtime-setup` and run setup again.
 
 The commands print the same steps with the real paths. After `sandbox_refused`,
 do everything but run setup again: the administrator comes first.
