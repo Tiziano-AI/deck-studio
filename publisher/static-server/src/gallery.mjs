@@ -38,8 +38,8 @@ function returnPath(value) {
   return value === '/' || value === '/collection' ? value : resourcePath(value) ?? '';
 }
 
-/** `visit`: the one this page was made for, so that it notices another. None for the answer to a form. */
-function shell({ site = {}, authenticated = false, visit, page, title, body }) {
+/** `visit`: the one this page was made for, so that it notices another, if that is known. `answer`: whether it answers a form. */
+function shell({ site = {}, authenticated = false, visit, answer = false, page, title, body }) {
   const name = typeof site.title === 'string' && site.title.trim() ? site.title.trim() : 'Decks';
   const branded = site.brand === 'smoothoperator';
   const titleText = `${title} · ${name}`;
@@ -53,7 +53,7 @@ function shell({ site = {}, authenticated = false, visit, page, title, body }) {
     ? `<form action="/logout" method="post" class="logout"><button class="nav-link" type="submit">Sign out</button></form>`
     : '';
   return `<!doctype html>
-<html lang="en" data-brand="${branded ? 'smoothoperator' : 'neutral'}"${visit === undefined ? '' : ` data-visit="${escapeHtml(visit)}"`}>
+<html lang="en" data-brand="${branded ? 'smoothoperator' : 'neutral'}"${visit === undefined ? '' : ` data-visit="${escapeHtml(visit)}"`}${answer ? ' data-answer' : ''}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -149,7 +149,7 @@ export function renderGallery({ decks = [], collection = null, authenticated = f
 }
 
 /** `refused`: the visitor's own key works, but not for this deck. */
-export function renderLogin({ authenticated = false, label = '', visit, site = {}, error = '', refused = false, returnTo = '' } = {}) {
+export function renderLogin({ authenticated = false, label = '', visit, answer, site = {}, error = '', refused = false, returnTo = '' } = {}) {
   const hasTarget = Boolean(resourcePath(returnTo));
   const title = hasTarget ? 'Open this deck.' : authenticated ? 'Change your key.' : 'Your collection.';
   const current = label || 'your collection';
@@ -173,5 +173,5 @@ export function renderLogin({ authenticated = false, label = '', visit, site = {
     <div class="art" aria-hidden="true"><div class="stack"><div class="sheet one"></div><div class="sheet two"></div><div class="sheet three"><span class="abstract">decks<span>.</span></span><span class="rule"></span></div></div></div>
   </section>`;
   // A screen reader starts with the title.
-  return shell({ site, authenticated, visit, page: 'login', title: `${error ? 'Error: ' : ''}${title.slice(0, -1)}`, body });
+  return shell({ site, authenticated, visit, answer, page: 'login', title: `${error ? 'Error: ' : ''}${title.slice(0, -1)}`, body });
 }

@@ -55,16 +55,36 @@ test('a page that comes back after a sign-out is told once, and not while Safari
   // A page made after a sign-out stays when that cookie runs out. A later sign-in or sign-out counts all the same.
   document.documentElement.dataset.visit = 'out';
   onSessionChange(visit => { told.push(`after ${visit}`); });
-  for (const cookie of ['decks_visit=out', '', 'decks_visit=out', '', 'decks_visit=another', '']) {
+  for (const cookie of ['decks_visit=out', '', 'decks_visit=out-2', '', 'decks_visit=another', '']) {
     document.cookie = cookie;
     comeBack();
     await pause(5);
   }
-  assert.deepEqual(told.filter(said => said.startsWith('after')), ['after out', 'after another']);
-  // The answer to a form names no visit: loading it again would send the form again.
-  delete document.documentElement.dataset.visit;
-  onSessionChange(() => { told.push('fifth'); });
+  assert.deepEqual(told.filter(said => said.startsWith('after')), ['after out-2', 'after another']);
+  // Somebody signs in and out before this tab gets to look: that is another sign-out than the one it was made after.
+  document.cookie = 'decks_visit=out-3';
+  document.documentElement.dataset.visit = 'out-3';
+  onSessionChange(visit => { told.push(`late ${visit}`); });
+  await pause(5);
+  for (const cookie of ['decks_visit=between', 'decks_visit=out-4']) {
+    document.cookie = cookie;
+    window.dispatchEvent(new Event('storage'));
+  }
+  await pause(5);
+  assert.deepEqual(told.filter(said => said.startsWith('late')), ['late out-4']);
+  // A page that can't act on a change yet is told again. Then it is settled.
+  document.cookie = 'decks_visit=out-4';
+  let busy = true;
+  onSessionChange(visit => { told.push(`busy ${visit}`); return busy ? false : undefined; });
+  for (const cookie of ['decks_visit=third', 'decks_visit=out-5', 'free', 'free']) {
+    if (cookie === 'free') busy = false; else document.cookie = cookie;
+    comeBack();
+    await pause(5);
+  }
+  const said = told.filter(text => text.startsWith('busy'));
+  assert.deepEqual([said.indexOf('busy out-5') > said.indexOf('busy third'), said.at(-1)], [true, 'busy out-5']);
+  const settled = told.length;
   comeBack();
   await pause(5);
-  assert.ok(!told.includes('fifth'));
+  assert.deepEqual(told.slice(settled).filter(text => text.startsWith('busy')), []);
 });

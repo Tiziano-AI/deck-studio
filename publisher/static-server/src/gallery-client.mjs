@@ -1,4 +1,4 @@
-import { announce, onSessionChange, visit } from './session.mjs';
+import { announce, onSessionChange, signedOut, visit } from './session.mjs';
 
 // Only display preferences live here. Access keys and sessions belong to the server.
 const root = document.documentElement;
@@ -70,7 +70,7 @@ async function submit(event) {
   const now = visit();
   const { location: path } = (answer.status === 200 && answer.ok === true && answer.data) || {};
   const next = typeof path === 'string' && path.startsWith('/') && new URL(location.origin + path);
-  if (form === keyForm ? !['', before, 'out'].includes(now) : now === 'out') {
+  if (form === keyForm ? now && now !== before && !signedOut(now) : signedOut(now)) {
     // The other windows close what they show even if the way on is lost from here.
     announce();
     if (key) forgetKey();
@@ -137,6 +137,8 @@ if (key) {
   reveal.addEventListener('click', () => showKey(key.type === 'password'));
   // A page that someone comes back to must not bring back a key, least of all a readable one.
   window.addEventListener('pagehide', forgetKey);
+  // Nor may one stay that was typed before this script came, if somebody signed in or out meanwhile.
+  if (visit() && (root.dataset.visit ?? visit()) !== visit()) forgetKey();
 }
 for (const control of document.querySelectorAll('[data-enhance]')) control.hidden = false;
 
@@ -150,17 +152,18 @@ if (file && performance.getEntriesByType('navigation')[0]?.type === 'navigate') 
 /** Load this page again as whoever is signed in now. */
 function showSession() {
   if (key) forgetKey(); // Now: if the connection is gone too, Safari may leave this page standing.
-  // To load the answer to a form again is to send the form again; such a page names no visit.
+  // To load the answer to a form again is to send the form again.
   // At a file's address, reloading would fetch the file and leave this page as it is.
-  if (root.dataset.visit === undefined || keyForm && /\.\w+$/.test(location.pathname)) {
+  if ('answer' in root.dataset || keyForm && /\.\w+$/.test(location.pathname)) {
     location.replace(`/login?return_to=${encodeURIComponent(keyForm?.elements.return_to.value ?? '')}${location.hash}`);
   } else location.reload();
 }
 const lookAgain = onSessionChange(now => {
+  // A key typed here goes at once. Nobody may find it after a sign-out, and after a sign-in the page has to say first
+  // that another key closes what is open.
+  if (now && key) forgetKey();
   if (asking) return false; // This page may be about to leave.
   // A session that ran out is nobody's doing: it takes no key somebody is typing and no message they have yet to read.
   if (!now && (key?.value || document.querySelector('[role="alert"]'))) return false;
-  // A key typed here goes too. Nobody may find it after a sign-out, and after a sign-in the page has to say first
-  // that another key closes what is open.
   showSession();
 });

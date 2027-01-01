@@ -36,13 +36,7 @@ function cookie(value, production, clear = false) {
   return [`${COOKIE_NAME}=${value}`, "Path=/", "HttpOnly", "SameSite=Lax", `Max-Age=${clear ? 0 : 43200}`, ...(production ? ["Secure"] : [])].join("; ");
 }
 
-/** The visit a page was made for. The answer to a form names none: to load that page again is to send the form again,
-    and with this site as its sender, whoever sent it first. */
-function visitOf(request) {
-  return ["GET", "HEAD"].includes(request.method) ? cookies(request).get("decks_visit") ?? "" : undefined;
-}
-
-/** Read by src/session.mjs: open tabs notice a sign-in or sign-out by a changed value. It grants nothing. */
+/** Read by src/session.mjs: open tabs notice a sign-in or sign-out by a changed value, so no two may share one. It grants nothing. */
 function visitCookie(value, production) {
   return [`decks_visit=${value}`, "Path=/", "SameSite=Lax", "Max-Age=43200", ...(production ? ["Secure"] : [])].join("; ");
 }
@@ -179,7 +173,7 @@ export function createGateway({ libraryRoot, policyPath, managementToken, origin
       // No request targets, credential bodies, SQL errors or raw secrets enter logs/results.
       if (readsPages(request)) {
         const [title, text] = PROBLEMS[status] ?? ["That didn't work.", "Go back and try again."];
-        let reader = { visit: visitOf(request), site: siteInfo };
+        let reader = { ...madeFor(request), site: siteInfo };
         try { policy.assertAvailable(); reader = readerOf(viewer(request)); } catch { /* Without a policy there is no session to show. */ }
         html(response, status, renderProblem({ ...reader, title, text })); return;
       }
@@ -198,16 +192,23 @@ export function createGateway({ libraryRoot, policyPath, managementToken, origin
   }
   function viewer(request) {
     const value = cookies(request).get(COOKIE_NAME);
-    return { value, session: policy.session(value), visit: visitOf(request) };
+    return { value, session: policy.session(value), ...madeFor(request) };
   }
   /** What keeps other sites from signing a visitor in or out: every browser names the page a form was sent from. */
-  function sameOrigin(request) {
-    if (request.headers.origin !== actualOrigin() || ![undefined, "same-origin"].includes(request.headers["sec-fetch-site"])) {
-      throw new GatewayError("forbidden", "A same-origin browser submission is required.", 403);
-    }
+  function isOurForm(request) {
+    return request.headers.origin === actualOrigin() && [undefined, "same-origin"].includes(request.headers["sec-fetch-site"]);
   }
-  function readerOf({ session, visit }) {
-    return { authenticated: Boolean(session), label: session?.label ?? "", visit, site: siteInfo };
+  function sameOrigin(request) {
+    if (!isOurForm(request)) throw new GatewayError("forbidden", "A same-origin browser submission is required.", 403);
+  }
+  /** The visit a page is made for, and whether it answers a form: to load such a page again is to send the form again,
+      and with this site as its sender, whoever sent it first. With another site's form no browser says which visit it is. */
+  function madeFor(request) {
+    const answer = !["GET", "HEAD"].includes(request.method);
+    return { answer, visit: answer && !isOurForm(request) ? undefined : cookies(request).get("decks_visit") ?? "" };
+  }
+  function readerOf({ session, visit, answer }) {
+    return { authenticated: Boolean(session), label: session?.label ?? "", visit, answer, site: siteInfo };
   }
   /** Sends a visitor on after a sign-in or sign-out: a page's own script gets the address, a plain form the page. */
   function sendOn(request, response, location, cookies) {
@@ -352,7 +353,7 @@ export function createGateway({ libraryRoot, policyPath, managementToken, origin
       if (request.method !== "POST") throw new GatewayError("method_not_allowed", "Logout requires POST.", 405);
       sameOrigin(request);
       policy.deleteSession(viewer(request).value);
-      sendOn(request, response, "/?signed_out", [cookie("", production, true), visitCookie("out", production)]); return;
+      sendOn(request, response, "/?signed_out", [cookie("", production, true), visitCookie(`out-${randomBytes(6).toString("hex")}`, production)]); return;
     }
     if (!["GET", "HEAD"].includes(request.method)) throw new GatewayError("method_not_allowed", "This route is read-only.", 405);
     if (pathname === "/favicon.ico") { response.writeHead(204); response.end(); return; }

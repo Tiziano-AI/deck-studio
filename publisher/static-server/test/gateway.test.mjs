@@ -284,11 +284,15 @@ test("only the gallery's own pages sign a visitor in or out, and a new key ends 
       const refused = await f.request(path, { method: "POST", cookie: session.cookie, headers: { ...content, ...from }, body });
       assert.equal(refused.status, 403, `${path} ${JSON.stringify(from)}`);
       assert.equal(refused.headers.get("set-cookie"), null);
-      // Its script would load the page again when another visit begins, and so send the form once more, from this site.
-      assert.doesNotMatch(refused.text, /data-visit/);
+      // Its script must know that loading this page again would send the form once more, from this site. Which visit it is
+      // stays open: a browser sends no cookies with another site's form.
+      assert.match(refused.text, /<html lang="en" data-brand="\w+" data-answer>/);
     }
   }
   assert.equal((await f.request("/collection", { cookie: session.cookie })).status, 200, "none of them touched the session");
+  const refused = await f.request("/login", { method: "POST", cookie: `${session.cookie}; decks_visit=here`, headers: { ...content, origin: f.base }, body: "key=wrong" });
+  assert.equal(refused.status, 401);
+  assert.match(refused.text, /<html lang="en" data-brand="\w+" data-visit="here" data-answer>/);
   // A form sends its origin only while the page may say where it is.
   assert.equal((await f.request("/login")).headers.get("referrer-policy"), "same-origin");
 
@@ -296,7 +300,7 @@ test("only the gallery's own pages sign a visitor in or out, and a new key ends 
   // Of two cookies with one name the first counts, as it does in the page. One without a value isn't ours.
   const twice = await f.request("/collection", { cookie: `decks_visit1; ${session.cookie}; decks_visit=here; ${switched.cookie}; decks_visit=above`, headers: { accept: "text/html" } });
   assert.deepEqual([twice.status, /data-visit="(\w*)"/.exec(twice.text)[1]], [401, "here"]);
-  const visit = result => /decks_visit=(\w+)/.exec(result.headers.get("set-cookie"))[1];
+  const visit = result => /decks_visit=([\w-]+)/.exec(result.headers.get("set-cookie"))[1];
   assert.notEqual(switched.cookie, session.cookie);
   assert.notEqual(visit(switched), visit(session), "which is how the other tabs notice");
   assert.equal((await f.request("/collection", { cookie: session.cookie })).status, 401);
@@ -305,10 +309,12 @@ test("only the gallery's own pages sign a visitor in or out, and a new key ends 
 
   assert.equal((await f.request("/logout", { cookie: switched.cookie })).status, 405);
   const logout = () => f.request("/logout", { method: "POST", cookie: switched.cookie, headers: { ...content, origin: f.base } });
-  for (const result of [await logout(), await logout()]) {
+  const outs = [await logout(), await logout()];
+  assert.notEqual(visit(outs[0]), visit(outs[1]), "a tab that missed what came between must see that something did");
+  for (const result of outs) {
     assert.equal(result.status, 303, "signing out twice is signing out");
     assert.equal(result.headers.get("location"), "/?signed_out");
-    assert.match(result.headers.get("set-cookie"), /^decks_session=;.*Max-Age=0, decks_visit=out;/);
+    assert.match(result.headers.get("set-cookie"), /^decks_session=;.*Max-Age=0, decks_visit=out-[0-9a-f]{12};/);
   }
   assert.equal((await f.request("/collection", { cookie: switched.cookie })).status, 401);
   assert.equal((await f.login(north.secret, { returnTo: "//evil.test" })).headers.get("location"), "/collection");
@@ -336,7 +342,7 @@ test("only the gallery's own pages sign a visitor in or out, and a new key ends 
   assert.match(JSON.parse(wrong.text).error.message, /^That key doesn't work\./);
   const left = await script("/logout", {}, cookie);
   assert.deepEqual([left.status, JSON.parse(left.text).data], [200, { location: "/?signed_out" }]);
-  assert.match(left.headers.get("set-cookie"), /^decks_session=;.*Max-Age=0, decks_visit=out;/);
+  assert.match(left.headers.get("set-cookie"), /^decks_session=;.*Max-Age=0, decks_visit=out-[0-9a-f]{12};/);
   assert.equal((await f.request("/collection", { cookie })).status, 401);
   assert.equal((await f.request("/api/v1/keys", { headers: { authorization: `Bearer ${f.managementToken}`, origin: f.base } })).status, 401);
 });

@@ -740,6 +740,99 @@ test("the key page follows its address and the other tabs, and says when nothing
   await enter(second, team.secret);
   await second.getByRole("heading", { name: "Team", exact: true }).waitFor();
 
+  // While a readable key is on its way from a signed-out page, somebody else signs in and out. Then the answer is lost.
+  await signOut.click();
+  await second.getByRole("status").getByText("You’re signed out").waitFor();
+  await second.goto(`${f.base}/login`);
+  await second.evaluate(() => { window.same = true; });
+  await second.route("**/login", async route => {
+    if (route.request().method() === "GET") { await route.continue(); return; }
+    for (const [path, body] of [["/login", `key=${team.secret}`], ["/logout", ""]]) {
+      await first.evaluate(([to, form]) => fetch(to, { method: "POST", headers: { accept: "application/json" }, body: new URLSearchParams(form) }), [path, body]);
+      await second.evaluate(() => { window.dispatchEvent(new Event("focus")); return new Promise(done => setTimeout(done, 100)); });
+      await typed.fill("another key"); // typed while the page waits
+    }
+    await route.abort();
+  });
+  await second.getByRole("button", { name: "Show key" }).click();
+  await enter(second, one.secret);
+  await second.waitForFunction(() => !window.same);
+  await typed.waitFor();
+  assert.deepEqual([await typed.inputValue(), await typed.getAttribute("type")], ["", "password"], "a key outlived a sign-out");
+  await second.unrouteAll();
+  // The same while nobody looks at this window: it only ever sees the cookie of the second sign-out.
+  await second.goto(`${f.base}/login`);
+  await second.evaluate(() => { window.same = true; });
+  await second.getByRole("button", { name: "Show key" }).click();
+  await typed.fill("half a key");
+  for (const [path, body] of [["/login", `key=${team.secret}`], ["/logout", ""]])
+    await first.evaluate(([to, form]) => fetch(to, { method: "POST", headers: { accept: "application/json" }, body: new URLSearchParams(form) }), [path, body]);
+  await second.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await second.waitForFunction(() => !window.same);
+  assert.deepEqual([await typed.inputValue(), await typed.getAttribute("type")], ["", "password"], "a key outlived a sign-out that nobody saw");
+  // And on the page that answers a form sent before the script was there. Loading that one again would send the form again.
+  await typed.fill("a wrong key");
+  await Promise.all([second.waitForResponse(response => response.request().method() === "POST"), second.evaluate(() => document.querySelector("#access-key").form.submit())]);
+  await second.getByRole("alert").getByText("That key doesn't work.").waitFor();
+  await second.evaluate(() => { window.same = true; });
+  await second.getByRole("button", { name: "Show key" }).click();
+  await typed.fill("half a key");
+  await second.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await second.waitForTimeout(200);
+  assert.deepEqual([await typed.inputValue(), await second.evaluate(() => window.same)], ["half a key", true], "nobody signed in or out");
+  const resent = [];
+  second.on("request", request => { if (request.method() === "POST") resent.push(request.url()); });
+  for (const [path, body] of [["/login", `key=${team.secret}`], ["/logout", ""]])
+    await first.evaluate(([to, form]) => fetch(to, { method: "POST", headers: { accept: "application/json" }, body: new URLSearchParams(form) }), [path, body]);
+  await second.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await second.waitForFunction(() => !window.same);
+  await typed.waitFor();
+  assert.deepEqual([await typed.inputValue(), await typed.getAttribute("type"), resent], ["", "password", []], "a key outlived a sign-out on the answer to a form");
+  // Nor one typed there before its script arrived, if the sign-out came first. A browser without room to note that it has
+  // loaded the page again doesn't, but the key goes all the same.
+  const full = await context.newPage();
+  await full.addInitScript(() => {
+    const { setItem } = Storage.prototype;
+    Storage.prototype.setItem = function (...item) {
+      if (this === sessionStorage) throw new DOMException("No room", "QuotaExceededError");
+      setItem.apply(this, item);
+    };
+  });
+  await full.goto(`${f.base}/login`);
+  for (const page of [second, full]) {
+    const field = page.getByLabel("Your access key", { exact: true }), sent = [];
+    page.on("request", request => { if (request.method() === "POST") sent.push(request.url()); });
+    await field.fill("a wrong key");
+    const script = Promise.withResolvers();
+    await page.route("**/ui/gallery-client.mjs", async route => { await script.promise; await route.continue(); });
+    await Promise.all([page.waitForResponse(response => response.request().method() === "POST"), page.evaluate(() => document.querySelector("#access-key").form.submit())]);
+    await page.getByRole("alert").getByText("That key doesn't work.").waitFor();
+    await field.fill("half a key");
+    for (const [path, body] of [["/login", `key=${team.secret}`], ["/logout", ""]])
+      await first.evaluate(([to, form]) => fetch(to, { method: "POST", headers: { accept: "application/json" }, body: new URLSearchParams(form) }), [path, body]);
+    script.resolve();
+    if (page === second) await page.getByRole("alert").waitFor({ state: "detached" });
+    await page.getByRole("button", { name: "Show key" }).waitFor();
+    assert.deepEqual([await field.inputValue(), sent.length], ["", 1], "a key outlived a sign-out that its page's script came too late for");
+    await page.unrouteAll();
+  }
+  await full.close();
+  // Nor one typed into a page that somebody stopped from leaving after the sign-in. It still waits to leave.
+  await second.goto(`${f.base}/login`);
+  await second.route("**/collection", route => route.abort("aborted"));
+  const cut = second.waitForEvent("requestfailed", request => request.url().endsWith("/collection"));
+  await enter(second, team.secret);
+  await cut;
+  await typed.fill("half a key");
+  await first.evaluate(() => fetch("/logout", { method: "POST", headers: { accept: "application/json" } }));
+  await second.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await second.waitForTimeout(200);
+  assert.deepEqual([second.url(), await typed.inputValue()], [`${f.base}/login`, ""], "a key outlived a sign-out on a page that waits to leave");
+  await second.unrouteAll();
+  await second.goto(`${f.base}/login`);
+  await enter(second, team.secret);
+  await second.getByRole("heading", { name: "Team", exact: true }).waitFor();
+
   // Something on the way answers for a deck: that says nothing about the key, and the window asks again.
   await currentSlide(first, 3);
   await first.route("**/decks/talk/r1/", route => route.request().method() === "HEAD"
