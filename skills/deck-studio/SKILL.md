@@ -68,6 +68,10 @@ step 4 read
 [deck-runtime.md](references/deck-runtime.md) and
 [check-and-export.md](references/check-and-export.md).
 
+"Build this", said of an example, be it a picture, a page or somebody's slides,
+means exactly this, its look and its layouts, with their content, and again only
+step 4 applies.
+
 1. Enter the subject's own world: the occasion, its stakes and the room, screen
    or printed page the deck serves; the objects, documents and instruments its
    people handle, with their colors, surfaces and lettering; their vocabulary
