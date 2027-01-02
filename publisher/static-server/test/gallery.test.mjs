@@ -91,7 +91,7 @@ test('the key page says which key is in use and why another is needed', () => {
   const refused = renderLogin({ returnTo: '/decks/a/r1/', authenticated: true, label, refused: true });
   const replaces = 'replaces the old one in every tab and closes any presentation it doesn’t open\\. A PDF that is already open stays open\\.';
   assert.match(refused, new RegExp(`The key you used opens Mill &lt;Road&gt;, but not this deck\\..* It ${replaces}.*Change key and open deck`, 's'));
-  assert.match(refused, /class="public-link" href="\/collection">Open Mill &lt;Road&gt; </);
+  assert.match(refused, /class="public-link" href="\/collection" data-signed-in>Open Mill &lt;Road&gt; </);
   assert.match(renderLogin({ authenticated: true, label }), new RegExp(`You’re in Mill &lt;Road&gt;\\. A new key ${replaces}.*Use this key`, 's'));
   assert.match(renderLogin({ returnTo: '/decks/a/r1/' }), /The person who shared this deck has the key\./);
 });

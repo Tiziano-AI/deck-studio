@@ -158,12 +158,21 @@ function showSession() {
     location.replace(`/login?return_to=${encodeURIComponent(keyForm?.elements.return_to.value ?? '')}${location.hash}`);
   } else location.reload();
 }
+/** Change the key page's words where they stand: what is typed while a page loads again is lost. */
+function sayItRanOut() {
+  const heading = document.getElementById('login-title');
+  const title = () => heading.innerText.trim().slice(0, -1);
+  const before = title();
+  for (const words of document.querySelectorAll('[data-signed-in]')) words.remove();
+  for (const words of document.querySelectorAll('[data-signed-out]')) words.hidden = false;
+  document.title = document.title.replace(before, title());
+}
 const lookAgain = onSessionChange(now => {
   // A key typed here goes at once. Nobody may find it after a sign-out, and after a sign-in the page has to say first
   // that another key closes what is open.
   if (now && key) forgetKey();
   if (asking) return false; // This page may be about to leave.
-  // A session that ran out is nobody's doing: it takes no key somebody is typing and no message they have yet to read.
-  if (!now && (key?.value || document.querySelector('[role="alert"]'))) return false;
-  showSession();
+  // A session that ran out is nobody's doing: it takes no message somebody has yet to read and no key they are typing.
+  if (!now && document.querySelector('[role="alert"]')) return false;
+  if (!now && key) sayItRanOut(); else showSession();
 });

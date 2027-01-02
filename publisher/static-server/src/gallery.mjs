@@ -50,7 +50,7 @@ function shell({ site = {}, authenticated = false, visit, answer = false, page, 
     ? '<a class="nav-link" href="/login">Change key</a>'
     : '<a class="access-link" href="/login">Enter access key</a>';
   const logout = authenticated
-    ? `<form action="/logout" method="post" class="logout"><button class="nav-link" type="submit">Sign out</button></form>`
+    ? `<form action="/logout" method="post" class="logout" data-signed-in><button class="nav-link" type="submit">Sign out</button></form>`
     : '';
   return `<!doctype html>
 <html lang="en" data-brand="${branded ? 'smoothoperator' : 'neutral'}"${visit === undefined ? '' : ` data-visit="${escapeHtml(visit)}"`}${answer ? ' data-answer' : ''}>
@@ -67,7 +67,7 @@ function shell({ site = {}, authenticated = false, visit, answer = false, page, 
   <header class="header">
     <a class="identity" href="/" aria-label="${escapeHtml(name)} home"><span class="word">${escapeHtml(name.toLowerCase())}<span class="brand-dot" aria-hidden="true">.</span></span>${branded ? '<span class="by">BY SMOOTHOPERATOR</span>' : ''}</a>
     <div class="head-actions">
-      ${navigation ? `<nav aria-label="Collections" class="collection-nav">${navigation}</nav>` : ''}
+      ${navigation ? `<nav aria-label="Collections" class="collection-nav" data-signed-in>${navigation}</nav>` : ''}
       <div class="access-actions">${access}${logout}</div>
       <div class="theme" role="group" aria-label="Color theme" data-enhance hidden>
         <button class="icon-button" type="button" aria-label="Light theme" aria-pressed="false" data-theme-choice="light">${icon('sun')}</button>
@@ -105,9 +105,9 @@ function deckCard(deck, index, keyed) {
 }
 
 /** Names the collection, so that whoever holds two keys sees which one is in use. */
-function homeLink(className, { authenticated, label }) {
-  return authenticated ? `<a class="${className}" href="/collection">Open ${escapeHtml(label || 'your collection')} <span aria-hidden="true">→</span></a>`
-    : `<a class="${className}" href="/">Back to the public gallery <span aria-hidden="true">→</span></a>`;
+function homeLink(className, { authenticated, label }, attributes = '') {
+  return authenticated ? `<a class="${className}" href="/collection"${attributes}>Open ${escapeHtml(label || 'your collection')} <span aria-hidden="true">→</span></a>`
+    : `<a class="${className}" href="/"${attributes}>Back to the public gallery <span aria-hidden="true">→</span></a>`;
 }
 
 /** A page for whoever followed a link that can't be shown. */
@@ -148,27 +148,30 @@ export function renderGallery({ decks = [], collection = null, authenticated = f
   return shell({ site, authenticated, visit, page: keyed ? 'collection' : 'public', title, body });
 }
 
-/** `refused`: the visitor's own key works, but not for this deck. */
+/** `refused`: the visitor's own key works, but not for this deck. For a visitor who is signed in, the page also holds the
+    words it needs once the session has run out: loading it again then would lose what is being typed. */
 export function renderLogin({ authenticated = false, label = '', visit, answer, site = {}, error = '', refused = false, returnTo = '' } = {}) {
   const hasTarget = Boolean(resourcePath(returnTo));
+  const now = (signedIn, signedOut) => !authenticated ? signedOut : signedIn === signedOut ? signedIn
+    : `<span data-signed-in>${signedIn}</span><span data-signed-out hidden>${signedOut}</span>`;
   const title = hasTarget ? 'Open this deck.' : authenticated ? 'Change your key.' : 'Your collection.';
   const current = label || 'your collection';
   const replaces = 'replaces the old one in every tab and closes any presentation it doesn’t open. A PDF that is already open stays open.';
-  const note = refused ? `The key you used opens ${current}, but not this deck. Enter the key that came with it. It ${replaces}`
-    : authenticated ? `You’re in ${current}. A new key ${replaces}`
-    : hasTarget ? 'The person who shared this deck has the key.' : '';
+  const note = escapeHtml(refused ? `The key you used opens ${current}, but not this deck. Enter the key that came with it. It ${replaces}`
+    : authenticated ? `You’re in ${current}. A new key ${replaces}` : '');
+  const hint = hasTarget ? 'The person who shared this deck has the key.' : '';
   const body = `<section class="login" aria-labelledby="login-title">
     <div class="entry">
-      <h1 id="login-title">${title}</h1>
-      ${note ? `<p class="key-note" id="key-note">${escapeHtml(note)}</p>` : ''}
+      <h1 id="login-title">${now(title, hasTarget ? title : 'Your collection.')}</h1>
+      ${hint ? `<p class="key-note" id="key-note">${now(note, hint)}</p>` : note && `<p class="key-note" id="key-note" data-signed-in>${note}</p>`}
       <form action="/login" method="post" class="key-form">
         <input type="hidden" name="return_to" value="${escapeHtml(returnPath(returnTo))}">
         <label class="key-label" for="access-key">Your access key</label>
         <div class="keybox"><input id="access-key" name="key" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" required maxlength="256" aria-describedby="key-error key-note"${error ? ' aria-invalid="true" autofocus' : ''}><button class="reveal icon-button" type="button" aria-label="Show key" aria-controls="access-key" aria-pressed="false" data-reveal-key data-enhance hidden>${icon('eye')}</button></div>
         ${error ? `<p class="error" id="key-error" role="alert">${escapeHtml(error)}</p>` : ''}
-        <button class="button primary" type="submit">${authenticated ? hasTarget ? 'Change key and open deck' : 'Use this key' : hasTarget ? 'Open deck' : 'Open your collection'} ${icon('arrow')}</button>
+        <button class="button primary" type="submit">${now(hasTarget ? 'Change key and open deck' : 'Use this key', hasTarget ? 'Open deck' : 'Open your collection')} ${icon('arrow')}</button>
       </form>
-      ${homeLink('public-link', { authenticated, label })}
+      ${authenticated ? homeLink('public-link', { authenticated, label }, ' data-signed-in') : ''}${homeLink('public-link', {}, authenticated ? ' data-signed-out hidden' : '')}
     </div>
     <div class="art" aria-hidden="true"><div class="stack"><div class="sheet one"></div><div class="sheet two"></div><div class="sheet three"><span class="abstract">decks<span>.</span></span><span class="rule"></span></div></div></div>
   </section>`;

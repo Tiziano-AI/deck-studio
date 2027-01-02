@@ -687,19 +687,29 @@ test("the key page follows its address and the other tabs, and says when nothing
   await second.unrouteAll();
   await enter(second, team.secret);
   await second.getByRole("heading", { name: "Team", exact: true }).waitFor();
-  // Neither has anybody who is still typing. Without a key the page shows how things stand.
-  await second.goto(`${f.base}/login`);
+  // Neither has anybody who is still typing. The page shows how things stand without loading again, so that nothing typed
+  // meanwhile is lost, and then reads like one that was asked for without a session.
   const typed = second.getByLabel("Your access key", { exact: true });
-  await typed.fill("half a key");
-  await context.clearCookies({ name: "decks_visit" });
-  await second.evaluate(() => { window.same = true; window.dispatchEvent(new Event("focus")); });
-  await second.waitForTimeout(200);
-  assert.deepEqual([await typed.inputValue(), await second.evaluate(() => window.same)], ["half a key", true]);
-  await typed.fill("");
-  await second.evaluate(() => window.dispatchEvent(new Event("focus")));
-  await second.waitForFunction(() => !window.same);
-  await enter(second, team.secret);
-  await second.getByRole("heading", { name: "Team", exact: true }).waitFor();
+  const reads = () => second.evaluate(() => [document.title, document.body.innerText, ...[...document.querySelectorAll("a[href]")].map(link => link.hidden ? "" : link.href).filter(Boolean)]);
+  await selected(f, "private");
+  for (const path of ["/login", "/decks/private/r1/", "/login?return_to=%2Fdecks%2Fprivate%2Fr1%2F"]) for (const begun of ["", "half a "]) {
+    await second.goto(`${f.base}${path}`);
+    const signedIn = await reads();
+    await typed.pressSequentially(begun);
+    await second.evaluate(() => { window.same = true; });
+    await context.clearCookies();
+    await second.evaluate(() => { for (const type of ["pageshow", "focus"]) window.dispatchEvent(new Event(type)); });
+    await typed.pressSequentially("key");
+    await second.waitForFunction(() => !document.querySelector("[data-signed-in]"));
+    const ranOut = await reads();
+    assert.notDeepEqual(ranOut, signedIn);
+    assert.deepEqual([await typed.inputValue(), await second.evaluate(() => window.same)], [`${begun}key`, true], path);
+    await second.goto(`${f.base}${path}`);
+    assert.deepEqual(ranOut, await reads(), path);
+    await second.goto(`${f.base}/login`);
+    await enter(second, team.secret);
+    await second.getByRole("heading", { name: "Team", exact: true }).waitFor();
+  }
   // A key page made after a sign-out stays as it is, with a key or without, for as long as nobody signs in or out.
   await signOut.click();
   await second.getByRole("status").getByText("You’re signed out").waitFor();
