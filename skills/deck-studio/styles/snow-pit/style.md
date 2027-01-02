@@ -11,7 +11,7 @@ Somebody digs into the winter and reads it, layer by layer. The snow stands agai
 2. **Two places.** Inside the pit the snow is deep blue and the words are white (`wall`, `slope`, a shaded `field`). In the open it is pale and the words are night blue `#071a3d` (`stack`, `stakes`, `profile`, `field`). Alternate them. A `field` with `shadow` bridges the two; `evening.jpg` closes in the open.
 3. **Weight is hardness.** Commissioner Block for headlines and big numbers; Commissioner Thin only for the weak thing: `<i class="thin">March</i>`. One thin word per headline. Text in Commissioner Text. The files hold Latin letters for all of Europe; for Greek or Cyrillic see `source/fonts.py`.
 4. **Orange `#ff5a26` and red `#e23a1c` come from outside:** a hand, a tool, a mark on a stake. Never for "bad". Don't use the green, yellow, orange, red and black of avalanche warnings as a scale.
-5. **Sizes:** headline 84 to 132 px, two lines (three on the last slide), one number up to 250, text 34 to 38, words on a drawing 30 or more, table 28 and never less. Margins 84 left, 60 right.
+5. **Sizes:** headline 84 to 132 px, two lines (three on the last slide), one number up to 250, text 34 to 38, words on a drawing 30, a table 28 and its sentences 33. Margins 84 left, 60 right.
 6. **Everything to scale.** Depth is an amount, width or hardness is a share. Say on the slide what a height means.
 7. **Quiet ground under words.** In a `wall`, put them in a layer at least 100 px high with hardness 0.8 or more. On a `field`, use `calm` 0.6.
 

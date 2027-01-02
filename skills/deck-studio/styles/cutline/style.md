@@ -44,7 +44,7 @@ Give each cost one name, clear on first reading, and keep it through to the vote
 ## Ink and lettering
 
 - On a 1920 × 1080 stage, allow 72 px at the sides for words and run the data to the edge. Align the heading to the evidence. Keep the small page number in the lower right.
-- Barlow SemiBold, 75–124 px, tight mixed case for statements. Barlow Regular, 36–45 px for reading. Barlow Condensed Medium for amounts and dates, up to 292 px. Keep labels at least 28 px.
+- Barlow SemiBold, 75–124 px, tight mixed case for statements. Barlow Regular, 36–45 px for reading. Barlow Condensed Medium for amounts and dates, up to 292 px.
 - Use `--paper` (#DCE7FA) for the page, `--ink` (#171D2D) for type and amounts, `--rule` (#9DAAC0) for subordinate divisions. Reverse paper and ink on a dense plot.
 - `--flare` (#FF5939) marks the exception or decision, **not** negative numbers. Put ink on it or it on ink. Give it the whole field only for the vote. Switch tick colour as the ground changes.
 - For a company blue, use its darkest shade as ink and keep a warm exception. If blue must be the exception, change the page to a warm neutral and the ink to charcoal. Test both reversals. Use open, embeddable house type; check the widest loss before replacing the narrow figures.

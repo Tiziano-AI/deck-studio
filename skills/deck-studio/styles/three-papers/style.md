@@ -15,7 +15,7 @@ One ink on three papers. White paper carries what was measured, blue what is rec
 
 ## Type
 - Brygada 1918 only: Regular for nearly everything, Bold for paragraph numbers, table totals and the one column that matters, Italic for table headings. No capitals for emphasis, no letterspaced labels.
-- Headlines are statements or questions in sentence case with no full stop, 72 to 176 px, tracking -0.022em to -0.032em, line height just above the size (descenders meet ascenders: look). Text 38/46, tables 37 with `tabular-nums`, labels on a figure 34 to 58, nothing under 30.
+- Headlines are statements or questions in sentence case with no full stop, 72 to 176 px, tracking -0.022em to -0.032em, line height just above the size (descenders meet ascenders: look). Text 38/46, tables 37 with `tabular-nums`, labels on a figure 34 to 58.
 - Every paragraph has a number and the numbers run once through the deck, so people can say "at 14". Hang the number to the left. Keep them few and under about 20 words: if a label on the figure can say it, it is a label, not a note. Figure notes, labels and resolutions (a, b, c) are outside the count. Renumber last.
 
 ## Tone is line

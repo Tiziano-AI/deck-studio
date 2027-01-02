@@ -20,11 +20,11 @@ Copy the package's `runtime/` folder beside the deck, then write `deck.html`:
 <style>
 @font-face { font-family: "Deck Text"; src: url("fonts/deck-text.ttf"); }
 :root { --stage-bg: black; --slide-bg: white; --slide-fg: black; }
-.slide { padding: 96px 120px; font: 32px/1.4 "Deck Text", sans-serif; }
-h1, h2 { margin: 0; font-size: 72px; line-height: 1.05; }
+.slide { padding: 96px 120px; font: 44px/1.3 "Deck Text", sans-serif; }
+h1, h2 { margin: 0; font-size: 88px; line-height: 1.05; }
 </style>
 </head>
-<body data-web-slides-studio>
+<body data-web-slides-studio data-viewing-distance="4">
 <div class="deck-viewport">
   <main class="deck-stage" aria-live="polite">
     <section class="slide active" data-title="Opening">
@@ -40,8 +40,10 @@ h1, h2 { margin: 0; font-size: 72px; line-height: 1.05; }
 </html>
 ```
 
-The colors, sizes and typeface are placeholders: your direction decides them, and
-[the room](composition.md#density-and-type-size) the smallest sizes.
+The colors, sizes and typeface are placeholders: your direction decides them.
+`data-viewing-distance` says how many picture heights away the farthest reader is,
+here in a meeting room, and decides
+[how large text must be](composition.md#density-and-type-size).
 The script comes after the stage, because it looks for the slides as soon as it
 runs. `--stage-bg` colors the area around the slide, `--slide-bg` and
 `--slide-fg` the slide itself.

@@ -10,9 +10,10 @@ Each style is a folder in `styles/`: a finished deck of eight slides, a guide,
 its fonts and its pictures. Find the job your deck has to do, then read the
 entries under it with your hardest slide in mind. If none fits, build your own.
 Most hold eight to twelve values on a slide; for routine figures take `cutline`,
-and none is a dashboard of many series. Their smallest text, mostly 28 to 32 px,
-suits a desk or a meeting room: for a hall,
-[enlarge it](composition.md#density-and-type-size) and put less on a slide. Most
+and none is a dashboard of many series. All are drawn for one reader at a laptop,
+only `breath` for a meeting room. For people farther away
+[their text has to grow](composition.md#density-and-type-size) and a slide holds
+less: in a hall about a quarter of the words. Most
 would be cruel beside illness, job cuts or grief: an entry that can carry hard
 news says so.
 
@@ -192,7 +193,8 @@ render doesn't show it: the page title and language, slide titles, speaker
 notes, `alt` and `aria-label` texts, and the numbers in a script.
 
 Rebuild your hardest slide in it first and render it. Keep the style's rules
-rather than its layouts: your material decides which slides exist. Then look at
+rather than its layouts: your material decides which slides exist, and your
+distance how large the words are, whatever its guide says in pixels. Then look at
 what the colors say to somebody who hasn't read the guide. If the harmless part
 shouts and the trouble stays quiet, change the coloring, not the evidence. Adapt
 or leave a rule when the evidence needs it, and never bend evidence, drop a

@@ -17,7 +17,7 @@ When time runs out, show exactly which track has to move and the space waiting f
 - Ink `#190f18` draws and prints. Pink `#fa94bf` carries the jacket and first set. Paper `#fff9e8` carries a voice or second set; reverse it on ink for night.
 - Lime `#def54a` marks a decision, limit or credit. On vinyl, tint the whole moving band hot pink and name it in lime.
 - Shrikhand 104–132 px, −.045 em tracking, .94 leading. On the cover try 300 px tipped back 5°. Check swashes by eye.
-- Space Grotesk 40–48 px, keys 28 px minimum, figures tabular and right-aligned. Leave 75–90 px outside and each side of a fold.
+- Space Grotesk 40–48 px, keys 28 px, figures tabular and right-aligned. Leave 75–90 px outside and each side of a fold.
 - Keep words in HTML. Steer reflections away from type. Reserve Caveat for signatures and a short dedication: rotate each word tangent to the smooth wax, adjusting angles to fit.
 
 ## Choose a piece

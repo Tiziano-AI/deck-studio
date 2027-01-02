@@ -13,7 +13,7 @@ A tartan is nothing but a list of thread counts, so any whole can become a cloth
 ## Colour, type, space
 - A dye (`--gold --red --green --navy`) is one kind of thing for the whole deck. Name the four you need, or pass any hex. Keep one light, one hot, two deep, and check they differ in lightness as well as hue.
 - Grounds are never dyes: heather for pictures, moor for a chart that should glow, pale for diagrams, undyed wool once, for the table. For another client change the family (grey-green ground with teal, orange, plum and blue suits a bank) by setting `--heather` on the slide. Set `--nap:.42` on light grounds or they look like plaster.
-- Bevan for headlines, numbers and sewn labels, 56 px and up, tracking near zero because its serifs should almost touch. Zilla Slab 500 and 700 for the rest, never under 28 px; `"lnum","tnum"` in tables. Rockwell is a CSS fallback. For PowerPoint check `fonts.notEmbedded` in the export report and look for substitutions in the proof.
+- Bevan for headlines, numbers and sewn labels, 56 px and up, tracking near zero because its serifs should almost touch. Zilla Slab 500 and 700 for the rest: 37 px to read, because its small letters are low, and 28 for labels; `"lnum","tnum"` in tables. Rockwell is a CSS fallback. For PowerPoint check `fonts.notEmbedded` in the export report and look for substitutions in the proof.
 - Edges at 72 px. Cloth bleeds off the slide; words never do. Let the ground be empty.
 - Words stand on plain ground, right under their own tassels, or on a sewn label (`.tab`). Labels are for a name, a year or one sentence. Don't put a table or a paragraph on one.
 

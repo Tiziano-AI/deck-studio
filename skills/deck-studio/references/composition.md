@@ -33,23 +33,28 @@ implication when the reader would not draw it. High density can be excellent if
 the hierarchy and reading order stay clear; a sparse slide fails a costly
 decision when the evidence is missing.
 
-Size text for whoever sits farthest away. On the 1920×1080 stage that takes
-about:
+One number decides how large text must be: how many picture heights away the
+farthest reader is. Settle it before you build and write it in the page, as
+`data-viewing-distance` on `<body>`. If nobody has told you, assume it and say so
+when you hand over.
 
-| Where it is read | What people must read | The smallest label |
-| --- | --- | --- |
-| A hall, the last row six picture heights away | 64 px | 42 px |
-| A meeting room, the last seat four picture heights away | 44 px | 28 px |
-| A desk, or a window shared in a call | 24 px | 24 px |
+| The farthest reader | Picture heights | What people must read | The smallest label |
+| --- | --- | --- | --- |
+| In the last row of a hall | 6 | 64 px | 42 px |
+| In the last seat of a meeting room, or in a call, where the slide is a window on a laptop | 4 | 44 px | 28 px |
+| Alone at a laptop, the slide filling the screen | 3 | 32 px | 21 px |
 
-A label is a few words, such as the names along a chart's axis. A sentence is
-never one, however small its job. Only a source line that nobody needs from their
-seat may be smaller. For another room, count 11 px and 7 px for every picture
-height. These are estimates for ordinary faces; one with small lowercase needs
-more. If nobody has told you the room, assume one and name it when you hand over.
-The check warns under 24 px and fails under 16, whatever the room; passing it
-doesn't make text comfortable. Use few type sizes, stable alignment and
-consistent spacing, so the reader can tell argument from detail.
+For another distance count 11 px and 7 px for every picture height. A label is a
+few words that name something, such as the places along a chart's axis. A
+sentence is never one, however small its job, nor is a figure or condition the
+decision rests on. Only a source line that nobody needs from their seat may be
+smaller. The pixels suit ordinary faces. What counts is the letters: the check
+measures those of your face and names every text too small for the distance the
+page states.
+
+This comes before any size given elsewhere, a ready-made style's included: those
+are drawn for a laptop. Use few type sizes, stable alignment and consistent
+spacing, so the reader can tell argument from detail.
 
 If content does not fit, first remove redundancy, redistribute emphasis or split
 a compound slide without losing its sequence. Shrinking everything disguises a

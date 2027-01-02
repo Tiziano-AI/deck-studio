@@ -2,7 +2,7 @@
 
 A Dutch bulb field seen from straight above: every strip of colour is as long or as deep as the thing it stands for, and the words stand where the flowers have been cut. The higher you fly the flatter the colour gets, so one field can be a picture, a chart or a table.
 
-**Wonderful for** anything divided, grown, kept or given up: budgets, land, seasons, programmes, a choice of what to stop so the rest gets stronger. It is cheerful and exact at once, and reads from the back of a hall.
+**Wonderful for** anything divided, grown, kept or given up: budgets, land, seasons, programmes, a choice of what to stop so the rest gets stronger. It is cheerful and exact at once.
 **Wrong for** bereavement, deaths, redundancies. Never let a cut flower stand for a person: "cut the heads off" beside a staffing figure sounds like layoffs. Count hours, visits or euros instead.
 
 ## Rules
@@ -12,7 +12,7 @@ A Dutch bulb field seen from straight above: every strip of colour is as long or
 - **Words need quiet ground.** Text goes on soil, sand, water, a white petal or a flat colour. Only a title over 150 px may stand on cut green. Never on open flowers, never on a box laid over them: clear the bed instead.
 - **Colour is state first, name second.** In bloom = running, on show. Cut green = stopped above ground, still working below, or not begun. Copper bulbs on sand = what you harvest. Hollows in the sand = what you never got. Bare soil = nothing there. Flower colours only tell neighbours apart; the same thing keeps its colour through the deck.
 - **Ink.** `#24150e` on yellow, orange, pink, white, sand and petal; white on red, magenta, night, `--cut` green, soil and water. All colours are at the top of `deck.html`.
-- **Type** is Sansita: ExtraBold for titles, names and totals, Regular for the rest. Titles 72 to 200 px, a full sentence with its full stop, no small heading above it. Text 32 to 34 px, table headings 28 px, nothing smaller. No capitals for emphasis, no italics.
+- **Type** is Sansita: ExtraBold for titles, names and totals, Regular for the rest. Titles 72 to 200 px, a full sentence with its full stop, no small heading above it. Text 32 to 34 px, table headings 28 px. No capitals for emphasis, no italics.
 - **Space.** Beds run off the edge of the slide; words keep 56 to 96 px from it. Two or three big areas per slide, soil gaps of 12 px or more between beds. Labels always in one order, number then name.
 - **Rhythm.** Let the ground change from slide to slide: field, sand, petal, water, flat colour. Two slides on the same ground in a row only when the second transforms the first.
 
@@ -27,7 +27,7 @@ Crops: `red orange yellow pink magenta white night`, `cut`, `bulbs`, `prints` (h
 
 ## Slides that aren't here
 - **Share of a whole:** one bed per item, all the same length; bloom up to the value, `cut` for the rest.
-- **Big blocks:** flat colour fields side by side on `--soil`, width to scale, number and name in the top left corner. Shrink all numbers until they fit the narrowest.
+- **Big blocks:** flat colour fields side by side on `--soil`, width to scale, number and name in the top left corner. All numbers share one size; where a field is too narrow for it, put its number beside the field.
 - **One quantity over time:** a bed with `data-shape`; compute the path from the data. Dates on the soil below.
 - **Several lines:** sand, up to four 8 px SVG lines like string between pegs, a peg at each value, thin lines for 0 and the maximum. Name each at its right end in dark ink; keep names 40 px apart.
 - **Counting:** `data-bare data-count` at size 60 to 70 on sand, one flower per unit, up to about 40. Beyond that use length.

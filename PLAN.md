@@ -50,6 +50,7 @@ The gallery runs on Node 26 only.
 
 ## Waiting for others
 
-- **Playwright** 1.66.1 carries a package with a published, low-severity advisory
-  that Deck Studio doesn't reach ([how to check](AGENTS.md#refresh-what-is-pinned)). Take the
-  next stable release that carries hono 4.13.26 or later.
+- **Playwright** 1.66.1, the latest stable, carries packages with published
+  advisories: hono, minimatch and, with four of high severity, ws
+  ([how to check](AGENTS.md#refresh-what-is-pinned)). Deck Studio's tools talk only to the browser
+  they start themselves. Take the next stable release that carries repaired ones.

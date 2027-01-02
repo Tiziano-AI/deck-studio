@@ -33,18 +33,21 @@ what, on which slide.
 | `stage_not_fitted`, `viewport_scrollbars`, `capture_slide_state_mismatch` | The deck's own CSS or script changes the stage or which slide shows. |
 | `source_changed_during_rendering`, `empty_screenshot` | Save, then render again. |
 
-Its `warnings` don't fail the check: type under 24 px, text that overlaps or is
-covered, letters a font lacks (every computer draws them in another one), letters
+Its `warnings` don't fail the check: text too small for the
+[distance the page states](composition.md#density-and-type-size), one line for
+each size, with the size this face would need; text that overlaps or is covered, letters a font lacks (every computer draws them in another one), letters
 that no font here has (a box stands in the pictures and the PDF: bring a font that
 has them), slides with more than 180 words or 1,200 characters, and fonts that
 nothing uses. Look at each one and decide: repair it, or know why it is right for
-this audience.
+this audience. Small text is right only where nobody has to read it from their
+seat; stating a shorter distance than the real one hides it from you, not from
+them.
 
 ## Look
 
 The report can't tell whether a slide is good, and it only judges what the
-browser can measure for certain. It does not judge contrast, how large text
-scaled by a CSS transform appears, whether rotated text runs out of its box or
+browser can measure for certain. It takes up to six words for a label, so it
+misses a sentence split over several boxes. It does not judge contrast, whether rotated text runs out of its box or
 something half transparent hides it, list markers, text made by `::before` and
 `::after`, or what is inside an image or a canvas. Those are yours to see.
 

@@ -7,7 +7,7 @@
 
 ## Rules
 - **Whole mouth once.** It opens the deck. After that move closer: one tooth, two that meet, a gap, a card. A mouth is never decoration: at the close the teeth hold the card.
-- **Type.** Young Serif for headlines (90–152 px, one line, a plain sentence with a full stop) and for the names of things (46–84 px). Radio Canada Big for text (30–38 px, never under 28) and every **printed** price. Mynerve only for handwritten entries on the appointment card, including their prices. Use the font files here: this Young Serif has been changed so that 1 doesn't read as I.
+- **Type.** Young Serif for headlines (90–152 px, one line, a plain sentence with a full stop) and for the names of things (46–84 px). Radio Canada Big for text (31–38 px) and every **printed** price. Mynerve only for handwritten entries on the appointment card, including their prices. Use the font files here: this Young Serif has been changed so that 1 doesn't read as I.
 - **Colour has a job.** Red `#d3101f`: work to do. Blue `#1f4fae`: done, or handwriting. Dark red `#8f0c26`: treatment words on gum, where bright red can't be read. Gum `#e4938a`, mouth `#360a13`, root `#f2dcae`, enamel `#fbfaf6`, card green `#bdd8cf` (once). Text is mouth-dark on gum, root and enamel; enamel or blush `#f3c3ba` on the mouth. No other colours.
 - **Space.** 80 px at the sides. Teeth, gum and roots may run off the slide; words never do. The gum line does a job every time: it's the chart's curve, the table's sum line, the floor under a conclusion.
 - **Evidence.** Depth is the number: 1 unit is 1 mm on a real tooth, from zero at the neck. To 3 pale, 4 and 5 darker, 6 and over darkest. In charts the gum starts at zero. Print the figure on the tooth as well.

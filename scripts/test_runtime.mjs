@@ -23,7 +23,7 @@ const css = await readFile(join(producer, "runtime/deck-stage.css"), "utf8");
 const js = await readFile(join(producer, "runtime/deck-stage.js"), "utf8");
 const execute = promisify(execFile);
 
-async function files(t, { extra = "", script = "", local = false, count = 8, assets = {}, title = "Runtime fixture", slides } = {}) {
+async function files(t, { extra = "", script = "", local = false, count = 8, assets = {}, title = "Runtime fixture", distance, slides } = {}) {
   const root = await mkdtemp(join(tmpdir(), "decks-runtime-"));
   t.after(() => rm(root, { recursive: true, force: true }));
   if (local) {
@@ -38,7 +38,7 @@ async function files(t, { extra = "", script = "", local = false, count = 8, ass
       <a href="#slide-3">Jump to three</a><button style="font:inherit" onclick="window.buttonHits=(window.buttonHits||0)+1">Native button</button>
       <div contenteditable="true">Edit here</div>${index === 0 ? extra : ""}`);
   const html = `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><link rel="icon" href="data:,">${local ? '<link rel="stylesheet" href="runtime.css">' : `<style>${css}</style>`}</head>
-    <body data-web-slides-studio><div class="deck-viewport"><main class="deck-stage">
+    <body data-web-slides-studio${distance === undefined ? "" : ` data-viewing-distance="${distance}"`}><div class="deck-viewport"><main class="deck-stage">
     ${content.map((body, index) => `<section class="slide" style="background:rgb(${220-index*15},230,240)">${body}</section>`).join("")}
     </main></div>${local ? '<script src="runtime.js"></script>' : `<script>${js}</script>`}<script>${script}</script></body></html>`;
   await writeFile(join(root, "deck.html"), html);
@@ -437,8 +437,8 @@ test("one capture contract binds QA and PDF; caught fetch invalidates both witho
 
 const srOnly = "position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0";
 
-async function renderQa(t, slides, assets = {}) {
-  const root = await files(t, { local: true, slides, assets });
+async function renderQa(t, slides, assets = {}, distance) {
+  const root = await files(t, { local: true, slides, assets, distance });
   const proof = join(root, "proof");
   const { code = 0, stdout } = await execute(process.execPath, [join(producer, "scripts/render_qa.mjs"), join(root, "deck.html"), "--out", proof]).catch(error => error);
   const report = JSON.parse(await readFile(join(proof, "report.json"), "utf8"));
@@ -479,11 +479,10 @@ test("QA's warnings name what covers a text, which letters a font lacks and whic
     `<style>${[["Shown", ""], ["Shown", ";font-weight:900"], ["Shown", ";unicode-range:U+400-4FF"], ["Forgotten", ""]].map(([family, more]) => `@font-face{font-family:${family};src:url(face.ttf)${more}}`).join("")}</style>
       <p style="font:40px Shown;margin:100px">Shown</p>`,
     '<p style="position:absolute;margin:0;left:100px;top:100px;font-size:40px">Hidden words</p><div class="scrim" style="position:absolute;left:0;top:0;width:900px;height:400px;background:#fff"></div>'
-      + '<p style="position:absolute;margin:0;left:100px;top:500px;font-size:40px">Behind a drawing</p><svg aria-label="Cover art" width="900" height="100" style="position:absolute;left:0;top:480px"><rect width="900" height="100" fill="#eee"/></svg>'
-      + '<p style="margin:600px 0 0;font-size:18px">Small</p><p style="font-size:20px">Less small</p>',
-    `<p style="font-size:24px">${"word ".repeat(181)}</p>`,
+      + '<p style="position:absolute;margin:0;left:100px;top:500px;font-size:40px">Behind a drawing</p><svg aria-label="Cover art" width="900" height="100" style="position:absolute;left:0;top:480px"><rect width="900" height="100" fill="#eee"/></svg>',
+    `<p style="font-size:36px;line-height:1">${"word ".repeat(181)}</p>`,
     '<p style="font:40px Shown,Arial">April → May</p><p style="font:40px Shown">Up ↗</p><svg width="200" height="60"><text y="50" style="font:40px Shown">Up 平</text></svg><p style="font:40px Shown">Odd \u0379</p><p hidden>\u037f\u0380</p><p style="font:40px Arial">April → May</p><p style="font:40px sans-serif">June → 七月</p>',
-  ], { "face.ttf": font });
+  ], { "face.ttf": font }, 3);
   const [boxed, ...more] = said.warnings.filter(warning => warning.startsWith("Slide 4: Letters that no font on this computer has"));
   assert.match(boxed, /a box or a gap stands there: [\u0379 平七月]+ in “/); // a computer without Chinese fonts names those too
   assert.deepEqual(more, []);
@@ -492,7 +491,6 @@ test("QA's warnings name what covers a text, which letters a font lacks and whic
   for (const letter of ["↗", "平"]) assert.ok([...loans, boxed].some(line => line.split(" in “")[0].includes(letter)), letter);
   assert.doesNotMatch(loans.join("\n"), /April|June/);
   assert.deepEqual(said.warnings.filter(warning => warning !== boxed && !loans.includes(warning)), [
-    "Slide 2: type under 24 px, the smallest 18 px: “Small”, and 1 more",
     "Slide 2: “Hidden words” is covered by <div> scrim",
     "Slide 2: “Behind a drawing” is covered by <rect> in <svg> Cover art",
     "Slide 3: 181 words, 904 characters: dense; split it rather than set smaller type",
@@ -503,7 +501,7 @@ test("QA's warnings name what covers a text, which letters a font lacks and whic
 test("QA checks bare slide text, visible labels and the fitted stage", async t => {
   const { report } = await renderQa(t, [
     '<style>.slide:has(.bare){font-size:15px}</style>Bare text<i class="bare"></i>',
-    '<p style="font-size:16px">First warning</p><p style="font-size:23px">Last warning</p><p style="font-size:24px">Clear</p>' +
+    '<p style="font-size:16px">First warning</p><p style="font-size:24px">Clear</p>' +
       `<span style="${srOnly};font-size:8px">Clipped <b>label</b></span><p style="display:none;font-size:8px">Hidden</p>` +
       '<div aria-hidden="true"><span style="font-size:10px">Decoration</span></div><b data-decorative style="font-size:8px">•</b>',
     '<style>.deck-stage:has(.active .narrow){width:1800px}</style><i class="narrow"></i>',
@@ -519,11 +517,48 @@ test("QA checks bare slide text, visible labels and the fitted stage", async t =
   assert.equal(bare.smallFontElements[0].tag, "section");
   assert.equal(labels.minFontPx, 16);
   assert.deepEqual(labels.hardFailures, []);
-  assert.deepEqual(labels.smallFontWarnings.map(row => row.text), ["First warning", "Last warning"]);
+  assert.deepEqual(labels.smallFontWarnings.map(row => row.text), ["First warning"]);
   for (const probe of [narrow, shift, infinite]) assert.deepEqual(probe.hardFailures, ["stage_not_fitted"]);
   assert.deepEqual([enlarged.hardFailures, enlarged.minFontPx, enlarged.smallFontWarnings], [[], 32, []]);
   assert.deepEqual([shrunk.hardFailures, shrunk.smallFontWarnings], [["hard_microtype"], []]);
   assert.deepEqual(shrunk.smallFontElements.map(row => [row.text, row.fontSizePx]), [["Small in its drawing", 8], ["its drawing", 8]]);
+});
+
+test("QA measures the letters for the distance the deck states", async (t) => {
+  const font = await readFile(join(producer, "styles/tulip-beds/fonts", (await readdir(join(producer, "styles/tulip-beds/fonts"))).find(name => /\.(?:ttf|woff2)$/.test(name))));
+  const face = '<style>@font-face{font-family:Shown;src:url(face.ttf)}.slide{font:30px Shown}p{margin:0}</style>';
+  const slides = [
+    `${face}<p>A sentence that somebody in the last row has to read</p><p>Nothing has moved.</p><p>Six words<br>in a label here</p>
+      <p>Trees per hundred metres of<br>this street</p><p style="font-size:20px">Lime trees</p><p style="font-size:20px">1,240</p><p style="font-size:20px">•</p>
+      <p style="font-size:20px" data-decorative>Only there for its texture</p>`,
+    `<p style="font-size:60px">A sentence large enough for the room with <b style="font-size:30px">bold words</b> in it<sup style="font-size:30px">12</sup></p>
+      <p style="text-transform:uppercase;font-size:33px">A whole sentence in capitals needs smaller type</p><p style="font-size:33px">A whole sentence in small letters needs larger type</p>`,
+    `<svg viewBox="0 0 900 100" width="1800" height="200"><text x="10" y="60" font-size="30">A drawing that is enlarged makes its sentences larger</text></svg>
+      <div style="transform:scale(.5);transform-origin:0 0"><p style="font-size:60px">Half of sixty pixels is what people see of this one</p></div>
+      <div style="scale:.5"><p style="font-size:60px">And half of sixty pixels is what they see of this one</p></div>
+      <div style="zoom:.5"><p style="font-size:60px">The same goes for a sentence that is zoomed out</p></div>
+      <p style="font-size:60px"><span style="transform:scale(.5)">Nothing shrinks a sentence inside a line of text, though</span></p>`,
+    '<p style="font-size:32px;font-family:sans-serif">会議室の一番後ろの席からでも読める大きさの文字が必要です。</p><p style="font-size:32px;font-family:sans-serif">会議室</p>',
+  ];
+  const { report, said } = await renderQa(t, slides, { "face.ttf": font }, 4);
+  assert.equal(report.viewing_distance, 4);
+  const found = report.viewports[0].slides.map(({ probe }) => probe.smallFontWarnings.map(({ text, label }) => [text.slice(0, 22), label]));
+  assert.deepEqual(found, [
+    [["A sentence that somebo", false], ["Nothing has moved.", false], ["Trees per hundred metr", false], ["Lime trees", true], ["1,240", true]],
+    [["bold words", false], ["A whole sentence in sm", false]],
+    [["Half of sixty pixels i", false], ["And half of sixty pixe", false], ["The same goes for a se", false]],
+    [["会議室の一番後ろの席からでも読める大きさの文", false]],
+  ]);
+  const [read, label] = said.warnings;
+  assert.match(read, /^Too small from 4 picture heights: 30 px, where text to read in this face needs 4\d px: “A sentence that somebody in the last row has to read” and “Nothing has moved\.”, and \d more \(slides 1, 2, 3\)$/);
+  assert.ok(said.warnings.some(warning => /^Too small from 4 picture heights: 20 px, where a label in this face needs \d\d px: “Lime trees” and “1,240” \(slide 1\)$/.test(warning)), label);
+
+  for (const [distance, why] of [[undefined, /^The deck doesn't say how far away/], ["far", /^data-viewing-distance="far" isn't a number of picture heights/]]) {
+    const { report: laptop } = await renderQa(t, ['<p style="font-size:36px">A sentence that one reader at a laptop can read</p>', '<p style="font-size:24px">A sentence that nobody at a laptop wants to read</p>'], {}, distance);
+    assert.equal(laptop.viewing_distance, 3);
+    assert.match(laptop.warnings[0], why);
+    assert.deepEqual(laptop.viewports[0].slides.map(({ probe }) => probe.smallFontWarnings.length), [0, 1]);
+  }
 });
 
 test("a runtime loaded before its slides explains where the script belongs", async t => {
@@ -562,8 +597,8 @@ test("QA counts each visible text once and reports only real text overlaps", asy
   // The command's own summary names them, so nobody has to dig for a collision.
   assert.ok(report.warnings.includes("Slide 4: “Overlapping headline” and “Second block on top” overlap"));
   assert.ok(report.warnings.some((warning) => /^Slide 9: 200 words/.test(warning)));
-  assert.deepEqual(report.warnings.filter((warning) => /^Slide 1:/.test(warning)), ["Slide 1: type under 24 px, the smallest 16 px: “word1 word2 word3 word4 word5 word6 word7 word8 word9 word10…”, and 6 more"]);
-  assert.deepEqual(report.warnings.filter((warning) => /^Slide (2|3|5|6|10|13):/.test(warning)), []);
+  assert.match(report.warnings[1], /^Too small from 3 picture heights: 16 px, .*: “word1 word2 .* \(slides 1, 9\)$/);
+  assert.deepEqual(report.warnings.filter((warning) => /^Slide (1|2|3|5|6|10|13):/.test(warning)), []);
   assert.equal(nested.textChars, counted.length);
   assert.deepEqual(nested.densityWarnings, []);
   assert.equal(dense.textWords, 200);

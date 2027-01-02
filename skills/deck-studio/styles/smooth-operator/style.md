@@ -12,7 +12,7 @@
 - **Cyan is what answers**, or the one thing the title asks about: one per slide, or none. A person and the page they hold count as one. Mark the finding, not the failure, and never one of two sides that are still equal. Words on cyan are navy.
 - **Orange is wrong or missing**, never a colleague: footprints, a shortfall, a stop line. Orange words are bold, on bare ground.
 - **Whatever falls leans 12° to the upper right; words, tables and pictures stand upright.** Use `slab()`, `page()`, `inside()`. Grey and cyan are for large shapes, not for type or hairlines on light ground.
-- Raleway, lining figures; Victor Mono only for references, file names, commands. Audience text from 28 px. Keep a number with its unit (`&nbsp;`). A cut-down font file may not be called Raleway.
+- Raleway, lining figures; Victor Mono only for references, file names, commands. Audience text from 31 px, labels from 28. Keep a number with its unit (`&nbsp;`). A cut-down font file may not be called Raleway.
 - Space is floor. No cards, boxes, icons or glow.
 
 ## People

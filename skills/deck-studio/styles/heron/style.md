@@ -14,7 +14,7 @@ Skip it for an abstract strategy, a quarterly return, or anything where a dark w
 
 ## Ink and light, at 1920 × 1080
 - Newsreader 500 for the voice, 48–62 px / 1.12–1.22. Headings 76–128 px, weight 530, tracking −.038em; use the cover's scale only for a few words.
-- Barlow Condensed 600 is the lettering on things: times, quantities, names on the board, destinations. Use 37–46 px; 28 px minimum. Leave about 110 px at the sides of ordinary lines.
+- Barlow Condensed 600 is the lettering on things: times, quantities, names on the board, destinations. Use 37–46 px. Leave about 110 px at the sides of ordinary lines.
 - Indigo #121a36 is distance or unlit glass; ivory #fff1c5 is speech. Amber #ffbd63 is energy, attendance or the quantity to follow. Red enamel #b53832 marks public things; plum #421d30 is ink in a lit room.
 - Let a warm centre fall off to burnt orange. Put sharp plum shapes in front of it. Add the repeating tooth once, on a separate empty layer; never filter text or rasterise a label.
 

@@ -15,9 +15,9 @@ The whole deck is printed with two inks on yellow paper, so there are four color
 ## Type
 
 - **Nightstall** is drawn for this style: each letter is a block of paper with as little cut away as possible. It has capitals only (lowercase types the same letters) and three cuts of every glyph that rotate by themselves, so keep contextual alternates on and tracking at 0.
-- **Under about 110 px use Nightstall Small** (`small`): the same letters with wider openings and more air, so 22:15 and 88 stay open from the back row. It serves signs, times, gains and margin heads down to 34 px. Never set it large; the tight cuts are the voice.
+- **Under about 110 px use Nightstall Small** (`small`): the same letters with wider openings and more air, so 22:15 and 88 stay open. It serves signs, times, gains and margin heads down to 34 px. Never set it large; the tight cuts are the voice.
 - **Fill the line by choosing the width, not by spacing.** Try Wide, Regular, then Narrow, and set the size so the line runs from margin to margin (60 to 1860). Stack lines with 20 to 30 px between them. One line of six to nine letters can be 370 px tall.
-- **Sansita** Bold is the reading face, 34 to 56 px. Regular is for one desk note on paper, 30 px. Its figures are already tabular.
+- **Sansita** Bold is the reading face, 34 to 56 px. Regular is for one note on paper, 32 px. Its figures are already tabular.
 
 ## Evidence
 

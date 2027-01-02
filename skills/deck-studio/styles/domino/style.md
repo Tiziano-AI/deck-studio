@@ -33,7 +33,7 @@ Copy the style block and the script at the end of `deck.html`. Write names and l
 Compare lengths with standing pieces. A fallen last piece reaches past its own minute.
 
 ## Type, colour, space
-- Gabarito: 600 for headlines and names, 500 for reading, never under 28 px. **Words are dark ink, never white:** white belongs to the pieces. On `.night` they are pale lilac.
+- Gabarito: 600 for headlines and names, 500 for reading. **Words are dark ink, never white:** white belongs to the pieces. On `.night` they are pale lilac.
 - One idea in the headline, 88 px, no line above it. It may lie on a block or in a gap. What you ask for at the end is as large as the headline.
 - Lilac floor for pictures, `.pale` for a table, `.night` once for the turning point, yellow for the side of the argument that leaves a gap.
 - Another client: change `--floor` and the slide's background, `--lane` (a little darker), `--shade` and `--shadow` (very dark, same hue) and `--ink`. Tried: teal `#7fd0c4 #62b8ab #0b3f4a`, ink `#062b33`; blue-grey `#9fb9d6 #83a1c4 #10264a`, ink `#0f2342`. A pale floor swallows the white pieces.

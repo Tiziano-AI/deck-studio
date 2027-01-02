@@ -7,12 +7,21 @@ import { identity, replaceFile } from "./proof_identity.mjs";
 import { captureDeck, DESKTOP, safeError } from "./capture_runtime.mjs";
 import { LIBRARY_DELIVERY } from "./delivery_profile.mjs";
 
+// A 13 to 15-inch laptop showing the slide full screen, seen from 38 to 62 cm.
+const LAPTOP_DISTANCE = 3;
+
 // Judges only what the browser's own measurements settle; what they leave open is not judged and is
 // left to the visual review that every slide gets.
-async function inspectPage(page, index, slideCount) {
-  return page.evaluate(({ index, slideCount, width, height }) => {
+async function inspectPage(page, index, slideCount, viewingDistance) {
+  return page.evaluate(({ index, slideCount, width, height, viewingDistance }) => {
     const HARD_MIN_FONT_PX = 16;
-    const WARNING_MIN_FONT_PX = 24;
+    // What a letter must measure for each picture height between it and its reader. Text that is read: the
+    // smallest letters, 1/200 of the distance (AVIXA V202.01). A label: its capitals, 16 minutes of arc (ISO
+    // 9241-303). Scripts without capitals: the type size that gives their letters ISO's heights for Japanese.
+    const READ = { letters: 5.4, size: 11 };
+    const LABEL = { letters: 5, size: 7 };
+    const LABEL_WORDS = 6;
+    const SIZE_TOLERANCE = 0.97;
     const DENSITY_WORD_WARNING = 180;
     const DENSITY_CHAR_WARNING = 1200;
     const OVERLAP_WARNING_RATIO = 0.18;
@@ -94,11 +103,52 @@ async function inspectPage(page, index, slideCount) {
       return Math.abs(miss) <= 2 * scale ? scale : null;
     }
 
-    // How many pixels one unit of a drawing takes on the slide: a viewBox or a transform makes its type larger
-    // or smaller than its font size says. 1 for text outside a drawing.
+    // How many pixels one CSS pixel of an element's type takes on the slide: a drawing's viewBox, a transform
+    // or a zoom makes it larger or smaller than its font size says.
     function drawnScale(element) {
-      const matrix = (element instanceof SVGElement ? element : element.closest("foreignObject"))?.getScreenCTM?.();
-      return matrix ? Math.sqrt(Math.abs(matrix.a * matrix.d - matrix.b * matrix.c)) : 1;
+      const factor = (matrix) => Math.sqrt(Math.abs(matrix.a * matrix.d - matrix.b * matrix.c));
+      const drawing = element instanceof SVGElement ? element : element.closest("foreignObject");
+      const matrix = drawing?.getScreenCTM?.();
+      let scale = matrix ? factor(matrix) : (element.currentCSSZoom ?? 1);
+      for (let node = element; node && node !== drawing && node !== activeSlide; node = node.parentElement) {
+        const style = window.getComputedStyle(node);
+        if (style.display === "inline") continue; // a transform does nothing there
+        if (style.transform !== "none") scale *= factor(new DOMMatrix(style.transform));
+        if (style.scale !== "none") scale *= factor(new DOMMatrix(`scale(${style.scale.split(" ").slice(0, 2).join()})`));
+      }
+      return scale;
+    }
+
+    // The box that lays an element's text out as one piece: a paragraph, a table cell, a line of a drawing.
+    function blockOf(element) {
+      if (element instanceof SVGElement) return element.closest("text") ?? element;
+      let block = element;
+      while (block !== activeSlide && ["inline", "contents"].includes(window.getComputedStyle(block).display)) block = block.parentElement;
+      return block;
+    }
+
+    // A few words that don't end like a sentence. Its box decides, not the piece in bold.
+    function isLabel(element) {
+      const text = blockTexts.get(blockOf(element)).replace(/\s+/g, " ").trim();
+      const words = [...segmenter.segment(text)].filter(({ isWordLike }) => isWordLike).length;
+      return words <= LABEL_WORDS && !(words > 2 && /[.!?\u2026\u3002\uff01\uff1f]["'\u2019\u201d\u00bb)\]]*$/.test(text));
+    }
+
+    // The type size this text would need for the reader farthest away, where it falls short of it. Raised
+    // and lowered signs are always smaller than the words they belong to.
+    function sizeNeeded(element, style, fontSize) {
+      if (element.closest("sup, sub")) return null;
+      const own = Array.from(element.childNodes).filter((node) => node.nodeType === Node.TEXT_NODE).map((node) => node.data).join("");
+      const label = isLabel(element);
+      const { letters, size } = label ? LABEL : READ;
+      let needed = size * viewingDistance;
+      if (/[\p{Lu}\p{Ll}\p{N}]/u.test(own) && !/[\p{Lo}]/u.test(own)) {
+        const small = !label && /\p{Ll}/u.test(own) && style.textTransform !== "uppercase" && style.fontVariantCaps === "normal";
+        pen.font = `${style.fontStyle} ${style.fontWeight} 100px ${style.fontFamily}`;
+        const drawn = pen.measureText(small ? "x" : "H").actualBoundingBoxAscent / 100;
+        if (drawn > 0) needed = (letters * viewingDistance) / drawn;
+      } else if (!/[\p{L}\p{N}]/u.test(own)) return null;
+      return fontSize < needed * SIZE_TOLERANCE ? { fontSizePx: fontSize, neededPx: Math.max(HARD_MIN_FONT_PX, Math.ceil(needed)), label } : null;
     }
 
     // The rendered lines of an element's own text. Across a line a text rect spans the font's ascent and
@@ -282,6 +332,9 @@ async function inspectPage(page, index, slideCount) {
     const coveredTextWarnings = [];
     const densityWarnings = [];
     const textCandidates = [];
+    const blockTexts = new Map();
+    const segmenter = new Intl.Segmenter(document.documentElement.lang || undefined, { granularity: "word" });
+    const pen = document.createElement("canvas").getContext("2d");
     let minFontPx = null;
     // Rendered text, each run once: hidden text, styles and scripts are left out.
     const compactText = String(activeSlide?.innerText ?? "").replace(/\s+/g, " ").trim();
@@ -306,8 +359,17 @@ async function inspectPage(page, index, slideCount) {
         text.scale !== null &&
         text.lines.some((line) => area(line) > 0 && outside(line)) &&
         !mayHide(element, activeSlide);
-      for (const element of [activeSlide, ...activeSlide.querySelectorAll("*")]) {
-        if (!element.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+      const shown = [activeSlide, ...activeSlide.querySelectorAll("*")]
+        .filter((element) => element.checkVisibility({ opacityProperty: true, visibilityProperty: true }));
+      const seen = new Set(shown);
+      const walker = document.createTreeWalker(activeSlide, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+      while (walker.nextNode()) {
+        const { data = walker.currentNode.nodeName === "BR" ? " " : "", parentElement } = walker.currentNode;
+        if (!data || !seen.has(parentElement) || parentElement.closest("script, style")) continue;
+        const block = blockOf(parentElement);
+        blockTexts.set(block, (blockTexts.get(block) ?? "") + data);
+      }
+      for (const element of shown) {
         const rect = element.getBoundingClientRect();
         const visible = rect.width > 0 && rect.height > 0;
         const text = ownText(element);
@@ -331,10 +393,11 @@ async function inspectPage(page, index, slideCount) {
           const fontSize = Number((Number.parseFloat(style.fontSize) * drawnScale(element)).toFixed(2));
           if (Number.isFinite(fontSize) && !element.closest('[aria-hidden="true" i], [data-decorative]')) {
             minFontPx = minFontPx === null ? fontSize : Math.min(minFontPx, fontSize);
+            const small = sizeNeeded(element, style, fontSize);
             if (fontSize < HARD_MIN_FONT_PX) {
               smallFontElements.push(describeElement(element, { fontSizePx: fontSize }, true));
-            } else if (fontSize < WARNING_MIN_FONT_PX) {
-              smallFontWarnings.push(describeElement(element, { fontSizePx: fontSize }, true));
+            } else if (small) {
+              smallFontWarnings.push(describeElement(element, small, true));
             }
           }
           textCandidates.push({ element, lines: text.lines });
@@ -406,7 +469,7 @@ async function inspectPage(page, index, slideCount) {
       textChars: compactText.length,
       textWords,
     };
-  }, { index, slideCount, ...DESKTOP });
+  }, { index, slideCount, viewingDistance, ...DESKTOP });
 }
 
 // Letters the deck's font doesn't have. This computer draws them in a font nobody chose, the next one in another.
@@ -508,9 +571,7 @@ function sayFailures({ index, probe }) {
 
 function sayWarnings({ index, probe }) {
   const lettersIn = (texts) => `${[...new Set(texts.flatMap(({ letters }) => letters))].join(" ")} in ${quote(texts[0])}${texts.length > 1 ? `, and ${texts.length - 1} more` : ""}`;
-  const [small, ...others] = probe.smallFontWarnings.toSorted((a, b) => a.fontSizePx - b.fontSizePx);
   return [
-    ...(small ? [`type under 24 px, the smallest ${small.fontSizePx} px: ${quote(small)}${others.length ? `, and ${others.length} more` : ""}`] : []),
     ...(probe.boxedLetters.length ? [`Letters that no font on this computer has, so that a box or a gap stands there: ${lettersIn(probe.boxedLetters)}`] : []),
     ...[...Map.groupBy(probe.borrowedLetters, ({ family, drawnIn }) => `${family}, drawn here in ${drawnIn}`)]
       .map(([where, loans]) => `Letters missing from the font ${where}: ${lettersIn(loans)}`),
@@ -518,6 +579,21 @@ function sayWarnings({ index, probe }) {
     ...probe.coveredTextWarnings.map(({ element, coveredBy }) => `${quote(element)} is covered by ${quote(coveredBy)}`),
     ...probe.densityWarnings.map(({ textWords, textChars, reason }) => `${textWords} words, ${textChars} characters: ${reason}`),
   ].map((warning) => `Slide ${index}: ${warning}`);
+}
+
+// Small type is a matter of a few sizes, not of many places: one line for each size, with where it stands.
+function saySmallType(slides, distance) {
+  const found = slides.flatMap(({ index, probe }) => probe.smallFontWarnings.map((text) => ({ index, ...text })));
+  return [...Map.groupBy(found, ({ fontSizePx, label }) => `${label} ${fontSizePx}`).values()]
+    .toSorted(([a], [b]) => a.label - b.label || a.fontSizePx - b.fontSizePx)
+    .map((texts) => {
+      const [{ fontSizePx, label }] = texts;
+      const needed = [...new Set(texts.map(({ neededPx }) => neededPx))].sort((a, b) => a - b);
+      const examples = [...new Set(texts.map(quote))];
+      const where = [...new Set(texts.map(({ index }) => index))];
+      return `Too small from ${distance} picture heights: ${fontSizePx} px, where ${label ? "a label" : "text to read"} in this face needs ${needed.length > 1 ? `${needed[0]} to ${needed.at(-1)}` : needed[0]} px: `
+        + `${examples.slice(0, 2).join(" and ")}${examples.length > 2 ? `, and ${examples.length - 2} more` : ""} (slide${where.length > 1 ? "s" : ""} ${where.join(", ")})`;
+    });
 }
 
 function buildContactSheet(slides) {
@@ -594,10 +670,17 @@ async function run() {
       const cdp = await page.context().newCDPSession(page);
       await cdp.send("DOM.enable");
       await cdp.send("CSS.enable");
+      // How many picture heights away the farthest reader is. Without it the deck is measured for a laptop.
+      const stated = await page.evaluate(() => document.body.dataset.viewingDistance);
+      report.viewing_distance = Number(stated) >= 1 && Number(stated) <= 20 ? Number(stated) : LAPTOP_DISTANCE;
+      if (report.viewing_distance !== Number(stated)) {
+        report.warnings.push(`${stated === undefined ? "The deck doesn't say how far away its farthest reader is" : `data-viewing-distance="${stated}" isn't a number of picture heights`}: `
+          + `its text was measured for one reader at a laptop. For a room or a call write data-viewing-distance on <body>, 4 or 6 for example`);
+      }
       const declared = await page.evaluate(() => [...document.fonts].map((face) => face.family.replace(/^["']|["']$/g, "").toLowerCase()));
       for (let index = 0; index < slideCount; index++) {
         const frame = await screenshotAt(index);
-        const probe = await inspectPage(page, index, slideCount);
+        const probe = await inspectPage(page, index, slideCount, report.viewing_distance);
         probe.borrowedLetters = await borrowedLetters(cdp, declared);
         probe.boxedLetters = await boxedLetters(page);
         const screenshot = `screenshots/desktop-slide-${String(index + 1).padStart(2, "0")}.png`;
@@ -607,7 +690,7 @@ async function run() {
       }
     });
     const unused = slides.at(-1).probe.unusedFonts.map((family) => `Nothing uses the font ${family}: a misspelt name, or a declaration to delete`);
-    report.warnings.push(...slides.flatMap(sayWarnings), ...unused);
+    report.warnings.push(...saySmallType(slides, report.viewing_distance), ...slides.flatMap(sayWarnings), ...unused);
     report.errors = [];
     report.ok = slides.every(slide => slide.ok);
   } catch (error) {

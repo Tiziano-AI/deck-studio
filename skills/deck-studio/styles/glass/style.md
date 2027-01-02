@@ -10,7 +10,7 @@
 3. **Picture first, number under it.** Never a number inside the picture. Look at each pair: a picture you can read beside "0 of 10" is a lie, and so is "one clementine" above two.
 4. **Show the choice that loses, at its best.** Satin wins at a metre; show that before changing the distance.
 5. **Colour has jobs.** Sage `#b9cfbf` is the wall, cream `#efe9dc` the shelf and the page you study, night `#001d20` the close. Orange `#f26a0a` is what to look at (as text: rust `#9c3500`). Cobalt `#1238c9` is everything else you count. Ink `#10201f`. Green belongs to leaves and glass.
-6. **Type.** Proza Libre, two weights. ExtraBold 86–134 px for headlines, line height 1.04, or 1.14 where a g or y hangs over a tall letter. Medium 34–38 px for reading, 28 the least. Headlines are spoken sentences with a full stop. Figures aren't all one width, so right-align columns.
+6. **Type.** Proza Libre, two weights. ExtraBold 86–134 px for headlines, line height 1.04, or 1.14 where a g or y hangs over a tall letter. Medium 32–38 px for reading. Headlines are spoken sentences with a full stop. Figures aren't all one width, so right-align columns.
 7. **Words go on wall, shelf or page**, never on the object or on reeds.
 
 ## Which slide to copy

@@ -24,7 +24,7 @@ b{font-weight:700}
 table{border-collapse:collapse;font-size:28px;line-height:1.2;table-layout:fixed}
 td,th{padding:0 20px 0 0;text-align:left;vertical-align:middle;font-weight:400}
 th{font-weight:700}
-thead th{height:50px}tbody tr{height:100px}td,th{line-height:1.16}.hand{padding:0 0 0 100px}.n{text-align:right;padding-right:34px;font-variant-numeric:tabular-nums}
+thead th{height:50px}tbody tr{height:100px}td,th{line-height:1.16}.hand{padding:0 0 0 100px}tbody td:last-child{font-size:33px;line-height:1.12}.n{text-align:right;padding-right:34px;font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body data-web-slides-studio>
@@ -50,7 +50,7 @@ thead th{height:50px}tbody tr{height:100px}td,th{line-height:1.16}.hand{padding:
 <p class="r" style="left:60px;top:626px;width:590px;font-size:44px;line-height:1.2"><b>One week in March</b><br>6 releases, 3% of lines tested</p>
 <p class="c" style="left:790px;top:772px;width:800px;font-size:30px">40 up to mid-March, <b>78%</b></p>
 <p class="c" style="left:790px;top:876px;width:800px;font-size:30px">38 in January, <b>88%</b></p>
-<p style="left:84px;top:384px;width:470px;font-size:30px">Height counts releases. Width shows the share of changed lines of code our tests ran.</p>
+<p style="left:84px;top:384px;width:500px;font-size:33px">Height counts releases. Width shows the share of changed lines of code our tests ran.</p>
 <aside class="notes" hidden>Read it from the bottom. January and February are solid. Then one week in March: six releases, our tests ran just three percent of the lines of code we changed that week. Everything we shipped afterwards, 134 releases, stands on that. The heights add up to 218 releases.</aside>
 </section>
 
@@ -116,15 +116,15 @@ thead th{height:50px}tbody tr{height:100px}td,th{line-height:1.16}.hand{padding:
 <table style="left:546px;top:186px;width:1314px"><colgroup><col style="width:250px"><col style="width:146px"><col style="width:134px"><col style="width:280px"><col style="width:504px"></colgroup>
 <thead><tr><th>Laid down</th><th class="n">Releases</th><th class="n">Tested</th><th>Hand test</th><th>What lies there</th></tr></thead>
 <tbody>
-<tr><th scope="row">1 to 13 October</th><td class="n">21</td><td class="n">34%</td><td class="hand">Four fingers</td><td>Half-term prices. Their tests were put off until November.</td></tr>
+<tr><th scope="row">1 to 13 October</th><td class="n">21</td><td class="n">34%</td><td class="hand">Four fingers</td><td>Half-term prices. Tests put off until November.</td></tr>
 <tr><th scope="row">September</th><td class="n">25</td><td class="n">55%</td><td class="hand">One finger</td><td>Card payments. Paying is tested, refunds are not.</td></tr>
-<tr><th scope="row">July and August</th><td class="n">31</td><td class="n">74%</td><td class="hand">Pencil</td><td>Small repairs over the holidays, most of them tested.</td></tr>
-<tr><th scope="row">April to June</th><td class="n">57</td><td class="n">92%</td><td class="hand">Knife</td><td>Island passes. Our best work this year, and every pass calls the March code.</td></tr>
-<tr><th scope="row">16 to 20 March</th><td class="n">6</td><td class="n">3%</td><td class="hand">Fist</td><td>Places on the car deck. No test ever waited longer than ten minutes.</td></tr>
+<tr><th scope="row">July and August</th><td class="n">31</td><td class="n">74%</td><td class="hand">Pencil</td><td>Small holiday repairs, most of them tested.</td></tr>
+<tr><th scope="row">April to June</th><td class="n">57</td><td class="n">92%</td><td class="hand">Knife</td><td>Island passes. Every pass calls the March code.</td></tr>
+<tr><th scope="row">16 to 20 March</th><td class="n">6</td><td class="n">3%</td><td class="hand">Fist</td><td>Car deck places. No test waited over ten minutes.</td></tr>
 <tr><th scope="row">1 Feb to 13 March</th><td class="n">40</td><td class="n">78%</td><td class="hand">Pencil</td><td>The new timetable search.</td></tr>
-<tr><th scope="row">January</th><td class="n">38</td><td class="n">88%</td><td class="hand">Knife</td><td>The old booking desk, moved across in one piece.</td></tr>
+<tr><th scope="row">January</th><td class="n">38</td><td class="n">88%</td><td class="hand">Knife</td><td>The old booking desk, moved in one piece.</td></tr>
 </tbody></table>
-<p style="left:84px;top:956px;width:1800px;font-size:28px">Width shows the share of changed lines our tests ran. The hand test asks what you can push into a layer.<br>Under 20%: a fist. From 20%: four fingers. From 40%: one finger. From 60%: a pencil. From 80%: a knife.</p>
+<p style="left:84px;top:950px;width:1800px;font-size:33px">Width shows the share of changed lines our tests ran. The hand test asks what you can push into a layer.<br>Under 20%: a fist. From 20%: four fingers. From 40%: one finger. From 60%: a pencil. From 80%: a knife.</p>
 <aside class="notes" hidden>The rows are equally high so that you can read them; the lines show how thick each layer really is. Note the top two rows as well. Testing has been falling since the summer, so the next weak layer may be the one we are laying now.</aside>
 </section>
 

@@ -65,7 +65,10 @@ leaves Mach ports in WindowServer that only a logout frees, and a complete run
 starts it again and again. On the Mac itself, run only the tests of what you changed.
 
 For a new or changed style, look at every slide in Safari or Chrome. Include
-Linux in the review. A Chrome review on Linux covers both requirements.
+Linux in the review. A Chrome review on Linux covers both requirements. Its deck
+states no viewing distance, so that nobody copies one, and the check finds no
+text in it too small for a laptop. Sizes in its guide are for that distance; how
+large text must be stands only in `composition.md`.
 
 Changing a guide changes what agents do. Before a release that rewrites one, have
 the same requests made with the old and the new text and compared by somebody who

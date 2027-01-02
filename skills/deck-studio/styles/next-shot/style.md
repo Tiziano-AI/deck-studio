@@ -24,7 +24,7 @@ The trail replaces lines and arrows: the same ball pictured at equal moments, cr
 Trail: 9 to 20 whites, opacity .30 to .62, gaps shrinking to nothing at the stop; reds at .75. Put the white's rest far from the headline.
 
 ## Type, colour, space
-- Besley only. Headlines: italic 900, tracking -.022em, line height .98, 80 to 156 px, a full sentence somebody would say. Text: roman 600 from 28 px. Numbers that matter: 850 or 900.
+- Besley only. Headlines: italic 900, tracking -.022em, line height .98, 80 to 156 px, a full sentence somebody would say. Text: roman 600 from 32 px, labels from 28. Numbers that matter: 850 or 900.
 - Ivory `#f6f0df` on cloth, board or the dark room. Ink `#06202c` on chalk. Brass `#e2bd72` only for scales and column heads on the board. No other accent.
 - No boxes, cards, footers or kickers. The cloth is the space; leave a third of it empty.
 - Wood and pockets only where a shot is played. Everything else stands on bare cloth, the board or chalk.

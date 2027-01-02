@@ -29,7 +29,7 @@ Run `python3 source/photos.py images 760 photo.jpg` to turn the picture upright 
 ## Rules
 - **Say what one band is, on the picture:** `<b class="key">one day</b>` in the first figure, or a `.over` bracket over a stretch. The key needs 120 px free to the left of a `down` run, or 60 above an `across` run. If a caption has to explain the bands, the slide isn't finished.
 - **Colour comes only from the photographs.** Everything else is ink `#111` on white, or white on `#120c09` for a night page (hairs in the page's colour: `data-line="#120c09"`). No accent, tint or panel. Colour identifies; length alone measures.
-- **Type:** Sofia Sans Condensed. Black for titles, numbers and the word to act on, Medium for the rest. Titles 92 to 150 px, 245 on the opener, one line if possible; numbers 84; text 32 to 40; nothing under 28.
+- **Type:** Sofia Sans Condensed. Black for titles, numbers and the word to act on, Medium for the rest. Titles 92 to 150 px, 245 on the opener, one line if possible; numbers 84; text 32 to 40, labels 28.
 - **Space:** 96 px at the sides, 60 at top and bottom for every word. Only photographs and runs may touch the edge.
 - **Words on a run** only where its line is dark and even for the height of the letters. Otherwise beside it, on white.
 - **Truth:** a ranking that leaves rows out says so in its title ("The six longest: 114 of 121 days"). Totals appear and add up. A plan is called a plan.
