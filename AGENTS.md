@@ -20,9 +20,11 @@ it ships or is dropped.
   So was telling agents to hold title, frame, scale and crop still between slides
   of one layout: titles jumped less, but both judges found two of six decks more
   monotonous than the old ones, and never the other way round.
-  So was telling them to name what an example was chosen for, where the person
-  didn't say "build this": both judges found less of it in the new deck. And 32 px
-  instead of 24 for somebody who reads alone got none of four votes.
+  So was adding, for an example the person only likes, "not its layout or its
+  colors; the rest comes from their subject": both judges found less in the new
+  deck of what had been liked. That an agent first says what it thinks was liked,
+  and keeps it, is the maintainer's rule and stays. And 32 px instead of 24 for
+  somebody who reads alone got none of four votes.
 - The tools start only the package's own browser, through `browser_runtime.mjs`,
   with its sandbox on. Don't add another route or a way around a refusal.
 - `delivery_profile.mjs` is part of every stored proof, byte for byte

@@ -70,7 +70,8 @@ step 4 read
 
 "Build this", said of an example, be it a picture, a page or somebody's slides,
 means exactly this, its look and its layouts, with their content, and again only
-step 4 applies.
+step 4 applies. Of an example they only like, first tell them what you think they
+like about it, and keep that.
 
 1. Enter the subject's own world: the occasion, its stakes and the room, screen
    or printed page the deck serves; the objects, documents and instruments its
