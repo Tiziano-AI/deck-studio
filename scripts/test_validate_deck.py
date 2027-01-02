@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -203,6 +204,20 @@ class PythonCompatibilityTests(unittest.TestCase):
             (root / "data.mjs").unlink()
             self.assertIn("more/map.js needs data.mjs", self.check(root / "deck.html")["error"])
 
+    def test_a_script_is_read_for_its_imports_in_whatever_order_it_was_found(self):
+        links = ['<a href="demo.html">Demo</a>', '<a download href="main.mjs">Source</a>']
+        for markup in (links, links[::-1]):
+            for seed in "0", "1", "2", "3":
+                with self.subTest(markup=markup, seed=seed), tempfile.TemporaryDirectory() as folder:
+                    root = Path(folder).resolve()
+                    self.write(root, {"deck.html": deck().replace("</body>", "".join(markup) + "</body>"),
+                        "demo.html": '<script type="module" src="main.mjs"></script>', "main.mjs": 'import "./plot.mjs";', "plot.mjs": ""})
+                    code = "from pathlib import Path; from validate_deck import local_assets; print(*sorted(local_assets(Path.cwd())))"
+                    scripts = str(ROOT / "skills/deck-studio/scripts")
+                    found = subprocess.run([sys.executable, "-B", "-c", code], cwd=root, capture_output=True, text=True, check=True,
+                                           env={**os.environ, "PYTHONHASHSEED": seed, "PYTHONPATH": scripts})
+                    self.assertEqual(found.stdout.split(), ["deck.html", "demo.html", "main.mjs", "plot.mjs"])
+
     def test_a_placeholder_in_an_address_hides_nothing(self):
         for url in ("/admin/logout#${x}", "../../other/deck.html?${x}", "missing.html#${x}"):
             for markup in (f'<a href="{url}">x</a>', f"<style>.unused{{background:url({url})}}</style>"):
@@ -214,18 +229,23 @@ class PythonCompatibilityTests(unittest.TestCase):
 
     def test_a_link_with_an_empty_part_is_refused_because_a_gallery_finds_nothing_there(self):
         pages = {"deck.html": deck(), "files/app.html": "<p>App</p>"}
-        for url in ("files//app.html", "files/app.html/", "files/%2Fapp.html", ".//files/app.html", "files/app.html/.", "files/"):
+        for url, asked in {"files//app.html": "files//app.html", "files/app.html/": "files/app.html/", "files/%2Fapp.html": "files//app.html",
+                ".//files/app.html": "/files/app.html", "files/app.html/.": "files/app.html/", "files/": "files/", "files//.%2F../..": "files//"}.items():
             for markup in (f'<a href="{url}">x</a>', f"<style>.unused{{background:url({url})}}</style>"):
                 with self.subTest(markup=markup), tempfile.TemporaryDirectory() as folder:
                     root = Path(folder).resolve()
                     self.write(root, {**pages, "deck.html": deck().replace("</body>", markup + "</body>")})
-                    self.assertIn(f"deck.html names {url}, where a gallery finds nothing", self.check(root / "deck.html")["error"])
+                    self.assertIn(f"deck.html names {asked}, where a gallery finds nothing", self.check(root / "deck.html")["error"])
+                    if "app" in url:
+                        self.assertEqual(local_assets(root), {"deck.html", "files/app.html"}, "a release that has it keeps its proof")
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder).resolve()
-            # What a browser makes of these has no empty part.
+            # What a browser makes of these has no empty part: it follows the dots before it reads %2F.
             self.write(root, {"deck.html": deck().replace("</body>", """<a href="./files/../files/app.html">App</a> <a href="./">Start</a>
-                <a href="files//../app.html">App</a></body>"""), "files/app.html": '<a href="../">Back</a> <a href="..">Back</a>'})
-            self.assertEqual(local_assets(root), {"deck.html", "files/app.html"})
+                <a href="files//../app.html">App</a> <a href="files%2F/../start.html">Start</a> <a href="files%2Fhelp.html">Help</a></body>"""),
+                "files/app.html": '<a href="../">Back</a> <a href="%2E%2e">Back</a>', "start.html": "", "files/start.html": "", "files/help.html": ""})
+            self.assertTrue(self.check(root / "deck.html")["ok"])
+            self.assertEqual(local_assets(root), {"deck.html", "files/app.html", "start.html", "files/help.html"})
 
     def test_a_link_to_an_export_that_is_still_to_come_is_a_warning(self):
         page = deck().replace("</body>", '<a href="deck.pdf">PDF</a> <a href="talk.pptx">Slides</a> <a href="pitch.html">Start</a></body>')

@@ -91,9 +91,10 @@ Each page is a picture of the slide, so its text can't be searched, selected or
 read by assistive technology. `--compact` makes a smaller file that isn't meant
 for printing. A deck for a library needs the name `deck.pdf`; for local use,
 choose any name now rather than renaming the file later, because the report
-records it. It replaces its own earlier PDF, but not one that somebody has
-written notes in or changed since: give the new one another name. Check that the
-page count matches, and look at a page.
+records it. Under another name it can't have a [recorded review](#record-the-review).
+The export replaces its own earlier PDF, but not one that somebody has written
+notes in or changed since: give the new one another name. Check that the page
+count matches, and look at a page.
 
 Send this PDF, not one printed from a browser: that one keeps its text, but a
 Mac's Preview draws its shadows and blended colors wrong.
@@ -105,8 +106,8 @@ to check it.
 
 ## Record the review
 
-When nothing is left to repair, start the record, before you look at all three for
-the last time:
+When nothing is left to repair, start the record, before you look at `deck.html`,
+`deck.pdf` and `deck.pptx` for the last time:
 
 ```bash
 python3 "$S/review_deck.py" . --start
@@ -114,8 +115,8 @@ python3 "$S/review_deck.py" . --start
 
 This writes `proof/visual-review.json` with the SHA-256 of the three reports,
 which hold those of the deck, the PDF and the PowerPoint, and of every linked
-file they don't cover. Now look at them as they are, and fill in the fields it left
-empty:
+file they don't cover. Now look at the three as they are, and fill in the fields
+it left empty:
 
 ```json
 {
@@ -129,7 +130,7 @@ empty:
 }
 ```
 
-The same command without `--start` tells you whether the record is complete and
+Then `python3 "$S/review_deck.py" .` tells you whether the record is complete and
 still holds. It holds for exactly those files: if one changes, delete the record,
 start a new one and look again. A gallery's library refuses a deck without it. If
 the person wanted fewer than three formats, there is no record: say in your answer

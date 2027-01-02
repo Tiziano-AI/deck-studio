@@ -737,6 +737,8 @@ test("the key page follows its address and the other tabs, and says when nothing
     await second.evaluate(() => window.dispatchEvent(new Event("focus")));
     await second.waitForTimeout(200);
     await alert(second, words);
+    // Beside a word about a key the page still says how things stand. Whoever has to sign out again needs the button.
+    assert.equal(await second.locator("[data-signed-in]").count() > 0, path === "/logout", path);
     await second.unrouteAll();
     await second.goto(`${f.base}/login`);
     await enter(second, team.secret);

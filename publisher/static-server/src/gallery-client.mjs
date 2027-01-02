@@ -173,6 +173,7 @@ const lookAgain = onSessionChange(now => {
   if (now && key) forgetKey();
   if (asking) return false; // This page may be about to leave.
   // A session that ran out is nobody's doing: it takes no message somebody has yet to read and no key they are typing.
-  if (!now && document.querySelector('[role="alert"]')) return false;
+  // One about a key stays beside the new words. One about a lost sign-out needs the page as it is.
+  if (!now && document.querySelector(key ? '.notice[role="alert"]' : '[role="alert"]')) return false;
   if (!now && key) sayItRanOut(); else showSession();
 });

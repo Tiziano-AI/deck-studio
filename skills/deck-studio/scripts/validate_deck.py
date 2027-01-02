@@ -168,34 +168,34 @@ class AssetReferenceParser(HTMLParser):
 
 
 def normalize_local_url(value: str, label: str, base_dir: PurePosixPath) -> str | None:
-    """The file that a browser asks for. It keeps an empty part, as in files//app.html, and a gallery finds nothing there."""
+    """The file a browser asks for: it follows . and .. first, reads %2F afterwards, and keeps an empty part, as in
+    files//app.html."""
     raw = value.strip()
     if not raw or raw.startswith("#"):
         return None
     parts = urlsplit(raw)
     if parts.scheme or parts.netloc:
         return None
-    decoded = unquote(parts.path)
-    if not decoded:
+    if not parts.path:
         return None
+    decoded = unquote(parts.path)
     if decoded.startswith("/") or "\\" in decoded or "\x00" in decoded:
         raise ValueError(f"{label} contains root-relative or unsafe asset URL {raw}")
-    path: list[str] = []
-    steps = [*base_dir.parts, *decoded.split("/")]
-    for step in steps:
-        if step == ".." and not path:
+    path = list(base_dir.parts)
+    for step in parts.path.split("/"):
+        dots = re.sub("%2e", ".", step, flags=re.IGNORECASE)
+        if dots not in {".", ".."}:
+            path.append(unquote(step))
+        elif dots == ".." and not path:
             raise ValueError(f"{label} contains unsafe asset URL {raw}")
-        if step == "..":
+        elif dots == "..":
             path.pop()
-        elif step != ".":
-            path.append(step)
-    if steps[-1] in {".", ".."}:
+    if dots in {".", ".."}:
         path.append("")
-    if path == [""]:
-        return None
-    if "" in path:
-        raise ValueError(f"{label} names {raw}, where a gallery finds nothing: name a file, without an extra slash")
-    return "/".join(path)
+    name = "/".join(path)
+    if {".", ".."} & set(name.split("/")):
+        raise ValueError(f"{label} contains unsafe asset URL {raw}")
+    return name or None
 
 
 def referenced_local_assets(text: str, name: str, *, imports: bool = False) -> set[str]:
@@ -230,22 +230,26 @@ def local_assets(root: Path, deck: str = "deck.html", *, unexported: list[str] |
     collects those, and without it they must be there. The renderer opens the deck but no page behind a link, so
     only there are a script's imports read from its text; what such a script asks for later, nobody sees."""
     pending = [(deck, "the check", False)]
-    seen: set[str] = set()
+    seen: dict[str, bool] = {}  # Each file, and whether it was read as part of a page behind a link.
     while pending:
-        name, reader, linked = pending.pop()
-        if name in seen:
+        address, reader, linked = pending.pop()
+        name = "/".join(filter(None, address.split("/")))
+        # Only for an author: a release that was made with such a link keeps its proof.
+        if unexported is not None and name != address:
+            raise ValueError(f"{reader} names {address}, where a gallery finds nothing: name a file, without an extra slash")
+        kind = PurePosixPath(name).suffix.lower()
+        linked |= name != deck and kind in {".html", ".htm"}
+        if seen.get(name) in {True, linked}:
             continue
         if unexported is not None and name.lower().endswith((".pdf", ".pptx")) and not (root / name).exists():
             unexported.append(name)
             continue
         path = input_file(root, name, reader)
-        seen.add(name)
-        kind = path.suffix.lower()
-        linked |= name != deck and kind in {".html", ".htm"}
+        seen[name] = linked
         if kind in {".html", ".htm", ".svg", ".css"} or linked and kind in {".js", ".mjs"}:
             text = path.read_text(encoding="utf-8")
             pending.extend((asset, name, linked) for asset in referenced_local_assets(text, name, imports=linked))
-    return seen
+    return set(seen)
 
 
 def css_rules(css: str) -> list[list[str]]:
