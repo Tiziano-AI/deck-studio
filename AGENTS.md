@@ -17,6 +17,9 @@ it ships or is dropped.
   only with a new comparison. Adding conditions about what a deck should say was
   tried twice and crowded the slides. A final check for things the audience hasn't
   been given was tried once: readers met fewer gaps, but the decks weren't better.
+  So was telling agents to hold title, frame, scale and crop still between slides
+  of one layout: titles jumped less, but both judges found two of six decks more
+  monotonous than the old ones, and never the other way round.
 - The tools start only the package's own browser, through `browser_runtime.mjs`,
   with its sandbox on. Don't add another route or a way around a refusal.
 - `delivery_profile.mjs` is part of every stored proof, byte for byte

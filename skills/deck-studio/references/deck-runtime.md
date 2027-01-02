@@ -40,7 +40,8 @@ h1, h2 { margin: 0; font-size: 72px; line-height: 1.05; }
 </html>
 ```
 
-The colors, sizes and typeface are placeholders: your direction decides them.
+The colors, sizes and typeface are placeholders: your direction decides them, and
+[the room](composition.md#density-and-type-size) the smallest sizes.
 The script comes after the stage, because it looks for the slides as soon as it
 runs. `--stage-bg` colors the area around the slide, `--slide-bg` and
 `--slide-fg` the slide itself.

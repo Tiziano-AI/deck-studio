@@ -33,11 +33,23 @@ implication when the reader would not draw it. High density can be excellent if
 the hierarchy and reading order stay clear; a sparse slide fails a costly
 decision when the evidence is missing.
 
-On the 1920×1080 stage, text a room must read is at least about 28 px, and text
-read at a desk about 24 px, labels and chart text included. Only a source line
-that nobody needs from their seat may be a little smaller. The check warns
-under 24 px and fails under 16; passing it doesn't make text comfortable. Use few type sizes, stable
-alignment and consistent spacing, so the reader can tell argument from detail.
+Size text for whoever sits farthest away. On the 1920×1080 stage that takes
+about:
+
+| Where it is read | What people must read | The smallest label |
+| --- | --- | --- |
+| A hall, the last row six picture heights away | 64 px | 42 px |
+| A meeting room, the last seat four picture heights away | 44 px | 28 px |
+| A desk, or a window shared in a call | 24 px | 24 px |
+
+A label is a few words, such as the names along a chart's axis. A sentence is
+never one, however small its job. Only a source line that nobody needs from their
+seat may be smaller. For another room, count 11 px and 7 px for every picture
+height. These are estimates for ordinary faces; one with small lowercase needs
+more. If nobody has told you the room, assume one and name it when you hand over.
+The check warns under 24 px and fails under 16, whatever the room; passing it
+doesn't make text comfortable. Use few type sizes, stable alignment and
+consistent spacing, so the reader can tell argument from detail.
 
 If content does not fit, first remove redundancy, redistribute emphasis or split
 a compound slide without losing its sequence. Shrinking everything disguises a

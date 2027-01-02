@@ -10,8 +10,11 @@ Each style is a folder in `styles/`: a finished deck of eight slides, a guide,
 its fonts and its pictures. Find the job your deck has to do, then read the
 entries under it with your hardest slide in mind. If none fits, build your own.
 Most hold eight to twelve values on a slide; for routine figures take `cutline`,
-and none is a dashboard of many series. Most would be cruel beside illness, job
-cuts or grief: an entry that can carry hard news says so.
+and none is a dashboard of many series. Their smallest text, mostly 28 to 32 px,
+suits a desk or a meeting room: for a hall,
+[enlarge it](composition.md#density-and-type-size) and put less on a slide. Most
+would be cruel beside illness, job cuts or grief: an entry that can carry hard
+news says so.
 
 ## Explain what went wrong
 
