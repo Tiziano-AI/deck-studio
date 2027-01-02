@@ -502,6 +502,14 @@ test("the key page follows its address and the other tabs, and says when nothing
     await page.getByLabel("Your access key", { exact: true }).fill(key);
     await page.keyboard.press("Enter");
   };
+  // Somebody signs in or out in the same browser. Not from one of the two windows: those load again when that happens.
+  const elsewhere = async (path, body = "") => {
+    const answer = await context.request.post(f.base + path, { headers: { accept: "application/json", origin: f.base, "content-type": "application/x-www-form-urlencoded" }, data: body });
+    assert.equal(answer.status(), 200);
+  };
+  // A window that is about to load again for another visit mustn't be sent anywhere before it has.
+  const settled = page => page.waitForFunction(() => document.readyState === "complete"
+    && document.documentElement.dataset.visit === /(?:^|; )decks_visit=([^;]*)/.exec(document.cookie)?.[1]);
   const alert = async (page, words) => {
     const message = page.getByRole("alert").getByText(words);
     await message.waitFor();
@@ -701,7 +709,7 @@ test("the key page follows its address and the other tabs, and says when nothing
   await second.waitForTimeout(200);
   assert.equal(await second.evaluate(() => window.same), true, "nobody signed in or out");
   await typed.fill("half a key");
-  await first.evaluate(() => fetch("/logout", { method: "POST", headers: { accept: "application/json" } }));
+  await elsewhere("/logout");
   await second.evaluate(() => window.dispatchEvent(new Event("focus")));
   await second.waitForFunction(() => !window.same);
   assert.equal(await typed.inputValue(), "", "a sign-out takes a typed key with it");
@@ -730,7 +738,7 @@ test("the key page follows its address and the other tabs, and says when nothing
   await second.goto(`${f.base}/login`);
   await second.route("**/login", async route => {
     if (route.request().method() === "GET") { await route.continue(); return; }
-    await first.evaluate(() => fetch("/logout", { method: "POST", headers: { accept: "application/json" } }));
+    await elsewhere("/logout");
     await route.fulfill({ status: 502, body: "" });
   });
   await enter(second, one.secret);
@@ -748,7 +756,7 @@ test("the key page follows its address and the other tabs, and says when nothing
   await second.route("**/login", async route => {
     if (route.request().method() === "GET") { await route.continue(); return; }
     for (const [path, body] of [["/login", `key=${team.secret}`], ["/logout", ""]]) {
-      await first.evaluate(([to, form]) => fetch(to, { method: "POST", headers: { accept: "application/json" }, body: new URLSearchParams(form) }), [path, body]);
+      await elsewhere(path, body);
       await second.evaluate(() => { window.dispatchEvent(new Event("focus")); return new Promise(done => setTimeout(done, 100)); });
       await typed.fill("another key"); // typed while the page waits
     }
@@ -766,7 +774,7 @@ test("the key page follows its address and the other tabs, and says when nothing
   await second.getByRole("button", { name: "Show key" }).click();
   await typed.fill("half a key");
   for (const [path, body] of [["/login", `key=${team.secret}`], ["/logout", ""]])
-    await first.evaluate(([to, form]) => fetch(to, { method: "POST", headers: { accept: "application/json" }, body: new URLSearchParams(form) }), [path, body]);
+    await elsewhere(path, body);
   await second.evaluate(() => window.dispatchEvent(new Event("focus")));
   await second.waitForFunction(() => !window.same);
   assert.deepEqual([await typed.inputValue(), await typed.getAttribute("type")], ["", "password"], "a key outlived a sign-out that nobody saw");
@@ -783,7 +791,7 @@ test("the key page follows its address and the other tabs, and says when nothing
   const resent = [];
   second.on("request", request => { if (request.method() === "POST") resent.push(request.url()); });
   for (const [path, body] of [["/login", `key=${team.secret}`], ["/logout", ""]])
-    await first.evaluate(([to, form]) => fetch(to, { method: "POST", headers: { accept: "application/json" }, body: new URLSearchParams(form) }), [path, body]);
+    await elsewhere(path, body);
   await second.evaluate(() => window.dispatchEvent(new Event("focus")));
   await second.waitForFunction(() => !window.same);
   await typed.waitFor();
@@ -809,7 +817,7 @@ test("the key page follows its address and the other tabs, and says when nothing
     await page.getByRole("alert").getByText("That key doesn't work.").waitFor();
     await field.fill("half a key");
     for (const [path, body] of [["/login", `key=${team.secret}`], ["/logout", ""]])
-      await first.evaluate(([to, form]) => fetch(to, { method: "POST", headers: { accept: "application/json" }, body: new URLSearchParams(form) }), [path, body]);
+      await elsewhere(path, body);
     script.resolve();
     if (page === second) await page.getByRole("alert").waitFor({ state: "detached" });
     await page.getByRole("button", { name: "Show key" }).waitFor();
@@ -817,6 +825,7 @@ test("the key page follows its address and the other tabs, and says when nothing
     await page.unrouteAll();
   }
   await full.close();
+  await settled(second);
   // Nor one typed into a page that somebody stopped from leaving after the sign-in. It still waits to leave.
   await second.goto(`${f.base}/login`);
   await second.route("**/collection", route => route.abort("aborted"));
@@ -824,7 +833,7 @@ test("the key page follows its address and the other tabs, and says when nothing
   await enter(second, team.secret);
   await cut;
   await typed.fill("half a key");
-  await first.evaluate(() => fetch("/logout", { method: "POST", headers: { accept: "application/json" } }));
+  await elsewhere("/logout");
   await second.evaluate(() => window.dispatchEvent(new Event("focus")));
   await second.waitForTimeout(200);
   assert.deepEqual([second.url(), await typed.inputValue()], [`${f.base}/login`, ""], "a key outlived a sign-out on a page that waits to leave");
