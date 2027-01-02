@@ -1,7 +1,6 @@
 # How this was made
-Everything is drawn by one script in the page: SVG shapes, no canvas, no network, no 3D program.
+Everything is drawn by one readable script at the end of `deck.html`: SVG shapes, no canvas, no network, no 3D program.
 
-- `domino.js` is the script, readable. `deck.html` holds a copy between two marks; after a change run `python3 source/inline.py` (or `inline.py other.html`).
 - `check.py` recomputes every number of this deck from the links on slide 3: `python3 source/check.py`. It is written for this story; for yours, `data-check` in the page does the counting.
 - `pieces.mjs` writes the loose pieces in `images/`: `node source/pieces.mjs PATH/TO/deck-studio/scripts/browser_runtime.mjs`. For other colours add them in quotes at the end: `"--down:#ff4f1f;--lane:#62b8ab;--shade:#0b3f4a;--shadow:#0b3f4a"`.
 

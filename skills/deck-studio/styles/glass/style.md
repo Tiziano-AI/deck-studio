@@ -17,7 +17,7 @@
 | You have | Copy | Change |
 |---|---|---|
 | six versions, one line | sample line | names in HTML under the panes, on their centres |
-| a count out of a whole, over time or places | blind | `BLINDS` and `WINDOWS`: one slat is one thing; over 40, let a slat be ten and say so |
+| a count out of a whole, over time or places | blind | one slat is one thing; over 40, let a slat be ten and say so |
 | two sides, two voices, before and after | split view | the seam; the object crosses it, whole on one side, sliced on the other |
 | the rule of the test | close-up | your best close-up, the sample covering half the object |
 | how the choice behaves when conditions change | comparison | two finalists down, three conditions across |
@@ -41,4 +41,4 @@
 ## What ruins it
 A new object on every slide. Glass laid over everything as decoration. Numbers printed in a picture. A picture that contradicts its figure. Glossy stock fruit. A grid of equal cards. Thin type.
 
-**To change this deck** edit the lists at the top of `source/build.py` and run it; or edit `deck.html` by hand, every word is HTML. More in `source/README.md`.
+**To change this deck** edit `deck.html`: every word is HTML, every drawing SVG to scale. The scales are in `source/README.md`.

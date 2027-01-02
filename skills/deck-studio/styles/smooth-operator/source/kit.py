@@ -1,4 +1,4 @@
-"""The drawing kit. Standard library only. Every function returns SVG or HTML as text.
+"""The drawing kit. Standard library only. Every function returns SVG or HTML as text: print it and paste it into a slide.
 
 data-theme="light" on <html>: a low sun, and what stands there casts a shadow.
 data-theme="dark": a door stands open at the same angle, and light falls through it onto the floor.
@@ -97,38 +97,3 @@ def chart(data, zero=800, tall=540, cyan=None, bad=None, target=None, says='', w
         floor += paint; labels += lab(zero + 18)
     if target: floor += wall(104, 1816, zero - target[1]*unit); labels += f'<p class="line" style="top:{f1(zero - target[1]*unit - 48)}px">{says}</p>'
     return floor + wall(104, 1816, zero), labels, unit, step
-
-# ---- the page
-def head(title):
-    """The heading of any slide but the opening: one line up to 64 characters, two smaller lines up to 130. Longer than that is a paragraph."""
-    n = len(re.sub('&[^;]+;', '-', title)); return f'<h2{"" if n <= 50 else " class=long" if n <= 64 else " class=longer"}>{title}</h2>'
-class Deck:
-    def __init__(self, title, theme='light'): self.title, self.theme, self.slides = title, theme, []
-    def slide(self, title, body, cls, notes=''):
-        """notes = what the speaker says; the package reads them from the slide."""
-        if notes: body += f'\n<aside class="notes" hidden>{notes}</aside>'
-        self.slides.append(f'<section class="slide {cls}{"" if self.slides else " active"}" data-title="{title}">\n{body}\n</section>')
-    def opening(self, title, sub, who, s, notes=''):
-        n = len(re.sub('&[^;]+;', '-', title)); size = '' if n <= 48 else ' class="long"' if n <= 76 else ' class="longer"'
-        self.slide(title, svg('A floor seen from straight above. People stand and walk about; one of them has a hand up, and only that one is cyan.', crowd(who, s), bleed=True) + f'''
-<header><h1{size}>{title}</h1>
-<p class="sub">{sub}</p></header>
-<img class="mark on-light" src="images/wordmark-on-light.svg" alt="SmoothOperator.ai"><img class="mark on-dark" src="images/wordmark-on-dark.svg" alt="SmoothOperator.ai">''', 'opening', notes)
-    def write(self, path):
-        nl, page = '\n', Path(path)    # the viewing distance you wrote on the page's <body> stays there
-        distance = re.search(r'<body[^>]*?(\sdata-viewing-distance=(?:"[^"]*"|[^\s">]+))', page.read_text()) if page.exists() else None
-        page.write_text(f'''<!doctype html>
-<html lang="en" data-theme="{self.theme}">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{self.title}</title>
-<link rel="icon" href="data:,">
-<link rel="stylesheet" href="runtime/deck-stage.css">
-<style>
-{(HERE / 'style.css').read_text().strip()}
-</style></head>
-<body data-web-slides-studio{distance[1] if distance else ""}>
-<div class="deck-viewport"><main class="deck-stage" aria-live="polite">
-{nl.join(self.slides)}
-</main></div>
-<script src="runtime/deck-stage.js"></script>
-</body></html>
-''')

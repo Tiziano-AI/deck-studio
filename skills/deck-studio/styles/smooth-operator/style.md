@@ -20,11 +20,11 @@
 **Leave people out** when nobody decides, says or keeps something; when they'd be one icon per row; when more than nine would stand there; and for patients, pupils or debtors shown as a problem.
 
 ## Titles of any length
-`D.opening()` sets up to 48 characters at 98 px, 76 at 82, 110 at 62. `head()` sets up to 50 at 72 px, 64 at 57, 130 on two lines at 50. Longer is a paragraph: keep the claim, move the rest below. On the answer slide a claim is three lines of 27 characters. It carries its source's exceptions; if it doesn't fit with them, claim less.
+The opening's `<h1>` holds 48 characters, with `class="long"` 76, with `longer` 110. An `<h2>` holds 50, `long` 64, `longer` 130 on two lines. Anything longer is a paragraph: keep the claim, move the rest below. On the answer slide a claim is three lines of 27 characters. It carries its source's exceptions; if it doesn't fit with them, claim less.
 
 ## Evidence
 - **Passages:** quoted exactly, up to 60 words, 33–36 px, in a page, reference below. Look at the last line and the lower margin; one word alone goes away with one pixel less. `held()` puts a person under the page, which lies over their hands.
-- **Charts:** `chart()`, from zero, to scale, up to twelve values, sorted unless they have an order. Only a loss lies below the line. The title goes into whichever corner is really empty; if none is, use `head()`, `.unit` and the default size, or `tall=480` with a target or a two-line title.
+- **Charts:** `chart()`, from zero, to scale, up to twelve values, sorted unless they have an order. Only a loss lies below the line. The title goes into whichever corner is really empty; if none is, use a normal heading, `.unit` and the default size, or `tall=480` with a target or a two-line title.
   A line to stay under or reach: `target=('under', .9)`; only the excess or the gap is orange. **All negative:** call it a loss, draw it upward, `bad=` for the one in the title. **Two years:** `(name, earlier, now)`, the earlier one pale. More series: a table or two slides.
 - **Tables:** a band for each row with backing, bare floor for a row without. A cyan row only if the title speaks of it. Seven rows of 104 px, or nine of 76 at 28 px.
 - **Photograph or screenshot:** straight and whole in a leaning page, `picture()`, its source below, its keeper beside it, or footprints if nobody knows. Cropped to the point, never tinted. Shown in `source/more.jpg`.
@@ -37,4 +37,4 @@ Ask first: who stands behind this, and what isn't covered?
 
 ## What ruins it
 Shadows leaning two ways. People as decoration. Bold on something nobody checked. Footprints without saying who could stand there. An invented name in a real deck: leave the footprints empty instead.
-**To make a deck:** [start from the sample](../../references/styles.md#use-it), write your words in `source/build.py` (speaker notes: `notes=` on each slide), run it with `python3 -B`, look at both modes at full size.
+**To make a deck:** [start from the sample](../../references/styles.md#use-it), write your words in `deck.html`, draw your people, pages and charts with [the kit](source/README.md), look at both modes at full size.

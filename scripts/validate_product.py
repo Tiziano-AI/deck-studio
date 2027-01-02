@@ -140,6 +140,8 @@ def validate_styles() -> dict[str, object]:
             errors.append("carries a runtime; the package has one")
         for path, content in files.items():
             clean_text(content.decode("utf-8", "ignore"), path, errors)
+        errors += [f"{path} writes a whole page; words and sizes stand only in deck.html" for path, content in files.items()
+                   if re.fullmatch(r"source/.+\.(?:py|m?js|sh)", path) and b"data-web-slides-studio" in content]
         code = "".join(content.decode() for path, content in files.items() if re.fullmatch(r"[^/]+\.(?:html|js)", path))
         named = re.findall(r"""\b(?:fonts|images|source)/[\w./-]+\.\w+|(?<=<script src=")(?!runtime/)[\w./-]+""", code)
         errors += [f"missing {path}" for path in sorted(set(named)) if path not in files]

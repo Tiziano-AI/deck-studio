@@ -70,6 +70,10 @@ states no viewing distance, so that nobody copies one, and the check finds no
 text in it too small for a laptop. Sizes in its guide are for that distance; how
 large text must be stands only in `composition.md`.
 
+A style's words and sizes stand only in its `deck.html`, where an agent changes
+them. A script in `source/` may draw a picture that has to be calculated; it never
+writes the page. The source check refuses one that does.
+
 Changing a guide changes what agents do. Before a release that rewrites one, have
 the same requests made with the old and the new text and compared by somebody who
 doesn't know which is which.

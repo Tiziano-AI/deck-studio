@@ -30,9 +30,9 @@ When time runs out, show exactly which track has to move and the space waiting f
 
 ## Cut to time
 
-Edit `TAKES`, sides and `LIMIT` in [build.py](source/build.py) in seconds, pauses included. [Rebuild](source/README.md). If the fit changes, revisit the decision and its check.
+Write the times into [the page](deck.html), pauses included, and redraw everything that is as long as they are: spines, grooves, strip, cues and sums, each at [its scale](source/README.md). If the fit changes, revisit the decision.
 
 - With steady inward feed, radius = 846 − 24 × elapsed minutes before zoom. Compare **radial width**, never area. The 18 minutes belong to this job, not every LP.
 - The JPG holds light and grain only. Draw boundaries, tint and limit in SVG. Include all unused time in the opposite strip.
-- In `groove_map`, keep dots midway across their bands. Pull every rule left with type above. Refit angles and lengths for new names; switch to spines if crowded.
+- On the vinyl, keep dots midway across their bands. Pull every rule left with type above. Refit angles and lengths for new names; switch to spines if crowded.
 - Sum preceding tracks to verify each cue. Check small marks, glare and label spacing at full size. Resist compulsory music puns and a disc on every page.

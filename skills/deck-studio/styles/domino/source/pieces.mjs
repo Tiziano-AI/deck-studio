@@ -1,6 +1,6 @@
 // Writes the loose pieces in images/ with the page's own script. node source/pieces.mjs PATH/TO/deck-studio/scripts/browser_runtime.mjs
 import { readFile, writeFile } from 'node:fs/promises'; import { resolve } from 'node:path'; import { pathToFileURL } from 'node:url';
-const { launchBrowser } = await import(pathToFileURL(resolve(process.argv[2])).href), here = new URL('.', import.meta.url), js = await readFile(new URL('domino.js', here), 'utf8');
+const { launchBrowser } = await import(pathToFileURL(resolve(process.argv[2])).href), here = new URL('.', import.meta.url), js = (await readFile(new URL('../deck.html', here), 'utf8')).match(/<script>\n([\s\S]*?)<\/script>/)[1];
 const run = (o, w, h = 200) => `<svg width="${w}" height="${h}" data-minute="60" ${o}></svg>`;
 const P = { 'run-standing': run('data-run="5" data-bare', 420, 240), 'run-falling': run('data-run="6" data-fell="3" data-bare', 480, 240), 'run-fallen': run('data-run="5" data-bare', 480, 240).replace('data-run', 'data-fell="5" data-run'), 'run-with-gap': run('data-run="11" data-fell="3" data-gap="4-8" data-arrow', 860, 240), 'block-standing': `<svg width="260" height="200" data-bare data-tally="1 up" data-step="250" data-tall="130"></svg>`, 'block-fallen': `<svg width="290" height="200" data-bare data-tally="1 down" data-step="250" data-tall="130"></svg>` };
 P['run-standing'] = P['run-standing'].replace('data-run', 'data-fell="0" data-run');
