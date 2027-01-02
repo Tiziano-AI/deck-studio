@@ -7,19 +7,19 @@ import { identity, replaceFile } from "./proof_identity.mjs";
 import { captureDeck, DESKTOP, safeError } from "./capture_runtime.mjs";
 import { LIBRARY_DELIVERY } from "./delivery_profile.mjs";
 
-// A 13 to 15-inch laptop showing the slide full screen, seen from 38 to 62 cm.
-const LAPTOP_DISTANCE = 3;
-
 // Judges only what the browser's own measurements settle; what they leave open is not judged and is
 // left to the visual review that every slide gets.
 async function inspectPage(page, index, slideCount, viewingDistance) {
   return page.evaluate(({ index, slideCount, width, height, viewingDistance }) => {
     const HARD_MIN_FONT_PX = 16;
-    // What a letter must measure for each picture height between it and its reader. Text that is read: the
-    // smallest letters, 1/200 of the distance (AVIXA V202.01). A label: its capitals, 16 minutes of arc (ISO
-    // 9241-303). Scripts without capitals: the type size that gives their letters ISO's heights for Japanese.
-    const READ = { letters: 5.4, size: 11 };
-    const LABEL = { letters: 5, size: 7 };
+    // What a letter must measure, and the type size of an ordinary face that gives it. People who watch together can't
+    // come closer or take their time: for each picture height between them and the slide the small letters get 1/200 of
+    // the distance (AVIXA V202.01), and the capitals of a label 16 minutes of arc (ISO 9241-303). Nobody gets less than
+    // somebody who reads alone, three picture heights from a slide that fills a laptop: 0.2 degrees for the small
+    // letters, where reading reaches its full speed (Legge and Bigelow 2011), and again 16 minutes for the capitals.
+    // Scripts without capitals go by the type size, which gives their letters ISO's heights for Japanese.
+    const READ = { letters: Math.max(11.8, 5.4 * viewingDistance), size: Math.max(24, 11 * viewingDistance) };
+    const LABEL = { letters: Math.max(16, 5 * viewingDistance), size: Math.max(24, 7 * viewingDistance) };
     const LABEL_WORDS = 6;
     const SIZE_TOLERANCE = 0.97;
     const DENSITY_WORD_WARNING = 180;
@@ -134,19 +134,19 @@ async function inspectPage(page, index, slideCount, viewingDistance) {
       return words <= LABEL_WORDS && !(words > 2 && /[.!?\u2026\u3002\uff01\uff1f]["'\u2019\u201d\u00bb)\]]*$/.test(text));
     }
 
-    // The type size this text would need for the reader farthest away, where it falls short of it. Raised
+    // The type size this text would need for its farthest reader, where it falls short of it. Raised
     // and lowered signs are always smaller than the words they belong to.
     function sizeNeeded(element, style, fontSize) {
       if (element.closest("sup, sub")) return null;
       const own = Array.from(element.childNodes).filter((node) => node.nodeType === Node.TEXT_NODE).map((node) => node.data).join("");
       const label = isLabel(element);
       const { letters, size } = label ? LABEL : READ;
-      let needed = size * viewingDistance;
+      let needed = size;
       if (/[\p{Lu}\p{Ll}\p{N}]/u.test(own) && !/[\p{Lo}]/u.test(own)) {
         const small = !label && /\p{Ll}/u.test(own) && style.textTransform !== "uppercase" && style.fontVariantCaps === "normal";
         pen.font = `${style.fontStyle} ${style.fontWeight} 100px ${style.fontFamily}`;
         const drawn = pen.measureText(small ? "x" : "H").actualBoundingBoxAscent / 100;
-        if (drawn > 0) needed = (letters * viewingDistance) / drawn;
+        if (drawn > 0) needed = letters / drawn;
       } else if (!/[\p{L}\p{N}]/u.test(own)) return null;
       return fontSize < needed * SIZE_TOLERANCE ? { fontSizePx: fontSize, neededPx: Math.max(HARD_MIN_FONT_PX, Math.ceil(needed)), label } : null;
     }
@@ -591,7 +591,7 @@ function saySmallType(slides, distance) {
       const needed = [...new Set(texts.map(({ neededPx }) => neededPx))].sort((a, b) => a - b);
       const examples = [...new Set(texts.map(quote))];
       const where = [...new Set(texts.map(({ index }) => index))];
-      return `Too small from ${distance} picture heights: ${fontSizePx} px, where ${label ? "a label" : "text to read"} in this face needs ${needed.length > 1 ? `${needed[0]} to ${needed.at(-1)}` : needed[0]} px: `
+      return `Too small ${distance ? `from ${distance} picture heights` : "for somebody who reads alone"}: ${fontSizePx} px, where ${label ? "a label" : "text to read"} in this face needs ${needed.length > 1 ? `${needed[0]} to ${needed.at(-1)}` : needed[0]} px: `
         + `${examples.slice(0, 2).join(" and ")}${examples.length > 2 ? `, and ${examples.length - 2} more` : ""} (slide${where.length > 1 ? "s" : ""} ${where.join(", ")})`;
     });
 }
@@ -670,12 +670,12 @@ async function run() {
       const cdp = await page.context().newCDPSession(page);
       await cdp.send("DOM.enable");
       await cdp.send("CSS.enable");
-      // How many picture heights away the farthest reader is. Without it the deck is measured for a laptop.
+      // How many picture heights away the farthest reader is. Somebody who reads alone can come as close as they like.
       const stated = await page.evaluate(() => document.body.dataset.viewingDistance);
-      report.viewing_distance = Number(stated) >= 1 && Number(stated) <= 20 ? Number(stated) : LAPTOP_DISTANCE;
-      if (report.viewing_distance !== Number(stated)) {
-        report.warnings.push(`${stated === undefined ? "The deck doesn't say how far away its farthest reader is" : `data-viewing-distance="${stated}" isn't a number of picture heights`}: `
-          + `its text was measured for one reader at a laptop. For a room or a call write data-viewing-distance on <body>, 4 or 6 for example`);
+      report.viewing_distance = Number(stated) >= 1 && Number(stated) <= 20 ? Number(stated) : 0;
+      if (!report.viewing_distance && stated !== "alone") {
+        report.warnings.push(`${stated === undefined ? "The deck doesn't say who reads it from how far away" : `data-viewing-distance="${stated}" is neither "alone" nor a number of picture heights`}: `
+          + `its text was measured for somebody who reads alone. Write data-viewing-distance on <body>, 4 for a meeting room or a call, 6 for a hall, or "alone"`);
       }
       const declared = await page.evaluate(() => [...document.fonts].map((face) => face.family.replace(/^["']|["']$/g, "").toLowerCase()));
       for (let index = 0; index < slideCount; index++) {

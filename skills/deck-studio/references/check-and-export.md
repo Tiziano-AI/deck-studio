@@ -34,14 +34,13 @@ what, on which slide.
 | `source_changed_during_rendering`, `empty_screenshot` | Save, then render again. |
 
 Its `warnings` don't fail the check: text too small for the
-[distance the page states](composition.md#density-and-type-size), one line for
+[reader the page states](composition.md#density-and-type-size), one line for
 each size, with the size this face would need; text that overlaps or is covered, letters a font lacks (every computer draws them in another one), letters
 that no font here has (a box stands in the pictures and the PDF: bring a font that
 has them), slides with more than 180 words or 1,200 characters, and fonts that
 nothing uses. Look at each one and decide: repair it, or know why it is right for
 this audience. Small text is right only where nobody has to read it from their
-seat; stating a shorter distance than the real one hides it from you, not from
-them.
+seat; stating a nearer reader than the real one hides it from you, not from them.
 
 ## Look
 

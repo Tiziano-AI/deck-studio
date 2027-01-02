@@ -42,7 +42,7 @@ h1, h2 { margin: 0; font-size: 88px; line-height: 1.05; }
 
 The colors, sizes and typeface are placeholders: your direction decides them.
 `data-viewing-distance` says how many picture heights away the farthest reader is,
-here in a meeting room, and decides
+here in a meeting room, or says `alone`, and decides
 [how large text must be](composition.md#density-and-type-size).
 The script comes after the stage, because it looks for the slides as soon as it
 runs. `--stage-bg` colors the area around the slide, `--slide-bg` and

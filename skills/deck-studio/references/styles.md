@@ -10,7 +10,7 @@ Each style is a folder in `styles/`: a finished deck of eight slides, a guide,
 its fonts and its pictures. Find the job your deck has to do, then read the
 entries under it with your hardest slide in mind. If none fits, build your own.
 Most hold eight to twelve values on a slide; for routine figures take `cutline`,
-and none is a dashboard of many series. All are drawn for one reader at a laptop;
+and none is a dashboard of many series. All are drawn for somebody who reads alone;
 only `breath` and `runout` can be read in a meeting room as they are. For people
 farther away [their text has to grow](composition.md#density-and-type-size) and a
 slide holds less: in a hall about a quarter of the words. Most would be cruel

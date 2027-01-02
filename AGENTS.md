@@ -67,8 +67,8 @@ starts it again and again. On the Mac itself, run only the tests of what you cha
 For a new or changed style, look at every slide in Safari or Chrome. Include
 Linux in the review. A Chrome review on Linux covers both requirements. Its deck
 states no viewing distance, so that nobody copies one, and the check finds no
-text in it too small for a laptop. Sizes in its guide are for that distance; how
-large text must be stands only in `composition.md`.
+text in it too small for somebody who reads alone. Sizes in its guide are for that
+reader; how large text must be stands only in `composition.md`.
 
 A style's words and sizes stand only in its `deck.html`, where an agent changes
 them. A script in `source/` may draw a picture that has to be calculated; it never

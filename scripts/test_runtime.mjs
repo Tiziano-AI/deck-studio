@@ -553,12 +553,21 @@ test("QA measures the letters for the distance the deck states", async (t) => {
   assert.match(read, /^Too small from 4 picture heights: 30 px, where text to read in this face needs 4\d px: “A sentence that somebody in the last row has to read” and “Nothing has moved\.”, and \d more \(slides 1, 2, 3\)$/);
   assert.ok(said.warnings.some(warning => /^Too small from 4 picture heights: 20 px, where a label in this face needs \d\d px: “Lime trees” and “1,240” \(slide 1\)$/.test(warning)), label);
 
-  for (const [distance, why] of [[undefined, /^The deck doesn't say how far away/], ["far", /^data-viewing-distance="far" isn't a number of picture heights/]]) {
-    const { report: laptop } = await renderQa(t, ['<p style="font-size:36px">A sentence that one reader at a laptop can read</p>', '<p style="font-size:24px">A sentence that nobody at a laptop wants to read</p>'], {}, distance);
-    assert.equal(laptop.viewing_distance, 3);
-    assert.match(laptop.warnings[0], why);
-    assert.deepEqual(laptop.viewports[0].slides.map(({ probe }) => probe.smallFontWarnings.length), [0, 1]);
+  // Somebody who reads alone gets the size of print in a book, for a label too, and nobody gets less. A deck that
+  // doesn't say who reads it is measured for them and told so.
+  const sizes = [24, 21].flatMap(size => [`<p style="font-size:${size}px">A sentence that somebody reads alone at a screen</p>`, `<p style="font-size:${size}px">Lime trees</p>`]);
+  const alone = /^Too small for somebody who reads alone: 21 px, where (?:text to read|a label) in this face needs 2\d px: /;
+  for (const [distance, why] of [["alone"], [undefined, /^The deck doesn't say who reads it/], ["far", /^data-viewing-distance="far" is neither "alone" nor a number/]]) {
+    const { report } = await renderQa(t, sizes.map(size => `${face}${size}`), { "face.ttf": font }, distance);
+    assert.equal(report.viewing_distance, 0);
+    assert.deepEqual(report.viewports[0].slides.map(({ probe }) => probe.smallFontWarnings.length), [0, 0, 1, 1]);
+    const [first, ...rest] = report.warnings;
+    if (why) assert.match(first, why); else rest.unshift(first);
+    assert.equal(rest.length, 2, rest.join("\n"));
+    for (const warning of rest) assert.match(warning, alone);
   }
+  const { report: huddle } = await renderQa(t, sizes.map(size => `${face}${size}`), { "face.ttf": font }, 3);
+  assert.deepEqual(huddle.viewports[0].slides.map(({ probe }) => probe.smallFontWarnings.length), [1, 0, 1, 1]);
 });
 
 test("a runtime loaded before its slides explains where the script belongs", async t => {
@@ -597,7 +606,7 @@ test("QA counts each visible text once and reports only real text overlaps", asy
   // The command's own summary names them, so nobody has to dig for a collision.
   assert.ok(report.warnings.includes("Slide 4: “Overlapping headline” and “Second block on top” overlap"));
   assert.ok(report.warnings.some((warning) => /^Slide 9: 200 words/.test(warning)));
-  assert.match(report.warnings[1], /^Too small from 3 picture heights: 16 px, .*: “word1 word2 .* \(slides 1, 9\)$/);
+  assert.match(report.warnings[1], /^Too small for somebody who reads alone: 16 px, .*: “word1 word2 .* \(slides 1, 9\)$/);
   assert.deepEqual(report.warnings.filter((warning) => /^Slide (1|2|3|5|6|10|13):/.test(warning)), []);
   assert.equal(nested.textChars, counted.length);
   assert.deepEqual(nested.densityWarnings, []);
