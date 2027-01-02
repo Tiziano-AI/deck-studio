@@ -1,7 +1,7 @@
 {
   "name": "deck-studio",
   "displayName": "Deck Studio",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "description": "Turn notes, a document or an old deck into a presentation, as HTML, PDF and editable PowerPoint.",
   "icon": "./skills/deck-studio/assets/deck-studio.png",
   "author": {
