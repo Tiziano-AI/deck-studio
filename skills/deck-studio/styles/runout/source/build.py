@@ -3,6 +3,7 @@ from html import escape
 from pathlib import Path
 from math import sin, cos, radians
 from itertools import accumulate
+import re
 
 HERE = Path(__file__).parent
 INK, PINK, LIME, MILK = "#190f18", "#fa94bf", "#def54a", "#fff9e8"
@@ -208,7 +209,9 @@ def close():
     return slide("Give the queue top billing", "last pink", body)
 
 def publish(pages):
-    css = (HERE / "jacket.css").read_text()
+    css, page = (HERE / "jacket.css").read_text(), HERE.parent/"deck.html"
+    # The viewing distance you wrote on the page's <body> stays there.
+    distance = re.search(r'<body[^>]*?(\sdata-viewing-distance=(?:"[^"]*"|[^\s">]+))', page.read_text()) if page.exists() else None
     doc = f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -216,11 +219,11 @@ def publish(pages):
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="runtime/deck-stage.css">
 <style>{css}</style></head>
-<body data-web-slides-studio><div class="deck-viewport"><main class="deck-stage" aria-live="polite">
+<body data-web-slides-studio{distance[1] if distance else ''}><div class="deck-viewport"><main class="deck-stage" aria-live="polite">
 """+"\n".join(pages).replace('class="slide ', 'class="slide active ',1)+"""
 </main></div><script src="runtime/deck-stage.js"></script></body></html>
 """
-    (HERE.parent/"deck.html").write_text(doc)
+    page.write_text(doc)
 
 if __name__=="__main__":
     check_story()

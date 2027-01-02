@@ -1,5 +1,5 @@
 // Static stage primitives. All dimensions below are CSS pixels on 1920 × 1080.
-import { writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 
 const css = `
 @font-face { font-family: Strike; src: url("fonts/NotoSans_Condensed-Black.ttf"); font-weight: 900; }
@@ -96,6 +96,9 @@ export function page(name,field,content,notes,split=0) {
 }
 
 export function save(pages) {
+  // The viewing distance you wrote on the page's <body> stays there.
+  const before = existsSync('deck.html') ? readFileSync('deck.html', 'utf8') : '';
+  const distance = before.match(/<body[^>]*?(\sdata-viewing-distance=(?:"[^"]*"|[^\s">]+))/)?.[1] ?? '';
   writeFileSync('deck.html', `<!doctype html>
 <html lang="en">
 <head>
@@ -106,7 +109,7 @@ export function save(pages) {
 <link rel="stylesheet" href="runtime/deck-stage.css">
 <style>${css}</style>
 </head>
-<body data-web-slides-studio>
+<body data-web-slides-studio${distance}>
 <div class="deck-viewport"><main class="deck-stage" aria-live="polite">
 ${pages.join('\n').replace('class="slide ', 'class="slide active ')}
 </main></div>

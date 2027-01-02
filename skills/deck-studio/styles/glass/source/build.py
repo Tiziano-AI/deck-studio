@@ -1,5 +1,5 @@
 """Writes ../deck.html. Every number that is drawn comes from the lists below; change a list and run `python3 build.py`."""
-import math, pathlib
+import math, pathlib, re
 from reed import band, ellipse, bezier, path, plain, reeded, shine, rays
 
 ORANGE, COBALT, LEAF, INK, SAGE, CREAM = '#f26a0a', '#1238c9', '#2f7a2a', '#10201f', '#b9cfbf', '#efe9dc'
@@ -170,7 +170,7 @@ CSS = '''@font-face{font-family:"Proza Libre";src:url("fonts/ProzaLibre-Medium.t
 .slide svg{left:0;top:0;width:1920px;height:1080px}.slide b,.slide h1,.slide h2{font-weight:800}
 .full{left:0;top:0;width:1920px;height:1080px}
 h1{letter-spacing:-.018em;white-space:nowrap}h2{font-size:72px;line-height:80px;letter-spacing:-.012em}
-.b{font-size:34px;line-height:48px}.r{font-size:38px;line-height:55px}.s{font-size:29px;line-height:40px}.d{font-size:32px;line-height:44px}
+.b{font-size:34px;line-height:48px}.r{font-size:38px;line-height:55px}.s{font-size:32px;line-height:42px}.d{font-size:32px;line-height:44px}
 .name{top:822px;width:280px;text-align:center;font-size:48px;line-height:58px;font-weight:800}
 .v{text-align:center;font-size:66px;line-height:76px;font-weight:800}.h{text-align:center;font-size:32px;line-height:40px}
 .n{font-size:36px;line-height:58px}.n b{font-size:48px}.hot{color:var(--rust)}
@@ -193,6 +193,10 @@ NOTES = [f'Everything here is invented. Let people look along the shelf before y
 SLIDES = [('Can we let the light in', shelf), ('29 of 36 blinds are down', blinds), ('Inside and outside', two_sides), ('Only the glass changes', test),
           ('Three distances', steps), ('Reeds repeat, satin smears', why), ('Six panes, one view', table), ('Keep the blind', night)]
 
+page = pathlib.Path(__file__).resolve().parent.parent/'deck.html'
+# The viewing distance you wrote on the page's <body> stays there.
+distance = re.search(r'<body[^>]*?(\sdata-viewing-distance=(?:"[^"]*"|[^\s">]+))', page.read_text()) if page.exists() else None
+
 html = f'''<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Behind the glass</title>
 <link rel="icon" href="data:,">
@@ -200,9 +204,9 @@ html = f'''<!doctype html>
 <style>
 {CSS}
 </style></head>
-<body data-web-slides-studio><div class="deck-viewport"><main class="deck-stage" aria-live="polite">
+<body data-web-slides-studio{distance[1] if distance else ""}><div class="deck-viewport"><main class="deck-stage" aria-live="polite">
 ''' + '\n'.join(f'<section class="slide{" active" if i == 0 else ""}{" dark" if f is night else " paper" if f is table else ""}" data-title="{t}">\n{f()}\n<aside class="notes" hidden>{NOTES[i]}</aside>\n</section>' for i, (t, f) in enumerate(SLIDES)) + '''
 </main></div><script src="runtime/deck-stage.js"></script></body></html>
 '''
-(pathlib.Path(__file__).resolve().parent.parent/'deck.html').write_text(html)
+page.write_text(html)
 print('deck.html', len(html), 'bytes; one reed shows', round(one_reed, 1), 'cm; total', total, 'per flat', flat, glass_cost)

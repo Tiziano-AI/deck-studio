@@ -76,7 +76,7 @@ D.slide('Our wind answer got better twice, then it stopped', svg('One page on it
 {days}
 {note(0, 300, 'No charge<br>if the wind<br>breaks it.')}{note(1, 500, 'No charge<br>for the<br>first one<br>it breaks.')}{note(3, 500, 'The first<br>is free, the<br>next costs<br>6&nbsp;crowns.')}
 <p class="wait" style="left:{f1(W[2][2] - 260)}px;top:{top + 44}px"><b>Eight days</b>Nobody asks what a repair costs.</p>
-{step5(W[0][0], 220, 'Tam Fennick', 'writes down what we say.')}{step5(W[1][0], 220, 'Ines Vall', 'limits it to the first one.')}{step5(W[3][0], 215, 'Bram Tully', 'asks, and adds the price.')}{step5(W[3][1] + 10, 232, 'Odile Marrow', 'asks: “Who says it was the wind?”')}{step5(1664, 170, 'Pia Lund', 'has no sign to print.')}''', 'path',
+{step5(W[0][0], 220, 'Tam Fennick', 'writes down what we say.')}{step5(W[1][0], 220, 'Ines Vall', 'limits it to the first one.')}{step5(W[3][0], 215, 'Bram Tully', 'asks, and adds the price.')}{step5(W[3][1] + 10, 254, 'Odile Marrow', 'asks: “Who says it was the wind?”')}{step5(1664, 170, 'Pia Lund', 'has no sign to print.')}''', 'path',
     'Tam wrote it down in three days, Ines made it fair in three more. Then it lay for eight days. Bram added the price. And Odile asked the question none of us could answer.')
 
 # ---- 7  one enormous thing, drawn upright in centimetres; the kit lays its shadow down

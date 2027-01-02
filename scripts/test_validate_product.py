@@ -5,6 +5,8 @@ import io
 import json
 from pathlib import Path
 import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -151,6 +153,24 @@ class SourceTests(unittest.TestCase):
                 shutil.rmtree(self.root / "skills")
                 self.write_style()
                 validator.validate_styles()
+
+    def test_a_rebuilt_style_is_the_deck_that_ships_and_keeps_its_distance(self):
+        styles = SOURCE / "skills/deck-studio/styles"
+        python = (sys.executable, "-B", "source/build.py")
+        builders = {"glass": python, "rebound": ("node", "source/launch.mjs"), "runout": python, "smooth-operator": python}
+        writers = {path.relative_to(styles).parts[0] for path in styles.glob("*/source/*")
+                   if path.suffix in {".py", ".mjs", ".js"} and "<body data-web-slides-studio" in path.read_text()}
+        self.assertEqual(writers, set(builders), "every style whose script writes the whole page is rebuilt here")
+        for style, command in builders.items():
+            with self.subTest(style):
+                page = Path(shutil.copytree(styles / style, self.root / style)) / "deck.html"
+                shipped = page.read_text()
+                hall = shipped.replace("<body data-web-slides-studio", '<body data-web-slides-studio data-viewing-distance="6"')
+                self.assertNotEqual(hall, shipped)
+                for before in (shipped, hall):
+                    page.write_text(before)
+                    subprocess.run(command, cwd=page.parent, check=True, capture_output=True)
+                    self.assertTrue(page.read_text() == before, "the script's deck differs from deck.html")
 
     def test_a_checkout_below_a_dependency_directory_is_still_checked(self):
         self.write_skill("[broken](absent.md)")

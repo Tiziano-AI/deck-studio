@@ -115,7 +115,9 @@ class Deck:
 <p class="sub">{sub}</p></header>
 <img class="mark on-light" src="images/wordmark-on-light.svg" alt="SmoothOperator.ai"><img class="mark on-dark" src="images/wordmark-on-dark.svg" alt="SmoothOperator.ai">''', 'opening', notes)
     def write(self, path):
-        nl = '\n'; Path(path).write_text(f'''<!doctype html>
+        nl, page = '\n', Path(path)    # the viewing distance you wrote on the page's <body> stays there
+        distance = re.search(r'<body[^>]*?(\sdata-viewing-distance=(?:"[^"]*"|[^\s">]+))', page.read_text()) if page.exists() else None
+        page.write_text(f'''<!doctype html>
 <html lang="en" data-theme="{self.theme}">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{self.title}</title>
 <link rel="icon" href="data:,">
@@ -123,7 +125,7 @@ class Deck:
 <style>
 {(HERE / 'style.css').read_text().strip()}
 </style></head>
-<body data-web-slides-studio>
+<body data-web-slides-studio{distance[1] if distance else ""}>
 <div class="deck-viewport"><main class="deck-stage" aria-live="polite">
 {nl.join(self.slides)}
 </main></div>
