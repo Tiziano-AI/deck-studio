@@ -62,8 +62,9 @@ following a changed deck.
 
 A tool can record that slides were rendered, never that they are good. That is
 the review's job, written by whoever looked. Its record names the files before
-anybody looks, and after that only the reviewer writes to it. So a file swapped
-meanwhile is noticed whatever its date, and no tool can write over a verdict.
+anybody looks. It appears complete, and after that only the reviewer writes to
+it. So a file swapped meanwhile is noticed whatever its date, and no tool of ours
+writes over a verdict.
 
 The reports also carry the SHA-256 of `delivery_profile.mjs`. **Changing one byte
 of that file, even a comment, means no stored release can be selected again until

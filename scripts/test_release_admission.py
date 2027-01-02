@@ -267,6 +267,22 @@ class ReviewCommandTests(unittest.TestCase):
             review_deck.review_deck(self.root, start=True)
         self.assertEqual(self.review.read_bytes(), rejected)
         self.review.unlink()
+        # Nor one that is saved the moment the record appears: it is complete by then, and nothing writes to it again.
+        name_it = os.link
+        def reject_at_once(source, target):
+            self.assertFalse(self.review.exists())
+            name_it(source, target)
+            write_json(self.review, {**json.loads(self.review.read_bytes()), **WORDS, "verdict": "rejected"})
+        with patch.object(review_deck.os, "link", side_effect=reject_at_once) as link:
+            review_deck.review_deck(self.root, start=True)
+        link.assert_called_once()
+        self.assertEqual(json.loads(self.review.read_bytes())["verdict"], "rejected")
+        self.assertIn("its verdict is 'rejected'", self.command(ok=False)["error"])
+        self.assertEqual(list(self.review.parent.glob(".review-*")), [])
+        self.review.unlink()
+        with patch.object(review_deck.os, "link", side_effect=OSError(45, "Operation not supported")), self.assertRaisesRegex(OSError, "copy the deck folder"):
+            review_deck.review_deck(self.root, start=True)
+        self.assertEqual([self.review.exists(), list(self.review.parent.glob(".review-*"))], [False, []])
         self.review.symlink_to("elsewhere.json")
         self.assertIn("is there already", self.command("--start", ok=False)["error"])
         self.assertFalse((self.root / "proof/elsewhere.json").exists())
