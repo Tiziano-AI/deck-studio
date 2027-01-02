@@ -35,15 +35,15 @@ def row(root, name):
     return {"path": name, "sha256": hashlib.sha256(path.read_bytes()).hexdigest(), "bytes": path.stat().st_size}
 
 
-DRAFT = {"reviewer": "Synthetic test fixture", "verdict": "accepted",
+WORDS = {"reviewer": "Synthetic test fixture", "verdict": "accepted",
          "inspected": ["html", "pdf", "pptx"],
          "look": "Synthetic mechanics only; no visual acceptance is claimed.",
          "hardest_slide": "Slide 1: a synthetic fixture, not a visual test.",
-         "tradeoff": "Exercises binding, not rendering.", "unchecked": "Appearance."}
+         "tradeoff": "Exercises identity, not rendering.", "unchecked": "Appearance."}
 
 
 def synthetic_review(root, *, linked=(), **fields):
-    review = {**DRAFT, **fields, "schema_version": 3}
+    review = {**WORDS, **fields, "schema_version": 3}
     review["sha256"] = {name: admission.digest(root / name) for name in (*admission.REPORTS, *review.get("evidence", []), *linked)}
     write_json(root / admission.REVIEW, review)
 
@@ -124,7 +124,7 @@ def add_native_pptx(root, manifest, *, historical=False):
     if historical:
         write_json(root / contract["review"], {"schema_version": 1, "kind": "native-pptx-review", "synthetic": True,
                   "report": row(root, contract["report"]), "verdict": "accepted", "reviewer": "Synthetic fixture",
-                  "reviewedSlides": list(range(1, count + 1)), "notes": DRAFT["look"]})
+                  "reviewedSlides": list(range(1, count + 1)), "notes": WORDS["look"]})
     else:
         synthetic_review(root)
     manifest["pptx"] = dict(contract)
@@ -182,10 +182,9 @@ class ReviewCommandTests(unittest.TestCase):
         make_release(self.root)
         (self.root / "deck-manifest.json").unlink()
         self.review = self.root / admission.REVIEW
-        self.draft = {**DRAFT, "evidence": ["proof/navigation.log"]}
+        self.review.unlink()
         self.extra = self.root / "proof/navigation.log"
         self.extra.write_text("Synthetic keyboard check")
-        write_json(self.review, self.draft)
 
     def command(self, *args, ok=True):
         result = subprocess.run([sys.executable, "-B", SCRIPTS / "review_deck.py", self.root, *args],
@@ -195,6 +194,13 @@ class ReviewCommandTests(unittest.TestCase):
         receipt = json.loads(result.stdout)
         self.assertIs(receipt["ok"], ok)
         return receipt
+
+    def start(self):
+        return self.command("--start", "--evidence", "proof/navigation.log")
+
+    def fill_in(self, **words):
+        """What the reviewer does by hand: the words, and nothing else in the record."""
+        write_json(self.review, {**json.loads(self.review.read_bytes()), **WORDS, **words})
 
     def link_appendix(self):
         """A page the deck links to, which neither capture loaded."""
@@ -207,80 +213,90 @@ class ReviewCommandTests(unittest.TestCase):
             report = json.loads(path.read_bytes())
             report["source"]["files"] = [row(self.root, "deck.html")]
             write_json(path, report)
-        write_json(self.review, self.draft)
         return appendix
 
-    def test_refuses_to_bind_a_draft_older_than_anything_it_binds(self):
-        self.link_appendix()
-        original = self.review.read_bytes()
-        written = self.review.stat().st_mtime_ns
-        for name in (*admission.REPORTS, "proof/navigation.log", "appendix.html"):
-            path = self.root / name
-            with self.subTest(name=name):
-                os.utime(path, ns=(written, written + 1_000_000_000))
-                self.assertIn(f"{name} is newer", self.command("--bind", ok=False)["error"])
-                self.assertEqual(self.review.read_bytes(), original)
-                os.utime(path, ns=(written, written))
-        self.command("--bind")
-
-    def test_bind_preserves_an_edit_made_during_verification(self):
-        edited = {**self.draft, "verdict": "rejected"}
-        def edit(*args, **kwargs):
-            result = admission.reviewed_inputs(*args, **kwargs)
-            write_json(self.review, edited)
-            return result
-        with patch.object(review_deck, "reviewed_inputs", side_effect=edit):
-            with self.assertRaisesRegex(ValueError, "changed during binding"):
-                review_deck.review_deck(self.root, bind=True, expect_slides=1)
-        self.assertEqual(json.loads(self.review.read_bytes()), edited)
-
-    def test_refuses_to_bind_in_a_release(self):
-        write_json(self.root / "deck-manifest.json", {})
-        self.assertIn("not a release", self.command("--bind", ok=False)["error"])
-        self.assertEqual(json.loads(self.review.read_bytes()), self.draft)
-
-    def test_bind_includes_a_linked_appendix_neither_capture_loaded(self):
+    def test_a_started_record_names_every_file_and_waits_for_the_reviewers_words(self):
         appendix = self.link_appendix()
-        self.command("--bind")
-        self.assertEqual(json.loads(self.review.read_bytes())["sha256"]["appendix.html"], admission.digest(appendix))
-        self.command()
-        appendix.write_text("<p>Different appendix</p>")
-        self.assertIn("stale", self.command(ok=False)["error"])
-
-    def test_bind_then_read_only_verify_and_never_automatically_rebind(self):
-        self.command(ok=False)
-        self.command("--bind", "--expect-slides", "1")
-        bound = self.review.read_bytes()
-        expected = {name: admission.digest(self.root / name) for name in (*admission.REPORTS, "proof/navigation.log")}
-        self.assertEqual(json.loads(bound), {**self.draft, "schema_version": 3, "sha256": expected})
-        self.command()
-        for name in expected:
+        self.assertEqual(self.command("--start", "--evidence", "proof/navigation.log", "--expect-slides", "1")["status"], "started")
+        names = (*admission.REPORTS, "proof/navigation.log", "appendix.html")
+        record = json.loads(self.review.read_bytes())
+        self.assertEqual(record, {**dict.fromkeys(WORDS, ""), "inspected": [], "schema_version": 3, "evidence": ["proof/navigation.log"],
+                                  "sha256": {name: admission.digest(self.root / name) for name in names}})
+        self.assertIn("must accept", self.command(ok=False)["error"])
+        self.fill_in(tradeoff="")
+        self.assertIn("'tradeoff' must be", self.command(ok=False)["error"])
+        self.fill_in()
+        filled = self.review.read_bytes()
+        self.assertEqual(self.command("--expect-slides", "1")["status"], "verified")
+        self.assertEqual(self.review.read_bytes(), filled, "looking whether it holds writes nothing")
+        for name in names:
             path = self.root / name
             original = path.read_bytes()
             path.write_bytes(original + b"\n")
             with self.subTest(name=name):
-                self.command(ok=False)
-                self.command("--bind", ok=False)
-                self.assertEqual(self.review.read_bytes(), bound)
+                self.assertIn(f"stale visual review: {name} changed", self.command(ok=False)["error"])
             path.write_bytes(original)
+        appendix.unlink()
+        self.assertIn("appendix.html", self.command(ok=False)["error"])
 
-    def test_failed_or_incomplete_captures_leave_the_draft_alone(self):
-        original = self.review.read_bytes()
+    def test_the_files_count_not_their_dates(self):
+        appendix = self.link_appendix()
+        older = self.root.parent / "older.html"
+        older.write_text("<p>An appendix nobody reviewed</p>")
+        os.utime(older, (1, 1))
+        self.start()
+        self.fill_in()
+        for name in (*admission.REPORTS, "proof/navigation.log", "appendix.html"):
+            os.utime(self.root / name, (4_000_000_000, 4_000_000_000))
+        self.command()
+        older.replace(appendix)
+        self.assertIn("stale visual review: appendix.html changed", self.command(ok=False)["error"])
+
+    def test_no_verdict_is_ever_written_over(self):
+        self.start()
+        self.fill_in(verdict="rejected")
+        rejected = self.review.read_bytes()
+        self.assertIn("its verdict is 'rejected'", self.command(ok=False)["error"])
+        self.assertIn("is there already", self.command("--start", ok=False)["error"])
+        self.review.unlink()
+        def reject(*args, **kwargs):
+            result = admission.reviewed_inputs(*args, **kwargs)
+            self.review.write_bytes(rejected)
+            return result
+        with patch.object(review_deck, "reviewed_inputs", side_effect=reject), self.assertRaises(FileExistsError):
+            review_deck.review_deck(self.root, start=True)
+        self.assertEqual(self.review.read_bytes(), rejected)
+        self.review.unlink()
+        self.review.symlink_to("elsewhere.json")
+        self.assertIn("is there already", self.command("--start", ok=False)["error"])
+        self.assertFalse((self.root / "proof/elsewhere.json").exists())
+
+    def test_a_record_written_without_starting_it_is_refused(self):
+        write_json(self.review, WORDS)
+        self.assertIn("names no files", self.command(ok=False)["error"])
+
+    def test_refuses_to_start_in_a_release(self):
+        write_json(self.root / "deck-manifest.json", {})
+        self.assertIn("not in a release", self.command("--start", ok=False)["error"])
+        self.assertFalse(self.review.exists())
+
+    def test_failed_or_incomplete_captures_start_no_review(self):
         for name, changes in (("proof/report.json", {"ok": False}), ("proof/pdf-report.json", {"pageCount": 2}),
                               ("proof/pptx-report.json", {"slides": []})):
             path = self.root / name
             before = path.read_bytes()
             write_json(path, {**json.loads(before), **changes})
-            self.review.touch()
             with self.subTest(name=name):
-                self.command("--bind", ok=False)
-                self.assertEqual(self.review.read_bytes(), original)
+                self.command("--start", ok=False)
             path.write_bytes(before)
-        self.review.touch()
-        self.command("--bind", "--expect-slides", "2", ok=False)
+        self.command("--start", "--expect-slides", "2", ok=False)
+        for evidence in ("proof/missing.log", "deck.html", "proof/report.json"):
+            with self.subTest(evidence=evidence):
+                self.command("--start", "--evidence", evidence, ok=False)
         self.extra.write_text("DECKS_MANAGEMENT_TOKEN")
-        self.command("--bind", ok=False)
-        self.assertEqual(self.review.read_bytes(), original)
+        self.command("--start", "--evidence", "proof/navigation.log", ok=False)
+        self.assertFalse(self.review.exists())
+        self.command("--evidence", "proof/navigation.log", ok=False)
 
 
 class ReleaseAdmissionTests(unittest.TestCase):
@@ -422,7 +438,7 @@ class ReleaseAdmissionTests(unittest.TestCase):
                     admission.admit_release(self.root)
 
     def test_review_requires_acceptance_and_all_the_reviewers_words(self):
-        for field in DRAFT:
+        for field in WORDS:
             for value in (" ", None, 1, []):
                 with self.subTest(field=field, value=value), self.rebound(admission.REVIEW, lambda r: r.update({field: value})):
                     with self.assertRaises(admission.AdmissionError):
@@ -441,7 +457,7 @@ class ReleaseAdmissionTests(unittest.TestCase):
             original = path.read_bytes()
             path.write_bytes(original + b"\n")
             self.rehash(name)
-            with self.subTest(name=name), self.assertRaisesRegex(admission.AdmissionError, "stale or unbound"):
+            with self.subTest(name=name), self.assertRaisesRegex(admission.AdmissionError, "stale visual review"):
                 admission.admit_release(self.root)
             path.write_bytes(original)
             self.rehash(name)

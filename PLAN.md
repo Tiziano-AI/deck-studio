@@ -20,27 +20,10 @@ They are two separate questions, and both wait until somebody needs them.
   which Chrome for Windows doesn't print; and the check calls Python as
   `python3`. Repair these, then run every test in [AGENTS.md](AGENTS.md) there.
 
-## Reviews and links
-
-Found with made-up decks; no real deck is known to have met any of these.
-
-- **A review should hold to what was seen.** Until a review is bound, a change is
-  noticed only by a file's date. An older file moved over a reviewed attachment
-  still counts as reviewed, and an unchanged one with a newer date doesn't. Keep
-  the identity of each file when it is inspected, and compare that.
-- **A rejection can get lost.** One saved while binding takes its last look at the
-  evidence is overwritten with the approval. Look at the draft last, or keep it
-  beside the bound review.
-- **A link with an empty part,** like `files//app.html`, passes every check, and the
-  gallery then doesn't find the page. The check should refuse it.
-
 ## The gallery's base
 
 The gallery runs on Node 26 only.
 
-- **The key page.** When a session has run out, the page loads itself again as soon
-  as somebody returns to it. What is typed while it loads is lost. Change its words
-  in place instead.
 - **The database class.** Node 26.11 renamed `DatabaseSync` to `Database` and
   keeps the old name without a warning. Node 24 knows only the old name, and
   some tests import the gallery on Node 24. Rename when they no longer do.

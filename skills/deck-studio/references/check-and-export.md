@@ -106,8 +106,17 @@ to check it.
 
 ## Record the review
 
-When you have looked at all three, as they now are, write
-`proof/visual-review.json`:
+When nothing is left to repair, start the record, before you look at all three for
+the last time:
+
+```bash
+python3 "$S/review_deck.py" . --start
+```
+
+This writes `proof/visual-review.json` with the SHA-256 of the three reports,
+which hold those of the deck, the PDF and the PowerPoint, and of every linked
+file they don't cover. Now look at them as they are, and fill in the fields it left
+empty:
 
 ```json
 {
@@ -121,18 +130,14 @@ When you have looked at all three, as they now are, write
 }
 ```
 
-```bash
-python3 "$S/review_deck.py" . --bind
-```
+The same command without `--start` tells you whether the record is complete and
+still holds. It holds for exactly those files: if one changes, delete the record,
+start a new one and look again. A gallery's library refuses a deck without it. If
+the person wanted fewer than three formats, there is no record: say in your answer
+what you looked at.
 
-This adds the SHA-256 of the three reports, which hold those of the deck, the PDF
-and the PowerPoint, and of every linked file and piece of evidence they don't
-cover. From then on the review holds for exactly those files: change one, and
-look again, delete the record and write a new one. The same command without `--bind` tells you whether it still holds. A
-gallery's library refuses a deck without it. If the person wanted fewer than
-three formats, there is nothing to bind: say in your answer what you looked at.
-
-An optional `"evidence"` lists more files under `proof/`: PNG, JPEG, GIF or
-WebP, or UTF-8 text such as `.txt`, `.md`, `.json`, `.csv` or `.log`. Keep
-paths, secrets and private screens out of the record and its evidence: a
-published deck keeps them.
+If the review rests on more files of yours, put them in `proof/` first and name
+each at the start with `--evidence proof/keys.txt`: PNG, JPEG, GIF or WebP, or
+UTF-8 text such as `.txt`, `.md`, `.json`, `.csv` or `.log`. Keep paths, secrets
+and private screens out of the record and its evidence: a published deck keeps
+them.

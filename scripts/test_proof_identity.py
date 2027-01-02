@@ -21,7 +21,7 @@ sys.path.insert(0, str(ROOT / "skills/deck-studio/scripts"))
 sys.path.insert(0, str(ROOT / "scripts"))
 import package_deck_release as packager
 from proof_identity import verify_pdf
-from test_release_admission import DRAFT, native_evidence, synthetic_review, write_json
+from test_release_admission import WORDS, native_evidence, synthetic_review, write_json
 
 # The same suite can exercise an explicitly selected installed producer while
 # source admission remains the consumer. Default is the source package.
@@ -60,12 +60,13 @@ class ProofIdentityTests(unittest.TestCase):
             if result.returncode:
                 raise AssertionError(result.stdout + result.stderr)
         # HTML and PDF are real; the native fixture and the reviewer's words
-        # test binding, not that LibreOffice ran or anyone inspected quality.
+        # test identity, not that LibreOffice ran or anyone inspected quality.
         native_evidence(cls.base, 1)
-        write_json(cls.base / "proof/visual-review.json", DRAFT)
-        result = run(sys.executable, SCRIPTS / "review_deck.py", cls.base, "--bind", "--expect-slides", 1)
+        result = run(sys.executable, SCRIPTS / "review_deck.py", cls.base, "--start", "--expect-slides", 1)
         if result.returncode:
             raise AssertionError(result.stdout + result.stderr)
+        record = cls.base / "proof/visual-review.json"
+        write_json(record, {**json.loads(record.read_text()), **WORDS})
 
     def setUp(self):
         self.case = Path(self.workspace.name) / self._testMethodName
@@ -254,7 +255,7 @@ class ProofIdentityTests(unittest.TestCase):
     def test_render_report_change_invalidates_review(self):
         with (self.source / "proof/report.json").open("a") as stream:
             stream.write("\n")
-        with self.assertRaisesRegex(ValueError, "stale or unbound visual review"):
+        with self.assertRaisesRegex(ValueError, "stale visual review: proof/report.json changed"):
             self.package()
 
     def test_screenshot_change_rejected(self):
@@ -267,7 +268,7 @@ class ProofIdentityTests(unittest.TestCase):
         path = self.source / "proof/visual-review.json"
         review = json.loads(path.read_text()); review["schema_version"] = 1
         path.write_text(json.dumps(review))
-        with self.assertRaisesRegex(ValueError, "visual review is unbound"):
+        with self.assertRaisesRegex(ValueError, "visual review names no files or is historical"):
             self.package()
 
     def test_old_schema_cannot_enter_publication(self):

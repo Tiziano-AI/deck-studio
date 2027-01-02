@@ -163,6 +163,6 @@ on their computer to hide it.
 
 ## Record it
 
-Looked at every slide? Then [record the review](check-and-export.md#record-the-review)
+When nothing is left to repair, [record the review](check-and-export.md#record-the-review)
 of all three formats. Say there which typefaces the file needs and doesn't carry,
 and in which program you opened it.

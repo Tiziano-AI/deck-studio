@@ -212,6 +212,21 @@ class PythonCompatibilityTests(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, "unsafe asset URL|needs missing.html"):
                         local_assets(root)
 
+    def test_a_link_with_an_empty_part_is_refused_because_a_gallery_finds_nothing_there(self):
+        pages = {"deck.html": deck(), "files/app.html": "<p>App</p>"}
+        for url in ("files//app.html", "files/app.html/", "files/%2Fapp.html", ".//files/app.html", "files/app.html/.", "files/"):
+            for markup in (f'<a href="{url}">x</a>', f"<style>.unused{{background:url({url})}}</style>"):
+                with self.subTest(markup=markup), tempfile.TemporaryDirectory() as folder:
+                    root = Path(folder).resolve()
+                    self.write(root, {**pages, "deck.html": deck().replace("</body>", markup + "</body>")})
+                    self.assertIn(f"deck.html names {url}, where a gallery finds nothing", self.check(root / "deck.html")["error"])
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder).resolve()
+            # What a browser makes of these has no empty part.
+            self.write(root, {"deck.html": deck().replace("</body>", """<a href="./files/../files/app.html">App</a> <a href="./">Start</a>
+                <a href="files//../app.html">App</a></body>"""), "files/app.html": '<a href="../">Back</a> <a href="..">Back</a>'})
+            self.assertEqual(local_assets(root), {"deck.html", "files/app.html"})
+
     def test_a_link_to_an_export_that_is_still_to_come_is_a_warning(self):
         page = deck().replace("</body>", '<a href="deck.pdf">PDF</a> <a href="talk.pptx">Slides</a> <a href="pitch.html">Start</a></body>')
         with tempfile.TemporaryDirectory() as folder:

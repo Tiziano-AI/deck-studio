@@ -36,7 +36,7 @@ REQUIRED_TEXT_FIELDS = ("visual_thesis", "template_fit", "density_fit", "weaknes
 ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,127}")
 GIT_COMMIT_RE = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})")
 REVIEW = "proof/visual-review.json"
-REVIEW_FIELDS = {"reviewer", "look", "hardest_slide", "tradeoff", "unchecked"}
+REVIEW_FIELDS = ("reviewer", "look", "hardest_slide", "tradeoff", "unchecked")
 NATIVE_PPTX = {"artifact": "deck.pptx", "report": "proof/pptx-report.json", "review": REVIEW}
 HISTORICAL_PPTX = {**NATIVE_PPTX, "review": "proof/pptx-visual-review.json"}
 REPORTS = ("proof/report.json", "proof/pdf-report.json", NATIVE_PPTX["report"])
@@ -176,21 +176,18 @@ def verify_render(root: Path, report: dict, slides: int, *, historical: bool = F
     return sources | {f"proof/{name}" for name in proof_paths}, f"proof/{cover}", names
 
 
-def check_review_words(review: dict, *, draft: bool) -> None:
-    fields = REVIEW_FIELDS | {"verdict", "inspected", "evidence"}
-    if not draft:
-        if type(review.get("schema_version")) is not int or review["schema_version"] != 3:
-            fail("visual review is unbound or historical; inspect all three outputs and bind a new review")
-        fields |= {"schema_version", "sha256"}
-    if extra := review.keys() - fields:
+def check_review_words(review: dict) -> None:
+    if type(review.get("schema_version")) is not int or review["schema_version"] != 3:
+        fail("visual review names no files or is historical; start a new one, then inspect all three outputs")
+    if extra := review.keys() - {*REVIEW_FIELDS, "verdict", "inspected", "evidence", "schema_version", "sha256"}:
         fail(f"unexpected review fields: {sorted(extra)}")
     if review.get("verdict") != "accepted":
-        fail("visual review must accept the outputs")
+        fail(f"visual review must accept the outputs; its verdict is {review.get('verdict')!r}")
     inspected = review.get("inspected")
     formats = ("html", "pdf", "pptx")
     if not isinstance(inspected, list) or len(inspected) != len(formats) or any(name not in inspected for name in formats):
         fail("inspected must name every delivered format exactly once: html, pdf, pptx")
-    for field in sorted(REVIEW_FIELDS):
+    for field in REVIEW_FIELDS:
         require_text(review, field)
     ensure_clean_text(json.dumps(review, ensure_ascii=False), REVIEW)
 
@@ -202,18 +199,23 @@ class ReviewedInputs(NamedTuple):
     linked: set[str]
 
 
-def reviewed_inputs(root: Path, slides: int, *, draft: bool = False, historical: bool = False,
+def reviewed_inputs(root: Path, slides: int, *, start: list[str] | None = None, historical: bool = False,
                     native: dict | None = NATIVE_PPTX) -> ReviewedInputs:
-    """Bind or check one record against exactly the report bytes we inspect."""
-    review = load_object(input_file(root, REVIEW))
+    """Check one record against exactly the report bytes we inspect, or `start` an empty one that rests on this evidence."""
+    if start is None:
+        review = load_object(input_file(root, REVIEW))
+    else:
+        review = {"schema_version": 3, "verdict": "", "inspected": [], **dict.fromkeys(REVIEW_FIELDS, "")}
+        if start:
+            review["evidence"] = start
     # Stored v3 releases can have separate reviews and keep the screenshot
     # naming they were made with. Neither relaxes the delivery profile.
     old = native != NATIVE_PPTX
     if old:
         if review.get("schema_version") != 2:
             fail("native declaration does not match the review record")
-    else:
-        check_review_words(review, draft=draft)
+    elif start is None:
+        check_review_words(review)
     citations = local_review_evidence(root, review)
     if not old and "evidence" in review:
         if len(citations) != len(review["evidence"]) or citations & {REVIEW, *REPORTS, HISTORICAL_PPTX["review"]}:
@@ -244,11 +246,15 @@ def reviewed_inputs(root: Path, slides: int, *, draft: bool = False, historical:
         # Links a capture never followed have no identity in its report.
         for name in sorted(linked - inputs - hashes.keys()):
             hashes[name] = digest(root / name)
-        if draft:
-            review = {**review, "schema_version": 3, "sha256": hashes}
-        elif review.get("sha256") != hashes:
-            fail("stale or unbound visual review: reports, linked files or evidence changed")
-    inputs |= {REVIEW, "deck.pdf", *hashes} | linked
+        if start is not None:
+            review["sha256"] = hashes
+        elif (seen := review.get("sha256")) != hashes:
+            changed = sorted(name for name in hashes if not isinstance(seen, dict) or seen.get(name) != hashes[name])
+            fail(f"stale visual review: {', '.join(changed) or 'a file it names'} changed since it was started; "
+                 "delete it, start a new one and look again")
+    inputs |= {"deck.pdf", *hashes} | linked
+    if start is None:
+        inputs.add(REVIEW)
     for name in inputs:
         if name.startswith("proof/"):
             verify_evidence_file(root / name)

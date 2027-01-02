@@ -231,7 +231,7 @@ class AtomicPackagingTests(unittest.TestCase):
         manifest = result["manifest"]
         next(item for item in manifest["artifacts"] if item["path"] == "other.html").update(row(release, "other.html"))
         write_json(release / "deck-manifest.json", manifest)
-        with self.assertRaisesRegex(admission.AdmissionError, "stale or unbound visual review"):
+        with self.assertRaisesRegex(admission.AdmissionError, "stale visual review: other.html changed"):
             admission.admit_release(release)
         missing = self.source / "nested/data.mjs"
         missing.unlink()

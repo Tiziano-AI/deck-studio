@@ -8,13 +8,12 @@ from __future__ import annotations
 
 import argparse
 import json
-import posixpath
 import re
 from html.parser import HTMLParser
 from pathlib import Path, PurePosixPath
 from urllib.parse import unquote, urlsplit
 
-from proof_identity import forbidden_text, safe_relative
+from proof_identity import forbidden_text
 
 CSS_STRING = r'"(?:[^"\\\n]|\\.)*"' r"|'(?:[^'\\\n]|\\.)*'"
 # A comment, or whatever names a file, or a string that only looks like either.
@@ -169,6 +168,7 @@ class AssetReferenceParser(HTMLParser):
 
 
 def normalize_local_url(value: str, label: str, base_dir: PurePosixPath) -> str | None:
+    """The file that a browser asks for. It keeps an empty part, as in files//app.html, and a gallery finds nothing there."""
     raw = value.strip()
     if not raw or raw.startswith("#"):
         return None
@@ -180,13 +180,22 @@ def normalize_local_url(value: str, label: str, base_dir: PurePosixPath) -> str 
         return None
     if decoded.startswith("/") or "\\" in decoded or "\x00" in decoded:
         raise ValueError(f"{label} contains root-relative or unsafe asset URL {raw}")
-    combined = posixpath.normpath(posixpath.join(base_dir.as_posix(), decoded))
-    if combined == ".":
+    path: list[str] = []
+    steps = [*base_dir.parts, *decoded.split("/")]
+    for step in steps:
+        if step == ".." and not path:
+            raise ValueError(f"{label} contains unsafe asset URL {raw}")
+        if step == "..":
+            path.pop()
+        elif step != ".":
+            path.append(step)
+    if steps[-1] in {".", ".."}:
+        path.append("")
+    if path == [""]:
         return None
-    try:
-        return safe_relative(combined)
-    except ValueError:
-        raise ValueError(f"{label} contains unsafe asset URL {raw}") from None
+    if "" in path:
+        raise ValueError(f"{label} names {raw}, where a gallery finds nothing: name a file, without an extra slash")
+    return "/".join(path)
 
 
 def referenced_local_assets(text: str, name: str, *, imports: bool = False) -> set[str]:
